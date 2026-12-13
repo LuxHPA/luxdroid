@@ -31,12 +31,14 @@ public sealed class AppSettingsStore
     #region Constructor
 
     /// <summary>
-    /// Reads the saved settings; a value never saved takes its default
+    /// Reads the saved settings; a value never saved takes its default. The player port that earlier versions saved
+    /// is deleted: the players reach LuxDSP on its web port
     /// </summary>
     /// <param name="preferences">The preferences of the app</param>
     public AppSettingsStore(IPreferences preferences)
     {
         this._preferences = preferences;
+        preferences.Remove(Keys.SERVER_PLAYER_PORT);
         this.Source = ReadSource(preferences);
         this.Output = ReadOutput(preferences);
         this.Volume = ReadVolume(preferences);
@@ -67,7 +69,6 @@ public sealed class AppSettingsStore
     {
         this._preferences.Set(Keys.SERVER_ADDRESS, value.Address);
         this._preferences.Set(Keys.SERVER_WEB_PORT, value.WebPort);
-        this._preferences.Set(Keys.SERVER_PLAYER_PORT, value.PlayerPort);
         this._preferences.Set(Keys.LUXDSP_PASSWORD, value.Password);
         this.Source = value;
         this.Changed?.Invoke();
@@ -180,7 +181,6 @@ public sealed class AppSettingsStore
         return new SourceSettings(
             preferences.Get(Keys.SERVER_ADDRESS, SourceSettings.Default.Address),
             preferences.Get(Keys.SERVER_WEB_PORT, SourceSettings.Default.WebPort),
-            preferences.Get(Keys.SERVER_PLAYER_PORT, SourceSettings.Default.PlayerPort),
             preferences.Get(Keys.LUXDSP_PASSWORD, SourceSettings.Default.Password));
     }
 
@@ -365,7 +365,7 @@ public sealed class AppSettingsStore
         public const string SERVER_WEB_PORT = "serverWebPort";
 
         /// <summary>
-        /// The player port of LuxDSP
+        /// The player port of LuxDSP that earlier versions saved, deleted at start
         /// </summary>
         public const string SERVER_PLAYER_PORT = "serverPlayerPort";
 

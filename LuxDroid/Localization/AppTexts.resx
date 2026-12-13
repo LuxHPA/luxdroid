@@ -336,7 +336,6 @@
   <data name="source.address" xml:space="preserve"><value>Address</value></data>
   <data name="source.luxdsp" xml:space="preserve"><value>LuxDSP</value></data>
   <data name="source.password" xml:space="preserve"><value>LuxDSP password</value></data>
-  <data name="source.playerPort" xml:space="preserve"><value>Player port</value></data>
   <data name="source.webUiPort" xml:space="preserve"><value>Web UI port</value></data>
   <data name="status.idle" xml:space="preserve"><value>Idle</value></data>
   <data name="status.noSource" xml:space="preserve"><value>No source</value></data>

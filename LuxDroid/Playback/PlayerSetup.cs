@@ -10,7 +10,7 @@ namespace LuxDroid.Playback;
 /// log
 /// </summary>
 /// <param name="Host">The address of LuxDSP</param>
-/// <param name="Port">The port of LuxDSP for the players</param>
+/// <param name="Port">The port of LuxDSP, where the players connect</param>
 /// <param name="Name">The name LuxDSP and the music server show</param>
 /// <param name="Output">The output the player plays on</param>
 /// <param name="Driver">The driver of <paramref name="Output"/> the player plays with</param>
@@ -75,7 +75,7 @@ public sealed record PlayerSetup(
         advanced = store.Advanced;
         return new PlayerSetup(
             source.Address,
-            source.PlayerPort,
+            source.WebPort,
             advanced.PlayerName,
             chosen.Value.Output,
             driver,

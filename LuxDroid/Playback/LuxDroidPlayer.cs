@@ -8,6 +8,7 @@ using LuxHPA.Player.Configuration;
 using LuxHPA.Player.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
+using PlayerPaths = LuxHPA.Protocol.PlayerPaths;
 using RejectCode = LuxHPA.Protocol.Messages.RejectCode;
 
 namespace LuxDroid.Playback;
@@ -320,7 +321,9 @@ public sealed class LuxDroidPlayer
             OutputBytes = setup.OutputBufferBytes,
             IdleSeconds = IDLE_SECONDS,
             Name = setup.Name,
-            Middleware = setup.Host.Contains(':') ? $"[{setup.Host}]:{setup.Port}" : $"{setup.Host}:{setup.Port}",
+            Middleware = setup.Host.Contains(':')
+                ? $"ws://[{setup.Host}]:{setup.Port}{PlayerPaths.Control}"
+                : $"ws://{setup.Host}:{setup.Port}{PlayerPaths.Control}",
             PlayerId = this.PlayerId,
             EmbedderVolume = volume.Embedder,
             DeviceVolumeChanged = volume.DeviceChanged,

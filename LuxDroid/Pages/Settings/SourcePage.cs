@@ -38,11 +38,6 @@ public sealed class SourcePage : SettingsFormPage
     private readonly TextField _webPort;
 
     /// <summary>
-    /// The port of the players of LuxDSP
-    /// </summary>
-    private readonly TextField _playerPort;
-
-    /// <summary>
     /// The password of LuxDSP, shown when LuxDSP asks for one or one is saved; its room stays in the page while it is
     /// hidden, so the page keeps its layout when LuxDSP answers
     /// </summary>
@@ -64,11 +59,10 @@ public sealed class SourcePage : SettingsFormPage
         SourceSettings source = settings.Source;
         this._address = new TextField(texts["source.address"], source.Address, Keyboard.Url);
         this._webPort = new TextField(texts["source.webUiPort"], source.WebPort.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
-        this._playerPort = new TextField(texts["source.playerPort"], source.PlayerPort.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
         this._password = new TextField(texts["source.password"], source.Password, password: true);
         this._password.Opacity = string.IsNullOrEmpty(source.Password) ? 0 : 1;
         this._password.InputTransparent = string.IsNullOrEmpty(source.Password);
-        this.AddFields(this._address, this._webPort, this._playerPort, this._password);
+        this.AddFields(this._address, this._webPort, this._password);
         this._address.Entry.Unfocused += async (_, _) => await this.ProbeAsync();
         this._webPort.Entry.Unfocused += async (_, _) => await this.ProbeAsync();
         _ = this.ProbeAsync();
@@ -83,11 +77,10 @@ public sealed class SourcePage : SettingsFormPage
     {
         string? host = this.Required(this._address);
         int? web = this.Integer(this._webPort, 1, 65535, "errors.port");
-        int? player = this.Integer(this._playerPort, 1, 65535, "errors.port");
-        if (host is null || web is null || player is null)
+        if (host is null || web is null)
             return false;
 
-        this.Settings.Save(new SourceSettings(host, web.Value, player.Value, this._password.InputTransparent ? string.Empty : this._password.Entry.Text ?? string.Empty));
+        this.Settings.Save(new SourceSettings(host, web.Value, this._password.InputTransparent ? string.Empty : this._password.Entry.Text ?? string.Empty));
         return true;
     }
 

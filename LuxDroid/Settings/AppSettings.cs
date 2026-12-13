@@ -4,14 +4,13 @@ using LuxDroid.Core;
 namespace LuxDroid.Settings;
 
 /// <summary>
-/// Where the player gets its audio from: the LuxDSP server, at its web UI and player ports
+/// Where the player gets its audio from: the LuxDSP server, at its port
 /// </summary>
 /// <param name="Address">The host name or IP address of LuxDSP; empty until the first run sets it</param>
-/// <param name="WebPort">The port of the web UI, the API and the live hub</param>
-/// <param name="PlayerPort">The port LuxDSP listens on for its players</param>
+/// <param name="WebPort">The port of the web UI, the API, the live hub and the players</param>
 /// <param name="Password">The administrator password of LuxDSP, with which the app opens its session; empty for a
 /// LuxDSP without one</param>
-public sealed record SourceSettings(string Address, int WebPort, int PlayerPort, string Password)
+public sealed record SourceSettings(string Address, int WebPort, string Password)
 {
     /// <summary>
     /// The default port of the web UI of LuxDSP
@@ -19,14 +18,9 @@ public sealed record SourceSettings(string Address, int WebPort, int PlayerPort,
     public const int DEFAULT_WEB_PORT = 8790;
 
     /// <summary>
-    /// The default port of LuxDSP for its players
-    /// </summary>
-    public const int DEFAULT_PLAYER_PORT = 8791;
-
-    /// <summary>
     /// The source of an app before its first run
     /// </summary>
-    public static SourceSettings Default { get; } = new SourceSettings(string.Empty, DEFAULT_WEB_PORT, DEFAULT_PLAYER_PORT, string.Empty);
+    public static SourceSettings Default { get; } = new SourceSettings(string.Empty, DEFAULT_WEB_PORT, string.Empty);
 
     /// <summary>
     /// The address is set: the first run is behind
