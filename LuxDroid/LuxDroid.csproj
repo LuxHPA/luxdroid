@@ -62,9 +62,7 @@
   </ItemGroup>
 
   <!-- Builds the output library for arm64-v8a from API 26, optimized in every configuration: the audio
-       threads of a debug build need the time of a release one. Cargo decides what is up to date.
-       LuxOpusSourceDirectory names the extracted sources of the libopus release the library decodes
-       Opus with. -->
+       threads of a debug build need the time of a release one. Cargo decides what is up to date. -->
   <Target Name="BuildLuxOutputAndroid" BeforeTargets="BeforeBuild">
     <PropertyGroup>
       <!-- LuxRustToolchainDirectory, when set, names the bin directory of the Rust toolchain that has the
@@ -75,7 +73,7 @@
     <!-- Cargo reports in its own format, not the one of MSBuild: its exit code decides the outcome. -->
     <Exec Command="cargo ndk --target arm64-v8a --platform $([System.Version]::Parse('$(SupportedOSPlatformVersion)').Major) build --release"
           WorkingDirectory="$(LuxOutputCrate)"
-          EnvironmentVariables="ANDROID_NDK_HOME=$(AndroidNdkDirectory);OPUS_SOURCE_ROOT=$(LuxOpusSourceDirectory);PATH=$(LuxCargoSearchPath)"
+          EnvironmentVariables="ANDROID_NDK_HOME=$(AndroidNdkDirectory);PATH=$(LuxCargoSearchPath)"
           IgnoreStandardErrorWarningFormat="true" />
   </Target>
 
