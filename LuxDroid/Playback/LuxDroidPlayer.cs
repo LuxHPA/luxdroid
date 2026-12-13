@@ -330,6 +330,7 @@ public sealed class LuxDroidPlayer
             FollowsMusicServer = setup.AlignVolume,
             EmbedderRemote = new EmbedderRemote(),
             OutputRelease = new OutputRelease(),
+            DecodesOpus = true,
         };
 
         config.Android.Driver = setup.Driver.Backend;
