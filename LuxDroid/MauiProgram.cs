@@ -38,6 +38,7 @@ public static class MauiProgram
         builder.Services.AddLocalization();
         builder.Services.AddLuxDroidPlatform();
         builder.Services.AddSingleton(Preferences.Default);
+        builder.Services.AddSingleton(SecureStorage.Default);
         builder.Services.AddSingleton(FileSystem.Current);
         builder.Services.AddSingleton<AppSettingsStore>();
         builder.Services.AddSingleton<LuxDspCookies>();

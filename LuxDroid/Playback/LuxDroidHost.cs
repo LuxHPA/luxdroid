@@ -71,9 +71,9 @@ public sealed class LuxDroidHost
     private const int REFRESH_MS = 250;
 
     /// <summary>
-    /// The permission of the local network, where LuxDSP is, from Android 17
+    /// The permission of the local network, from Android 17
     /// </summary>
-    private const string LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+    internal const string LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
 
     /// <summary>
     /// The permission of the notifications, from Android 13
@@ -144,6 +144,7 @@ public sealed class LuxDroidHost
     /// </summary>
     private bool _startOnAttach;
 
+
     /// <summary>
     /// Reads the state while the activity is in front and a player runs, or ended and was not stopped yet
     /// </summary>
@@ -187,6 +188,8 @@ public sealed class LuxDroidHost
         this._states = new PlayerStateReader(store, this.OutputList, this._runner, player);
         this._runner.Changed += this.Publish;
         this._runner.Failed += message => this.Message?.Invoke(message);
+        this._runner.LocalNetworkNeeded += () =>
+            Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
         AndroidLibrary.Configure(new AndroidConfiguration(Usb: this._usb, BuiltInDac: this._builtInDac));
         callbacks.OutputsChanged += this.ShowOutputs;
         store.Changed += this.Saved;
@@ -243,9 +246,9 @@ public sealed class LuxDroidHost
 
     /// <summary>
     /// The activity shows the pages: it asks for the permissions the player needs that are missing: the notifications
-    /// of the player; the local network, where LuxDSP is, without which the player does not reach it; the recording of
-    /// audio, which the app never records: with it Android offers to always open the app for a DAC that also has an
-    /// input. <see cref="PermissionsAnswered"/> takes the answer.
+    /// of the player; the recording of audio, which the app never records: with it Android offers to always open the
+    /// app for a DAC that also has an input. The local network is asked for as the player starts, when LuxDSP is on it.
+    /// <see cref="PermissionsAnswered"/> takes the answer.
     /// </summary>
     /// <param name="activity">The activity</param>
     public void RequestPermissions(Activity activity)
@@ -254,8 +257,6 @@ public sealed class LuxDroidHost
 
         if (OperatingSystem.IsAndroidVersionAtLeast(33) && activity.CheckSelfPermission(POST_NOTIFICATIONS) != Permission.Granted)
             missing.Add(POST_NOTIFICATIONS);
-        if (OperatingSystem.IsAndroidVersionAtLeast(37) && activity.CheckSelfPermission(LOCAL_NETWORK) != Permission.Granted)
-            missing.Add(LOCAL_NETWORK);
         if (this._store.Behavior.StartOnAttach && activity.CheckSelfPermission(RECORD_AUDIO) != Permission.Granted)
             missing.Add(RECORD_AUDIO);
         if (missing.Count > 0)
@@ -356,8 +357,7 @@ public sealed class LuxDroidHost
     }
 
     /// <summary>
-    /// Starts the player with the saved settings, when they choose an output that plays and the app reaches the local
-    /// network
+    /// Starts the player with the saved settings, when they choose an output that plays
     /// </summary>
     /// <returns>A task that completes once the start was tried</returns>
     public Task StartAsync()
@@ -369,7 +369,19 @@ public sealed class LuxDroidHost
         if (this._store.Source.Chosen)
             PlaybackService.PlayerOn(this._context);
         setup = PlayerSetup.Of(this._store, this.OutputList);
-        return setup is not null && this.ReachesLocalNetwork() ? this._runner.Start(setup) : Task.CompletedTask;
+        return setup is not null ? this._runner.Start(setup) : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// LuxDSP took the sign-in of the user: a player that ended on the refusal of its session starts again on the new
+    /// one, unless the user stopped it
+    /// </summary>
+    public void SignedIn()
+    {
+        PlayerSetup? setup = PlayerSetup.Of(this._store, this.OutputList);
+
+        if (setup is not null && !this._player.Running && this._runner.Pending == 0 && !this.StoppedByUser)
+            this._runner.Start(setup);
     }
 
     /// <summary>
@@ -533,7 +545,7 @@ public sealed class LuxDroidHost
             this._logger.LogInformation("media moved to {Output}: the player follows it", media?.Name ?? "no output");
             VolumeKeys.LowerMusic(this._context, this._logger);
             this._runner.Stop();
-            if (next is not null && !this.StoppedByUser && this.ReachesLocalNetwork())
+            if (next is not null && !this.StoppedByUser)
                 this._runner.Start(next);
         }
         // The USB driver tells the DSD formats of a DAC once it has read it, after the player may have started: the
@@ -542,7 +554,7 @@ public sealed class LuxDroidHost
         {
             this._logger.LogInformation("the driver of {Output} changed: the player starts again with it", next.Output.Name);
             this._runner.Stop();
-            if (!this.StoppedByUser && this.ReachesLocalNetwork())
+            if (!this.StoppedByUser)
                 this._runner.Start(next);
         }
     }
@@ -566,7 +578,7 @@ public sealed class LuxDroidHost
         if (!waiting)
             return;
         setup = PlayerSetup.Of(this._store, this.OutputList);
-        if (setup is not null && !this._player.Running && this._runner.Pending == 0 && !this.StoppedByUser && this.ReachesLocalNetwork())
+        if (setup is not null && !this._player.Running && this._runner.Pending == 0 && !this.StoppedByUser)
             this._runner.Start(setup);
     }
 
@@ -619,19 +631,9 @@ public sealed class LuxDroidHost
                 return null;
             });
         }
-        // Without the local network the player starts once it is granted
-        if (this.ReachesLocalNetwork() && !this.StoppedByUser && setup is not null)
+        if (!this.StoppedByUser && setup is not null)
             this._runner.Start(setup);
         this.Publish();
-    }
-
-    /// <summary>
-    /// Whether the app reaches the local network, where LuxDSP is: from Android 17 with its permission
-    /// </summary>
-    /// <returns>True when the app reaches it</returns>
-    private bool ReachesLocalNetwork()
-    {
-        return !OperatingSystem.IsAndroidVersionAtLeast(37) || this._context.CheckSelfPermission(LOCAL_NETWORK) == Permission.Granted;
     }
 
     /// <summary>

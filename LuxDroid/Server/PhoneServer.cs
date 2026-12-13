@@ -30,9 +30,9 @@ public enum ServerLink
     Unreachable,
 
     /// <summary>
-    /// LuxDSP refused the password of the settings
+    /// LuxDSP asks for the sign-in of the user, through the proxy
     /// </summary>
-    WrongPassword,
+    LoginNeeded,
 
     /// <summary>
     /// The hub is open
@@ -91,6 +91,11 @@ public sealed class PhoneServer
     /// The LuxDSP player of the phone
     /// </summary>
     private readonly LuxDroidPlayer _player;
+
+    /// <summary>
+    /// The host of the player, which starts it again after a sign-in
+    /// </summary>
+    private readonly LuxDroidHost _host;
 
     /// <summary>
     /// Tells when a page of the app is on the screen
@@ -173,6 +178,11 @@ public sealed class PhoneServer
     private bool _changedOffScreen;
 
     /// <summary>
+    /// <see cref="SignInNeeded"/> was raised since the session last opened
+    /// </summary>
+    private bool _signInAsked;
+
+    /// <summary>
     /// <see cref="NowPlaying"/> as <see cref="NowPlayingChanged"/> last told it
     /// </summary>
     private Followed? _nowPlaying;
@@ -193,7 +203,7 @@ public sealed class PhoneServer
     /// <param name="client">The HTTP API of LuxDSP</param>
     /// <param name="hub">The live hub of LuxDSP</param>
     /// <param name="player">The LuxDSP player of the phone</param>
-    /// <param name="host">The host, which tells when the local network was granted</param>
+    /// <param name="host">The host, which tells when the local network was granted and starts the player after a sign-in</param>
     /// <param name="visibility">Tells when a page of the app is on the screen</param>
     /// <param name="logger">The log</param>
     public PhoneServer(
@@ -204,6 +214,7 @@ public sealed class PhoneServer
         this._client = client;
         this._hub = hub;
         this._player = player;
+        this._host = host;
         this._visibility = visibility;
         this._logger = logger;
         this._source = settings.Source;
@@ -245,6 +256,12 @@ public sealed class PhoneServer
     public event Action? Changed;
 
     /// <summary>
+    /// Raised on the main thread once each time LuxDSP starts asking for the sign-in of the user, as soon as a page is on
+    /// the screen; after that the user signs in from the state of the phone
+    /// </summary>
+    public event Action? SignInNeeded;
+
+    /// <summary>
     /// Raised on the main thread when <see cref="NowPlaying"/> changed, also off the screen; a state that only moves
     /// the playback on, which <see cref="ReceivedAt"/> lets the position follow, raises nothing
     /// </summary>
@@ -261,6 +278,27 @@ public sealed class PhoneServer
     {
         if (this._settings.Source.Chosen)
             _ = this.RunAsync(this._run.Token);
+    }
+
+    /// <summary>
+    /// Signs the user in through the proxy; once LuxDSP takes the sign-in, everything opens again on the new session,
+    /// the player too when it ended on the refusal of the old one
+    /// </summary>
+    /// <param name="password">The password of LuxDSP</param>
+    /// <param name="code">The code of the second factor</param>
+    /// <returns>How it went</returns>
+    public async Task<LoginOutcome> SignInAsync(string password, string code)
+    {
+        LoginOutcome outcome = await this._client.LoginAsync(password, code, this._run.Token);
+        if (outcome == LoginOutcome.Open)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                this.Restart();
+                this._host.SignedIn();
+            });
+        }
+        return outcome;
     }
 
     /// <summary>
@@ -423,6 +461,11 @@ public sealed class PhoneServer
         this._hub.ReadWholeControl(visible);
         if (!visible)
             return;
+        if (this.Link == ServerLink.LoginNeeded && !this._signInAsked)
+        {
+            this._signInAsked = true;
+            this.SignInNeeded?.Invoke();
+        }
         this.Wake();
         if (this._changedOffScreen)
         {
@@ -483,10 +526,12 @@ public sealed class PhoneServer
             {
                 if (cancellationToken.IsCancellationRequested)
                     return;
+                if (outcome == SessionOutcome.Open)
+                    this._signInAsked = false;
                 this.Link = outcome switch
                 {
                     SessionOutcome.Open => ServerLink.Connecting,
-                    SessionOutcome.WrongPassword => ServerLink.WrongPassword,
+                    SessionOutcome.LoginNeeded => ServerLink.LoginNeeded,
                     _ => ServerLink.Unreachable,
                 };
                 this.Raise();
@@ -496,8 +541,17 @@ public sealed class PhoneServer
                 await this._hub.StartAsync(cancellationToken);
                 return;
             }
-            if (outcome == SessionOutcome.WrongPassword)
+            if (outcome == SessionOutcome.LoginNeeded)
+            {
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (cancellationToken.IsCancellationRequested || !this._visibility.Visible || this._signInAsked)
+                        return;
+                    this._signInAsked = true;
+                    this.SignInNeeded?.Invoke();
+                });
                 return;
+            }
             try
             {
                 await Task.Delay(LiveRetryPolicy.Delay(attempts), cancellationToken);

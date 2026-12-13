@@ -238,8 +238,8 @@ public sealed class PhoneStatus
             {
                 case ServerLink.Unreachable:
                     return this._texts["server.unreachable"];
-                case ServerLink.WrongPassword:
-                    return this._texts["server.wrongPassword"];
+                case ServerLink.LoginNeeded:
+                    return this._texts["signIn.title"];
                 case ServerLink.Connecting:
                 case ServerLink.NoSource:
                     return this._texts["server.connecting"];

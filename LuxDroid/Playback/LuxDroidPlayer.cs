@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
 using LuxDroid.Platform;
+using LuxDroid.Server;
 using LuxHPA.Output;
 using LuxHPA.Player;
 using LuxHPA.Player.App;
@@ -74,6 +75,11 @@ public sealed class LuxDroidPlayer
     private readonly DiagnosticLog _log;
 
     /// <summary>
+    /// The API of LuxDSP, which gives the session of the connections of the player
+    /// </summary>
+    private readonly LuxDspClient _client;
+
+    /// <summary>
     /// Where the player logs its starts and stops
     /// </summary>
     private readonly ILogger<LuxDroidPlayer> _logger;
@@ -133,13 +139,15 @@ public sealed class LuxDroidPlayer
     /// Creates the player, stopped
     /// </summary>
     /// <param name="log">The log of the app, which takes the lines of the player</param>
+    /// <param name="client">The API of LuxDSP, which gives the session of the connections of the player</param>
     /// <param name="logger">Where the player logs its starts and stops</param>
     /// <param name="volumeLogger">Where the volume logs its changes</param>
-    public LuxDroidPlayer(DiagnosticLog log, ILogger<LuxDroidPlayer> logger, ILogger<PlayerVolume> volumeLogger)
+    public LuxDroidPlayer(DiagnosticLog log, LuxDspClient client, ILogger<LuxDroidPlayer> logger, ILogger<PlayerVolume> volumeLogger)
     {
         string? identity = Preferences.Default.Get<string?>(IDENTITY_KEY, null, IDENTITY_PREFERENCES);
 
         this._log = log;
+        this._client = client;
         this._logger = logger;
         this._volumeLogger = volumeLogger;
         if (identity is null)
@@ -321,9 +329,13 @@ public sealed class LuxDroidPlayer
             OutputBytes = setup.OutputBufferBytes,
             IdleSeconds = IDLE_SECONDS,
             Name = setup.Name,
-            Middleware = setup.Host.Contains(':')
-                ? $"ws://[{setup.Host}]:{setup.Port}{PlayerPaths.Control}"
-                : $"ws://{setup.Host}:{setup.Port}{PlayerPaths.Control}",
+            // The lanes go to the host and the port of LuxDSP, over TLS when its address is https
+            Middleware = new UriBuilder(setup.Server)
+            {
+                Scheme = setup.Server.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
+                Path = PlayerPaths.Control,
+            }.Uri.AbsoluteUri,
+            Cookie = this._client.SessionCookieAsync,
             PlayerId = this.PlayerId,
             EmbedderVolume = volume.Embedder,
             DeviceVolumeChanged = volume.DeviceChanged,

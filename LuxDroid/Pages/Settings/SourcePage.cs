@@ -1,47 +1,22 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
-using LuxDroid.Server;
 using LuxDroid.Settings;
-using LuxHPA.Api;
-using System.Globalization;
-using System.Net.Http.Json;
-using System.Text.Json;
 using SourceSettings = LuxDroid.Settings.SourceSettings;
 
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
-/// Where the player gets its audio from: the address of LuxDSP, its ports and its password. The password shows when
-/// LuxDSP asks for one, as it answers at the address and port typed, or when one is saved.
+/// Where the player gets its audio from: the address of LuxDSP, used as it is, on the home network or through the
+/// proxy
 /// </summary>
 public sealed class SourcePage : SettingsFormPage
 {
-    #region Static fields
-
-    /// <summary>
-    /// How long the page waits for LuxDSP to tell whether it asks for a password
-    /// </summary>
-    private static readonly TimeSpan s_probeTimeout = TimeSpan.FromSeconds(3);
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
     /// The address of LuxDSP
     /// </summary>
-    private readonly TextField _address;
-
-    /// <summary>
-    /// The port of the web pages of LuxDSP
-    /// </summary>
-    private readonly TextField _webPort;
-
-    /// <summary>
-    /// The password of LuxDSP, shown when LuxDSP asks for one or one is saved; its room stays in the page while it is
-    /// hidden, so the page keeps its layout when LuxDSP answers
-    /// </summary>
-    private readonly TextField _password;
+    private readonly TextField _server;
 
     #endregion
 
@@ -56,16 +31,9 @@ public sealed class SourcePage : SettingsFormPage
     public SourcePage(IStringLocalizer<AppTexts> texts, AppSettingsStore settings, Func<Task>? next = null)
         : base(texts, settings, texts["source.luxdsp"], next, back: next is null)
     {
-        SourceSettings source = settings.Source;
-        this._address = new TextField(texts["source.address"], source.Address, Keyboard.Url);
-        this._webPort = new TextField(texts["source.webUiPort"], source.WebPort.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
-        this._password = new TextField(texts["source.password"], source.Password, password: true);
-        this._password.Opacity = string.IsNullOrEmpty(source.Password) ? 0 : 1;
-        this._password.InputTransparent = string.IsNullOrEmpty(source.Password);
-        this.AddFields(this._address, this._webPort, this._password);
-        this._address.Entry.Unfocused += async (_, _) => await this.ProbeAsync();
-        this._webPort.Entry.Unfocused += async (_, _) => await this.ProbeAsync();
-        _ = this.ProbeAsync();
+        this._server = new TextField(texts["source.address"], settings.Source.Server?.AbsoluteUri, Keyboard.Url);
+        this._server.Entry.Placeholder = "http://192.168.1.10:8790";
+        this.AddFields(this._server);
     }
 
     #endregion
@@ -73,47 +41,25 @@ public sealed class SourcePage : SettingsFormPage
     #region Protected methods
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The address is an http or https URL of the root of LuxDSP, where the players connect too
+    /// </remarks>
     protected override bool Collect()
     {
-        string? host = this.Required(this._address);
-        int? web = this.Integer(this._webPort, 1, 65535, "errors.port");
-        if (host is null || web is null)
+        string? text = this.Required(this._server);
+        if (text is null)
             return false;
 
-        this.Settings.Save(new SourceSettings(host, web.Value, this._password.InputTransparent ? string.Empty : this._password.Entry.Text ?? string.Empty));
+        if (!Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? server)
+            || (server.Scheme != Uri.UriSchemeHttp && server.Scheme != Uri.UriSchemeHttps)
+            || server.AbsolutePath != "/" || !string.IsNullOrEmpty(server.Query) || !string.IsNullOrEmpty(server.Fragment)
+            || !string.IsNullOrEmpty(server.UserInfo))
+        {
+            this._server.Error = this.Texts["errors.serverUrl"].Value;
+            return false;
+        }
+        this.Settings.Save(new SourceSettings(server));
         return true;
-    }
-
-    #endregion
-
-    #region Private methods
-
-    /// <summary>
-    /// Asks LuxDSP at the address and port typed whether it wants a password, and shows the field when it
-    /// does
-    /// </summary>
-    private async Task ProbeAsync()
-    {
-        if (string.IsNullOrEmpty(this._address.Text) || !int.TryParse(this._webPort.Text, out int port))
-            return;
-
-        // An IPv6 address goes in brackets in the URL
-        string host = this._address.Text.Contains(':') ? $"[{this._address.Text}]" : this._address.Text;
-        using HttpClient http = new HttpClient { Timeout = s_probeTimeout };
-        try
-        {
-            SetupState? setup = await http.GetFromJsonAsync($"http://{host}:{port}/api/setup", ServerJsonContext.Default.SetupState);
-            bool asked = setup?.LoginRequired == true || !string.IsNullOrEmpty(this.Settings.Source.Password);
-            this._password.Opacity = asked ? 1 : 0;
-            this._password.InputTransparent = !asked;
-        }
-        catch (Exception error)
-        {
-            // LuxDSP not reached: the field stays as it is
-            if (!(error is HttpRequestException || error is TaskCanceledException || error is JsonException || error is UriFormatException
-                  || error is InvalidOperationException))
-                throw;
-        }
     }
 
     #endregion

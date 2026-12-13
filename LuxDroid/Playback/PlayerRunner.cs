@@ -79,6 +79,12 @@ internal sealed class PlayerRunner
     public event Action? Changed;
 
     /// <summary>
+    /// Raised on the main thread when LuxDSP is on the local network now and, from Android 17, the app lacks its
+    /// permission: the start waits for it
+    /// </summary>
+    public event Action? LocalNetworkNeeded;
+
+    /// <summary>
     /// Raised on the main thread when a command that tells its failure failed
     /// </summary>
     public event Action<PlayerMessage>? Failed;
@@ -89,7 +95,9 @@ internal sealed class PlayerRunner
 
     /// <summary>
     /// Queues a start of the player with <paramref name="setup"/>, which fails while a test file plays; on a driver of
-    /// Android the music volume goes to its minimum first
+    /// Android the music volume goes to its minimum first. From Android 17, without the permission of the local
+    /// network, the address of LuxDSP is resolved as the player starts, since the phone moves between networks: when it
+    /// is on the local network now the start waits for the permission
     /// </summary>
     /// <param name="setup">What the player runs with</param>
     /// <returns>A task that completes once the start was tried</returns>
@@ -98,6 +106,14 @@ internal sealed class PlayerRunner
         this.Queued = setup;
         return this.Run(PlayerMessageKind.StartFailed, () =>
         {
+            if (OperatingSystem.IsAndroidVersionAtLeast(37)
+                && this._context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) != Android.Content.PM.Permission.Granted
+                && LocalAddress.Is(setup.Server, System.Net.Dns.GetHostAddresses))
+            {
+                this._logger.LogInformation("LuxDSP is on the local network: the player waits for its permission");
+                MainThread.BeginInvokeOnMainThread(() => this.LocalNetworkNeeded?.Invoke());
+                return null;
+            }
             lock (this._exclusion)
             {
                 PlayTestStatus status = this._test.State.Status;

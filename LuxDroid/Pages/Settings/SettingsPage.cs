@@ -220,7 +220,7 @@ public sealed class SettingsPage : AppPage
         this._access.IsVisible = state.Action == PlayerAction.RequestAccess;
 
         luxdsp = this._settings.Source.Chosen
-            ? this._texts["common.pair", this._texts["source.luxdsp"], this._settings.Source.Address].Value
+            ? this._texts["common.pair", this._texts["source.luxdsp"], this._settings.Source.Server!.Authority].Value
             : this._texts["settings.noSource"].Value;
         zone = this._server.Info?.ZoneName == true ? this._server.Current?.Player.Name : null;
         this._source.Value = zone is null ? luxdsp : this._texts["settings.sourceZone", luxdsp, zone];

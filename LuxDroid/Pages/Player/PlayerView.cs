@@ -230,6 +230,15 @@ public sealed class PlayerView : Grid
         foreach (Label label in new Label[] { this._title, this._elapsed, this._duration, this._indicator })
             label.Themed(Label.TextColorProperty, Palette.OnSurface);
         this._artist.Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
+        // Without a server, the cause that asks for the sign-in opens it
+        this._title.GestureRecognizers.Add(new TapGestureRecognizer
+        {
+            Command = new Command(() =>
+            {
+                if (this._serverless && this._server.Link == ServerLink.LoginNeeded)
+                    SignInSheet.Show(services);
+            }),
+        });
         this._artist.GestureRecognizers.Add(new TapGestureRecognizer
         {
             Command = new Command(() =>
@@ -453,6 +462,7 @@ public sealed class PlayerView : Grid
         {
             this._cover.Key = null;
             this._title.Text = this._status.Cause;
+            this._title.Themed(Label.TextColorProperty, this._server.Link == ServerLink.LoginNeeded ? Palette.Primary : Palette.OnSurface);
             this._artist.Text = null;
             this.Background = null;
             return;

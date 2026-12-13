@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Host;
 using LuxDroid.Localization;
+using LuxDroid.Server;
 using LuxDroid.Settings;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -9,8 +10,10 @@ namespace LuxDroid.Pages.Settings;
 
 /// <summary>
 /// The administration of LuxDSP, the tab DSP: the pages of the LuxDSP of the settings with their own navigation, on the
-/// session of the app, whose cookies go to the WebView each time the tab shows; the pages load when the tab first
-/// shows, and again when the LuxDSP of the settings changed. The tab takes the whole screen, without the bar of the
+/// session of the app, checked and whose cookies go to the WebView each time the tab shows; the pages load when the
+/// tab first shows, and again when the LuxDSP of the settings changed. When the pages go to their login, the app
+/// renews its session and loads them again on it, at most once a minute; the refresh token of the app never goes to
+/// the WebView. The tab takes the whole screen, without the bar of the
 /// tabs and without a top app bar: the pages of LuxDSP have their own bars. Back of Android closes an open dialog
 /// first; then it goes back in the history of the pages from a page under a tab of LuxDSP, as an open profile or a
 /// detail of the editor; from the page of a tab of LuxDSP it goes back to the tab shown before. Until the first page
@@ -27,6 +30,11 @@ public sealed partial class LuxDspAdminPage : AppPage
     private const int MINIMUM_WEBVIEW_VERSION = 114;
 
     /// <summary>
+    /// The shortest time between two renewals of the session for the login of the pages, in milliseconds
+    /// </summary>
+    private const long RENEWAL_INTERVAL_MS = 60_000;
+
+    /// <summary>
     /// Closes the dialog of the LuxDSP UI opened last, as Escape does, and tells whether one was open: the elements of
     /// FluentUI that open as a dialog hold it in <c>dialog</c> and close with <c>hide()</c>
     /// </summary>
@@ -41,6 +49,11 @@ public sealed partial class LuxDspAdminPage : AppPage
     #endregion
 
     #region Static fields
+
+    /// <summary>
+    /// How long the tab waits for the check of the session before it loads the pages
+    /// </summary>
+    private static readonly TimeSpan s_checkTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// The pages of the tabs and of the session, by their first segment
@@ -67,6 +80,11 @@ public sealed partial class LuxDspAdminPage : AppPage
     private readonly LuxDspCookies _cookies;
 
     /// <summary>
+    /// The API of LuxDSP, which checks and renews the session
+    /// </summary>
+    private readonly LuxDspClient _client;
+
+    /// <summary>
     /// The texts of the app
     /// </summary>
     private readonly IStringLocalizer<AppTexts> _texts;
@@ -75,6 +93,17 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// The LuxDSP whose pages are loaded; null before the tab first showed
     /// </summary>
     private Uri? _loaded;
+
+    /// <summary>
+    /// When the session was last renewed for the login of the pages, in milliseconds of the tick counter; null before
+    /// the first renewal
+    /// </summary>
+    private long? _renewedAt;
+
+    /// <summary>
+    /// The <c>Cookie</c> header of the session last given to the WebView; empty before the first
+    /// </summary>
+    private string _given = string.Empty;
 
     #endregion
 
@@ -85,11 +114,13 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// </summary>
     /// <param name="settings">The settings</param>
     /// <param name="cookies">The session of the app with LuxDSP</param>
+    /// <param name="client">The API of LuxDSP, which checks and renews the session</param>
     /// <param name="texts">The texts of the app</param>
-    public LuxDspAdminPage(AppSettingsStore settings, LuxDspCookies cookies, IStringLocalizer<AppTexts> texts)
+    public LuxDspAdminPage(AppSettingsStore settings, LuxDspCookies cookies, LuxDspClient client, IStringLocalizer<AppTexts> texts)
     {
         this._settings = settings;
         this._cookies = cookies;
+        this._client = client;
         this._texts = texts;
         // The page ends above the keyboard, as in a browser: the WebView shrinks by its room and scrolls the focused
         // field into view
@@ -106,6 +137,12 @@ public sealed partial class LuxDspAdminPage : AppPage
             loading.IsRunning = false;
             loading.IsVisible = false;
             _ = this._view.FadeToAsync(1, 150);
+        };
+        // The pages go to their login with the history of the browser, which the navigation events of MAUI miss
+        this._view.HandlerChanged += (_, _) =>
+        {
+            if (this._view.Handler is Microsoft.Maui.Handlers.WebViewHandler handler)
+                handler.PlatformView.SetWebViewClient(new LoginWatch(handler, () => MainThread.BeginInvokeOnMainThread(() => _ = this.RenewAsync())));
         };
         this.Body = new Grid { Children = { loading, this._view } };
     }
@@ -150,24 +187,30 @@ public sealed partial class LuxDspAdminPage : AppPage
 
     /// <inheritdoc />
     /// <remarks>
-    /// Gives the WebView the session of the app, and loads the pages of the LuxDSP of the settings when they are not
-    /// those loaded
+    /// Gives the WebView the session of the app, checked first, and loads the pages of the LuxDSP of the settings when
+    /// they are not those loaded
     /// </remarks>
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
-        Uri address = this._settings.Source.WebAddress!;
-        Android.Webkit.CookieManager manager = Android.Webkit.CookieManager.Instance!;
+        Uri address = this._settings.Source.Server!;
         string theme;
 
         base.OnAppearing();
-        foreach (System.Net.Cookie cookie in this._cookies.Container.GetCookies(address))
+        // A LuxDSP that does not answer soon gets the pages loaded on the cookies as they are
+        using (CancellationTokenSource check = new CancellationTokenSource(s_checkTimeout))
         {
-            string value = $"{cookie.Name}={cookie.Value}; Path={cookie.Path}";
-            if (cookie.HttpOnly)
-                value += "; HttpOnly";
-            manager.SetCookie(address.ToString(), value);
+            try
+            {
+                await this._client.SessionCookieAsync(check.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // The pages load anyway, and tell what they reach
+            }
         }
-        manager.Flush();
+        if (address != this._settings.Source.Server)
+            return;
+        this.CopyCookies(address);
         if (address == this._loaded)
             return;
 
@@ -211,6 +254,50 @@ public sealed partial class LuxDspAdminPage : AppPage
     #region Private methods
 
     /// <summary>
+    /// The pages went to their login: the session is checked and renewed when needed and, when it is not the one the
+    /// WebView has, the pages load again on it. Less than <see cref="RENEWAL_INTERVAL_MS"/> after the previous time the
+    /// login stays to the user
+    /// </summary>
+    /// <returns>A task that completes once the pages load again, or stay on the login</returns>
+    private async Task RenewAsync()
+    {
+        Uri address = this._settings.Source.Server!;
+        long now = Environment.TickCount64;
+        string theme;
+        if (this._renewedAt is long renewed && now - renewed < RENEWAL_INTERVAL_MS)
+            return;
+
+        this._renewedAt = now;
+        string? session = await this._client.SessionCookieAsync(CancellationToken.None);
+        if (address != this._settings.Source.Server || session is null || session == this._given)
+            return;
+        this.CopyCookies(address);
+        theme = Application.Current!.RequestedTheme == AppTheme.Dark ? "dark" : "light";
+        this._view.Source = new UrlWebViewSource { Url = new Uri(address, $"?embedded={theme}&language={this._texts["luxdsp.language"]}").ToString() };
+    }
+
+    /// <summary>
+    /// Gives the WebView the cookies of the session of the app at <paramref name="address"/>, with their secure flag
+    /// </summary>
+    /// <param name="address">The address of LuxDSP</param>
+    private void CopyCookies(Uri address)
+    {
+        Android.Webkit.CookieManager manager = Android.Webkit.CookieManager.Instance!;
+
+        foreach (System.Net.Cookie cookie in this._cookies.Container.GetCookies(address))
+        {
+            string value = $"{cookie.Name}={cookie.Value}; Path={cookie.Path}";
+            if (cookie.HttpOnly)
+                value += "; HttpOnly";
+            if (cookie.Secure)
+                value += "; Secure";
+            manager.SetCookie(address.ToString(), value);
+        }
+        manager.Flush();
+        this._given = this._cookies.Container.GetCookieHeader(address);
+    }
+
+    /// <summary>
     /// The major version of Chromium in a user agent, in its first group
     /// </summary>
     /// <returns>The expression</returns>
@@ -220,6 +307,36 @@ public sealed partial class LuxDspAdminPage : AppPage
     #endregion
 
     #region Nested classes
+
+    /// <summary>
+    /// The client of the WebView of MAUI that also tells when the pages go to their login, through the history of the
+    /// browser as well
+    /// </summary>
+    private sealed class LoginWatch : Microsoft.Maui.Platform.MauiWebViewClient
+    {
+        /// <summary>
+        /// Runs when the pages go to their login
+        /// </summary>
+        private readonly Action _login;
+
+        /// <summary>
+        /// Creates the client
+        /// </summary>
+        /// <param name="handler">The handler of the WebView</param>
+        /// <param name="login">Runs when the pages go to their login</param>
+        public LoginWatch(Microsoft.Maui.Handlers.WebViewHandler handler, Action login) : base(handler)
+        {
+            this._login = login;
+        }
+
+        /// <inheritdoc />
+        public override void DoUpdateVisitedHistory(Android.Webkit.WebView? view, string? url, bool isReload)
+        {
+            base.DoUpdateVisitedHistory(view, url, isReload);
+            if (url is not null && Uri.TryCreate(url, UriKind.Absolute, out Uri? page) && page.AbsolutePath == "/login")
+                this._login();
+        }
+    }
 
     /// <summary>
     /// Takes whether the script closed a dialog

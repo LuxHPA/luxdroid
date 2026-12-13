@@ -91,6 +91,7 @@ public sealed record QueueEntries(int Offset, List<QueueEntry> Items);
 [JsonSerializable(typeof(SetupState))]
 [JsonSerializable(typeof(AuthSession))]
 [JsonSerializable(typeof(LoginRequest))]
+[JsonSerializable(typeof(RefreshRequest))]
 [JsonSerializable(typeof(ErrorEnvelope))]
 [JsonSerializable(typeof(LiveSnapshot))]
 [JsonSerializable(typeof(ControlSnapshot))]

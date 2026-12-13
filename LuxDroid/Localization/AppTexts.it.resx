@@ -109,8 +109,8 @@
   <data name="errors.notFound" xml:space="preserve"><value>Non più sul server</value></data>
   <data name="errors.notSupported" xml:space="preserve"><value>Non supportato dal server</value></data>
   <data name="errors.number" xml:space="preserve"><value>Non è un numero</value></data>
-  <data name="errors.port" xml:space="preserve"><value>Da 1 a 65535</value></data>
   <data name="errors.required" xml:space="preserve"><value>Obbligatorio</value></data>
+  <data name="errors.serverUrl" xml:space="preserve"><value>Un indirizzo come http://192.168.1.10:8790 o https://luxdsp.example.org</value></data>
   <data name="errors.unreachable" xml:space="preserve"><value>LuxDSP non risponde</value></data>
   <data name="errors.volume" xml:space="preserve"><value>Da 0 a 100</value></data>
   <data name="errors.volumeRange" xml:space="preserve"><value>Deve essere sotto il massimo</value></data>
@@ -238,7 +238,6 @@
   <data name="server.unreachable" xml:space="preserve"><value>LuxDSP non raggiungibile</value></data>
   <data name="server.updateApp" xml:space="preserve"><value>LuxDSP ha rifiutato il telefono: aggiorna LuxDroid (protocollo {0}, LuxDSP {1})</value></data>
   <data name="server.updateServer" xml:space="preserve"><value>LuxDSP ha rifiutato il telefono: aggiorna LuxDSP (protocollo {0}, LuxDSP {1})</value></data>
-  <data name="server.wrongPassword" xml:space="preserve"><value>LuxDSP ha rifiutato la password</value></data>
   <data name="settings.advanced" xml:space="preserve"><value>Avanzate</value></data>
   <data name="settings.behavior" xml:space="preserve"><value>Comportamento</value></data>
   <data name="settings.behaviorRelease" xml:space="preserve"><value>Rilascio del DAC: {0}</value></data>
@@ -263,6 +262,14 @@
   <data name="settings.vulkanProfiles.fast" xml:space="preserve"><value>fast</value></data>
   <data name="settings.vulkanProfiles.precise" xml:space="preserve"><value>precise</value></data>
   <data name="settings.vulkanProfiles.reference" xml:space="preserve"><value>reference</value></data>
+  <data name="signIn.code" xml:space="preserve"><value>Codice dell'autenticatore</value></data>
+  <data name="signIn.password" xml:space="preserve"><value>Password</value></data>
+  <data name="signIn.submit" xml:space="preserve"><value>Accedi</value></data>
+  <data name="signIn.throttled" xml:space="preserve"><value>Troppi tentativi: riprova tra qualche minuto</value></data>
+  <data name="signIn.title" xml:space="preserve"><value>Accedi a LuxDSP</value></data>
+  <data name="signIn.unavailable" xml:space="preserve"><value>L'accesso da fuori è chiuso: imposta la password e la verifica in due passaggi di LuxDSP da casa</value></data>
+  <data name="signIn.wrongCode" xml:space="preserve"><value>Codice sbagliato o già usato</value></data>
+  <data name="signIn.wrongPassword" xml:space="preserve"><value>Password sbagliata</value></data>
   <data name="signalPath.align" xml:space="preserve"><value>Allineamento dei canali</value></data>
   <data name="signalPath.allChannels" xml:space="preserve"><value>tutti</value></data>
   <data name="signalPath.auto" xml:space="preserve"><value>automatico</value></data>
@@ -335,8 +342,6 @@
   <data name="signalPath.write" xml:space="preserve"><value>Scrittura dell'uscita</value></data>
   <data name="source.address" xml:space="preserve"><value>Indirizzo</value></data>
   <data name="source.luxdsp" xml:space="preserve"><value>LuxDSP</value></data>
-  <data name="source.password" xml:space="preserve"><value>Password di LuxDSP</value></data>
-  <data name="source.webUiPort" xml:space="preserve"><value>Porta della web UI</value></data>
   <data name="status.idle" xml:space="preserve"><value>Inattivo</value></data>
   <data name="status.noSource" xml:space="preserve"><value>Nessuna sorgente</value></data>
   <data name="status.paused" xml:space="preserve"><value>In pausa</value></data>

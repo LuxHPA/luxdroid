@@ -9,8 +9,7 @@ namespace LuxDroid.Playback;
 /// What the player runs with: LuxDSP, the output and its driver, the volume, the buffers, DSD and the
 /// log
 /// </summary>
-/// <param name="Host">The address of LuxDSP</param>
-/// <param name="Port">The port of LuxDSP, where the players connect</param>
+/// <param name="Server">The root of LuxDSP, where the players connect</param>
 /// <param name="Name">The name LuxDSP and the music server show</param>
 /// <param name="Output">The output the player plays on</param>
 /// <param name="Driver">The driver of <paramref name="Output"/> the player plays with</param>
@@ -28,8 +27,7 @@ namespace LuxDroid.Playback;
 /// <param name="MaxRate">The highest PCM rate the player offers, the server resampling above it; null for no
 /// limit</param>
 public sealed record PlayerSetup(
-    string Host,
-    int Port,
+    Uri Server,
     string Name,
     AndroidOutputInfo Output,
     AndroidDriverInfo Driver,
@@ -74,8 +72,7 @@ public sealed record PlayerSetup(
         volume = store.Volume;
         advanced = store.Advanced;
         return new PlayerSetup(
-            source.Address,
-            source.WebPort,
+            source.Server!,
             advanced.PlayerName,
             chosen.Value.Output,
             driver,

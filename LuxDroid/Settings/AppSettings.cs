@@ -4,44 +4,22 @@ using LuxDroid.Core;
 namespace LuxDroid.Settings;
 
 /// <summary>
-/// Where the player gets its audio from: the LuxDSP server, at its port
+/// Where the player gets its audio from: LuxDSP at its address, used as it is. The address of LuxDSP on the home
+/// network reaches it directly; the address of the proxy reaches it from anywhere, also from home
 /// </summary>
-/// <param name="Address">The host name or IP address of LuxDSP; empty until the first run sets it</param>
-/// <param name="WebPort">The port of the web UI, the API, the live hub and the players</param>
-/// <param name="Password">The administrator password of LuxDSP, with which the app opens its session; empty for a
-/// LuxDSP without one</param>
-public sealed record SourceSettings(string Address, int WebPort, string Password)
+/// <param name="Server">The root of LuxDSP, such as <c>http://192.168.1.10:8790/</c> or
+/// <c>https://luxdsp.example.org/</c>; null until the first run sets it</param>
+public sealed record SourceSettings(Uri? Server)
 {
-    /// <summary>
-    /// The default port of the web UI of LuxDSP
-    /// </summary>
-    public const int DEFAULT_WEB_PORT = 8790;
-
     /// <summary>
     /// The source of an app before its first run
     /// </summary>
-    public static SourceSettings Default { get; } = new SourceSettings(string.Empty, DEFAULT_WEB_PORT, string.Empty);
+    public static SourceSettings Default { get; } = new SourceSettings((Uri?)null);
 
     /// <summary>
     /// The address is set: the first run is behind
     /// </summary>
-    public bool Chosen => !string.IsNullOrEmpty(this.Address);
-
-    /// <summary>
-    /// The root of the web UI and of the API of LuxDSP, with an IPv6 address in brackets; null while
-    /// no address is set
-    /// </summary>
-    public Uri? WebAddress
-    {
-        get
-        {
-            if (!this.Chosen)
-                return null;
-
-            string host = this.Address.Contains(':') ? $"[{this.Address}]" : this.Address;
-            return new Uri($"http://{host}:{this.WebPort}/");
-        }
-    }
+    public bool Chosen => this.Server is not null;
 }
 
 /// <summary>

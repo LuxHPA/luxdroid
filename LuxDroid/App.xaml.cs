@@ -58,6 +58,7 @@ public partial class App : Application
                     _ => message.Text,
                 },
                 error: true));
+        services.GetRequiredService<PhoneServer>().SignInNeeded += () => SignInSheet.Show(services);
         services.GetRequiredService<PhoneServer>().Start();
     }
 
