@@ -473,6 +473,17 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     return this.Write(step);
                 case StepKind.Modulate:
                     return this.Modulate(step);
+                case StepKind.Encode:
+                {
+                    List<string> parts = this.FormatParts(step.Output, false);
+                    parts.Insert(0, "Opus");
+                    parts.Add("VBR");
+                    return new StepFace(
+                        SignalPathIcon.Quantize,
+                        this._texts["signalPath.encode"],
+                        string.Join(" · ", parts),
+                        [new SignalPathFact(this._texts["signalPath.complexity"], Text(p["complexity"]))]);
+                }
                 case StepKind.Transport:
                 {
                     List<string> parts = this.FormatParts(step.Output, false);
@@ -760,8 +771,21 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     parts.Add(this._texts["formats.bits", pcm.Bits]);
                 }
             }
+            else if (format is StepFormat.Opus opus)
+            {
+                parts.Add(this._formats.Rate(opus.SampleRateHz));
+                parts.Add(this._texts["formats.kbps", opus.BitrateKbps]);
+            }
             if (withChannels)
-                parts.Add(this._texts["signalPath.channelCount", format is StepFormat.Dsd channelsDsd ? channelsDsd.Channels : ((StepFormat.Pcm)format).Channels]);
+            {
+                ushort channels = format switch
+                {
+                    StepFormat.Dsd bitstream => bitstream.Channels,
+                    StepFormat.Opus encoded => encoded.Channels,
+                    _ => ((StepFormat.Pcm)format).Channels,
+                };
+                parts.Add(this._texts["signalPath.channelCount", channels]);
+            }
             return parts;
         }
 
@@ -776,13 +800,18 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
         }
 
         /// <summary>
-        /// What a format carries: DSD or PCM
+        /// What a format carries: DSD, Opus or PCM
         /// </summary>
         /// <param name="format">The format</param>
-        /// <returns>«DSD» or «PCM»</returns>
+        /// <returns>«DSD», «Opus» or «PCM»</returns>
         private static string Carried(StepFormat format)
         {
-            return format is StepFormat.Dsd ? "DSD" : "PCM";
+            return format switch
+            {
+                StepFormat.Dsd => "DSD",
+                StepFormat.Opus => "Opus",
+                _ => "PCM",
+            };
         }
 
         /// <summary>
