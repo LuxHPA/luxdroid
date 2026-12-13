@@ -1,0 +1,539 @@
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
+using LuxDroid.Core;
+using LuxDroid.Localization;
+using LuxDroid.Pages.Player;
+using LuxDroid.Server;
+using LuxHPA.Api;
+using System.Collections.ObjectModel;
+
+namespace LuxDroid.Pages.Music;
+
+/// <summary>
+/// What a list of the music tabs reads: a page of rows from an offset, for the text searched when the list
+/// searches
+/// </summary>
+/// <param name="offset">The first row</param>
+/// <param name="count">The rows asked</param>
+/// <param name="text">The text searched; null without a search</param>
+/// <param name="cancellationToken">Stops the reading</param>
+public delegate Task<MediaPage> MediaLoader(int offset, int count, string? text, CancellationToken cancellationToken);
+
+/// <summary>
+/// A page of the music tabs that reads its items again after an edit of one of them, as a playlist renamed from its
+/// menu
+/// </summary>
+public interface IReloadable
+{
+    /// <summary>
+    /// Reads the items again
+    /// </summary>
+    void Reload();
+}
+
+/// <summary>
+/// A page of the music tabs: the bar of the app with the arrow, the title and the order of a list that offers more than
+/// one, the search box of a search, the heading of a detail, the rows a page of 100 at a time while scrolling, and the
+/// track bar. In an editable list the rows move by dragging. A list of the library the music server indexes has the
+/// strip of the initial letters, read together with the first rows and shown with them: a letter already read scrolls
+/// to its row, another one reads the rows from it once the finger lifts, and the rows before are read a page at a time,
+/// then while scrolling up. Without rows the page shows the spinner while it reads, the empty text, or the failure with
+/// Riprova: under the heading of a detail, which shows the item from the start, otherwise over the list, as
+/// CollectionView of Android loses rows inserted while a footer view changes.
+/// </summary>
+public sealed class ListPage : AppPage, IReloadable
+{
+    #region Constants
+
+    /// <summary>
+    /// The rows read at a time
+    /// </summary>
+    public const int PAGE_SIZE = 100;
+
+    #endregion
+
+    #region Class fields
+
+    /// <summary>
+    /// What the list reads
+    /// </summary>
+    private readonly MediaLoader _loader;
+
+    /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    /// <summary>
+    /// The images of the music server
+    /// </summary>
+    private readonly MusicServerImages _images;
+
+    /// <summary>
+    /// The log
+    /// </summary>
+    private readonly ILogger<ListPage> _logger;
+
+    /// <summary>
+    /// The rows read
+    /// </summary>
+    private readonly ObservableCollection<MediaItem> _items = new ObservableCollection<MediaItem>();
+
+    /// <summary>
+    /// The list of the rows
+    /// </summary>
+    private readonly CollectionView _list;
+
+    /// <summary>
+    /// The bar of the current track, under the list
+    /// </summary>
+    private readonly TrackBar _trackBar;
+
+    /// <summary>
+    /// The spinner of the next page being read, at the end of the rows
+    /// </summary>
+    private readonly Spinner _paging = new Spinner { Margin = new Thickness(24), IsVisible = false, VerticalOptions = LayoutOptions.End, HorizontalOptions = LayoutOptions.Center, InputTransparent = true };
+
+    /// <summary>
+    /// The search box of a search, which reads only the matches of its text; null for a list that is not a search
+    /// </summary>
+    private readonly SearchBox? _search;
+
+    /// <summary>
+    /// The spinner, the empty text or the failure, and Riprova, while there are no rows
+    /// </summary>
+    private readonly ListStatus _status;
+
+    /// <summary>
+    /// The order of a list of the library; null for a list without a choice of order
+    /// </summary>
+    private readonly SortChoice? _sort;
+
+    /// <summary>
+    /// The heading of a detail; null for a list without one
+    /// </summary>
+    private readonly DetailHeaderView? _header;
+
+    /// <summary>
+    /// Stops the reading under way
+    /// </summary>
+    private CancellationTokenSource _reading = new CancellationTokenSource();
+
+    /// <summary>
+    /// Reads where each initial letter starts; null for a list without the strip
+    /// </summary>
+    private readonly Func<CancellationToken, Task<List<IndexLetter>>>? _indexLoader;
+
+    /// <summary>
+    /// The strip of the initial letters; null for a list without it
+    /// </summary>
+    private readonly LetterIndexView? _index;
+
+    /// <summary>
+    /// The index in the list of the first row read: past 0 after a jump to a letter
+    /// </summary>
+    private int _first;
+
+    /// <summary>
+    /// The list has rows past those read
+    /// </summary>
+    private bool _more;
+
+    /// <summary>
+    /// The page before the rows read is being read
+    /// </summary>
+    private bool _earlier;
+
+    /// <summary>
+    /// The order of the rows before a drag: the drag moves one of them
+    /// </summary>
+    private List<MediaItem> _before = new List<MediaItem>();
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the page
+    /// </summary>
+    /// <param name="services">The services of the app</param>
+    /// <param name="title">The title</param>
+    /// <param name="loader">What the list reads</param>
+    /// <param name="search">The list is a search: the box stands over it, and the list reads only the matches of its
+    /// text, nothing with the box empty</param>
+    /// <param name="text">The text searched at the start</param>
+    /// <param name="back">The bar has the arrow back: false for the first page of a tab</param>
+    /// <param name="move">Moves a row of an editable list from an index to another</param>
+    /// <param name="header">The heading of a detail, from what opened it, which the item read replaces; null for a
+    /// list without one. The title of the bar of a detail shows once the title of the heading scrolled under
+    /// it.</param>
+    /// <param name="sort">The order of a list of the library, which the loader reads; the bar offers the choice when
+    /// the music server sorts the list in more than one way</param>
+    /// <param name="action">A button of the bar for the list, after the order, as the one that creates a
+    /// playlist</param>
+    /// <param name="index">Reads where each initial letter starts in the order of the loader, for the strip of the
+    /// letters; null for a list without it</param>
+    public ListPage(
+        IServiceProvider services, string title, MediaLoader loader, bool search = false, string? text = null,
+        bool back = true, Func<int, int, Task>? move = null,
+        DetailHeader? header = null, SortChoice? sort = null, View? action = null,
+        Func<CancellationToken, Task<List<IndexLetter>>>? index = null)
+        : base(services.GetRequiredService<IStringLocalizer<AppTexts>>(), title, back)
+    {
+        Grid grid = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)] };
+
+        this._loader = loader;
+        this._sort = sort;
+        this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
+        this._images = services.GetRequiredService<MusicServerImages>();
+        this._logger = services.GetRequiredService<ILogger<ListPage>>();
+        this._status = new ListStatus(this._texts["common.retry"], this.Reload);
+        this._list = this.BuildList(move);
+        if (sort is not null && sort.Offered.Count > 1)
+        {
+            IconButton? order = null;
+            order = new IconButton("ic_sort", 48, () => RowMenu.Show(order!, this.SortActions()));
+            SemanticProperties.SetDescription(order, this._texts["music.sort"]);
+            this.Bar.AddAction(order);
+        }
+        if (action is not null)
+            this.Bar.AddAction(action);
+
+        if (search)
+        {
+            this._search = new SearchBox(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
+            grid.Add(new ContentView { Padding = new Thickness(16, 0, 16, 8), Content = this._search }, 0, 0);
+        }
+        grid.Add(this._list, 0, 1);
+        if (header is not null)
+        {
+            this._header = new DetailHeaderView(this._images, header, this._status);
+            this._list.Header = this._header;
+            this.Bar.TitleShown = false;
+        }
+        else
+        {
+            grid.Add(this._status, 0, 1);
+        }
+        grid.Add(this._paging, 0, 1);
+        if (index is not null)
+        {
+            this._indexLoader = index;
+            this._index = new LetterIndexView(this._texts["music.letters"], this.JumpTo);
+            grid.Add(this._index, 0, 1);
+        }
+        this._trackBar = new TrackBar(services);
+        grid.Add(this._trackBar, 0, 2);
+        this.Body = grid;
+        this.Reload();
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Reload()
+    {
+        _ = this.LoadAsync(0, true, this._indexLoader is not null);
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnTyping(bool typing)
+    {
+        // The keyboard leaves the room of the bar to the rows found
+        this._trackBar.Typing = typing;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The list of the rows: it reads the next rows near its end and, after a jump to a letter, the rows before near
+    /// its top, and the bar follows its scrolling. An editable list moves a dragged row on the music server, then reads
+    /// the rows again.
+    /// </summary>
+    /// <param name="move">Moves a row of an editable list from an index to another; null for a list that is not
+    /// editable</param>
+    /// <returns>The list</returns>
+    private CollectionView BuildList(Func<int, int, Task>? move)
+    {
+        CollectionView list = new CollectionView
+        {
+            ItemsSource = this._items,
+            ItemTemplate = new DataTemplate(() => new MediaRow(this._images)),
+            RemainingItemsThreshold = 20,
+            CanReorderItems = move is not null,
+        };
+
+        list.RemainingItemsThresholdReached += (_, _) =>
+        {
+            if (this._more)
+                _ = this.LoadAsync(this._first + this._items.Count, false);
+        };
+        if (move is not null)
+        {
+            list.ReorderCompleted += async (_, _) =>
+            {
+                int from = Reorder.Moved(this._before, this._items);
+                if (from < 0)
+                    return;
+
+                await move(from, this._items.IndexOf(this._before[from]));
+                this.Reload();
+            };
+        }
+        list.Scrolled += (_, scrolled) =>
+        {
+            this.Bar.Follow(scrolled.VerticalOffset);
+            if (this._header is not null)
+                this.Bar.TitleShown = scrolled.VerticalOffset > this._header.TitleBottom;
+            // The rows before those read come as the first ones near the top, as the next ones near the end
+            if (this._first > 0 && scrolled.FirstVisibleItemIndex < list.RemainingItemsThreshold)
+                _ = this.LoadEarlierAsync();
+        };
+        return list;
+    }
+
+    /// <summary>
+    /// The entries of the menu of the order: each order the music server offers, the one chosen checked; choosing one
+    /// reads the list again in it
+    /// </summary>
+    /// <returns>The entries</returns>
+    private List<RowAction> SortActions()
+    {
+        List<RowAction> actions = new List<RowAction>();
+
+        foreach (LibrarySort offered in this._sort!.Offered)
+        {
+            LibrarySort sort = offered;
+            actions.Add(new RowAction(this._texts[this._sort.TextKey(sort)], () =>
+            {
+                if (this._sort.Current != sort)
+                {
+                    this._sort.Choose(sort);
+                    this.Reload();
+                }
+                return Task.CompletedTask;
+            }, Checked: sort == this._sort.Current));
+        }
+        return actions;
+    }
+
+    /// <summary>
+    /// Reads the page from <paramref name="offset"/>; a fresh page replaces the rows, as the first one or the one of a
+    /// letter. With <paramref name="lettered"/> the strip of the letters is read at the same time and shows with the
+    /// rows, so that the list does not move when it comes; without letters, or when they cannot be read, the list shows
+    /// without it. A failure of the rows comes as a Snackbar with Riprova; without rows it also stays on the page, with
+    /// Riprova.
+    /// </summary>
+    /// <param name="offset">The index in the list of the first row of the page</param>
+    /// <param name="fresh">The page replaces the rows; false for a page that follows them</param>
+    /// <param name="lettered">The strip of the letters is read again with the page</param>
+    private async Task LoadAsync(int offset, bool fresh, bool lettered = false)
+    {
+        Task<List<IndexLetter>?>? letters = this.StartReading(offset, fresh, lettered);
+        CancellationToken token = this._reading.Token;
+
+        try
+        {
+            string? text = this._search is not null && !string.IsNullOrEmpty(this._search.Text) ? this._search.Text.Trim() : null;
+            if (text is null && this._search is not null)
+            {
+                this._status.Loading = false;
+                return;
+            }
+
+            MediaPage page = await this._loader(offset, PAGE_SIZE, text, token);
+            List<IndexLetter>? read = letters is null ? null : await letters;
+            if (token.IsCancellationRequested)
+                return;
+
+            this.Show(page, read, offset, fresh, text);
+        }
+        catch (Exception error)
+        {
+            if (token.IsCancellationRequested && error is OperationCanceledException)
+                return;
+            if (token.IsCancellationRequested)
+                throw;
+
+            this._status.Message = this._items.Count == 0 ? this._texts["player.browseFailed"].Value : null;
+            this._status.Retry = this._items.Count == 0;
+            Snackbars.Failure(
+                this._texts, this._texts["player.browseFailed"], error, this._logger,
+                new SnackbarAction(this._texts["common.retry"], () =>
+                {
+                    _ = fresh ? this.LoadAsync(offset, true, lettered) : this.LoadAsync(this._first + this._items.Count, false);
+                }));
+        }
+        this._status.Loading = false;
+        this._paging.IsVisible = false;
+    }
+
+    /// <summary>
+    /// Starts the reading of a page: a fresh page stops the reading under way and empties the rows, and the strip of
+    /// the letters read again leaves with the rows it served; the spinner of the list, or the one of the next page,
+    /// shows until the page comes
+    /// </summary>
+    /// <param name="offset">The index in the list of the first row of the page</param>
+    /// <param name="fresh">The page replaces the rows; false for a page that follows them</param>
+    /// <param name="lettered">The strip of the letters is read again with the page</param>
+    /// <returns>The reading of the letters; null when they are not read again</returns>
+    private Task<List<IndexLetter>?>? StartReading(int offset, bool fresh, bool lettered)
+    {
+        Task<List<IndexLetter>?>? letters = null;
+
+        if (fresh)
+        {
+            this._reading.Cancel();
+            this._reading = new CancellationTokenSource();
+            this._items.Clear();
+            this._first = offset;
+            this._earlier = false;
+        }
+        if (lettered)
+        {
+            // The strip goes with the rows it served, and comes back with the new ones
+            this._index!.IsVisible = false;
+            this._list.Margin = new Thickness(0);
+            letters = this.LoadIndexAsync(this._reading.Token);
+        }
+        this._more = false;
+        this._status.Loading = fresh;
+        this._paging.IsVisible = !fresh;
+        this._status.Message = null;
+        this._status.Retry = false;
+        return letters;
+    }
+
+    /// <summary>
+    /// Shows a page read: the strip of the letters read with it, the heading of the item of a detail read with its
+    /// first page, the rows after those shown and, without rows, the empty text; the rows of a letter then read the
+    /// page before them
+    /// </summary>
+    /// <param name="page">The page</param>
+    /// <param name="letters">The letters read with the page; null when none were read</param>
+    /// <param name="offset">The index in the list of the first row of the page</param>
+    /// <param name="fresh">The page replaced the rows</param>
+    /// <param name="text">The text searched; null without a search</param>
+    private void Show(MediaPage page, List<IndexLetter>? letters, int offset, bool fresh, string? text)
+    {
+        if (letters is not null && letters.Count > 0)
+        {
+            this._index!.Show([.. letters.Select(letter => new LetterOffset(letter.Letter[0], letter.Offset))]);
+            this._index.IsVisible = true;
+            // The rows leave the strip its room, so that their «…» stays free
+            this._list.Margin = new Thickness(0, 0, LetterIndexView.STRIP_WIDTH, 0);
+        }
+
+        if (offset == 0 && page.Header is not null && this._header is not null)
+        {
+            // The heading of a detail shows the item read, which comes with the first page
+            this._header.Show(page.Header);
+            this.Bar.Title = page.Header.Title;
+        }
+        foreach (MediaItem item in page.Items)
+            this._items.Add(item);
+        this._more = this._first + this._items.Count < page.Total && page.Items.Count > 0;
+        if (this._items.Count > 0)
+            this._status.Message = null;
+        else if (text is null)
+            this._status.Message = this._texts["player.listEmpty"].Value;
+        else
+            this._status.Message = this._texts["player.searchEmpty"].Value;
+        this._before = new List<MediaItem>(this._items);
+        // The rows of a letter start at the top of the list, which cannot scroll up to ask for those before
+        if (fresh && this._first > 0)
+            _ = this.LoadEarlierAsync();
+    }
+
+    /// <summary>
+    /// Reads the page before the rows, after a jump to a letter, and puts it before them; the list keeps the rows in
+    /// view where they are. Only a list of the library jumps, and it has no search box, so the page is read without
+    /// a text. A failure comes as a Snackbar with Riprova, and the page is not read again until then.
+    /// </summary>
+    private async Task LoadEarlierAsync()
+    {
+        CancellationToken token = this._reading.Token;
+        int from = Math.Max(0, this._first - PAGE_SIZE);
+
+        if (this._earlier)
+            return;
+
+        this._earlier = true;
+        try
+        {
+            MediaPage page = await this._loader(from, this._first - from, null, token);
+            if (token.IsCancellationRequested)
+                return;
+
+            for (int index = 0; index < page.Items.Count; index++)
+                this._items.Insert(index, page.Items[index]);
+            this._first = from;
+            this._before = new List<MediaItem>(this._items);
+            this._earlier = false;
+        }
+        catch (Exception error)
+        {
+            if (token.IsCancellationRequested && error is OperationCanceledException)
+                return;
+            if (token.IsCancellationRequested)
+                throw;
+
+            Snackbars.Failure(
+                this._texts, this._texts["player.browseFailed"], error, this._logger,
+                new SnackbarAction(this._texts["common.retry"], () =>
+                {
+                    this._earlier = false;
+                    _ = this.LoadEarlierAsync();
+                }));
+        }
+    }
+
+    /// <summary>
+    /// Shows the row where a letter starts: a row read scrolls to the top, another one is read with the rows after it
+    /// once the finger lifts, so that a drag over the strip does not start a reading per letter, each stopping the one
+    /// before
+    /// </summary>
+    /// <param name="offset">The index in the list of the row</param>
+    /// <param name="lifted">The finger lifted on the letter</param>
+    private void JumpTo(int offset, bool lifted)
+    {
+        if (offset >= this._first && offset < this._first + this._items.Count)
+            this._list.ScrollTo(offset - this._first, position: ScrollToPosition.Start, animate: false);
+        else if (lifted)
+            _ = this.LoadAsync(offset, true);
+    }
+
+    /// <summary>
+    /// Reads where each initial letter starts, for the strip of the letters; a failure is only logged, and the list
+    /// shows without the strip
+    /// </summary>
+    /// <param name="token">Stops the reading, with the one of the rows</param>
+    /// <returns>The letters; null when they could not be read</returns>
+    private async Task<List<IndexLetter>?> LoadIndexAsync(CancellationToken token)
+    {
+        try
+        {
+            return await this._indexLoader!(token);
+        }
+        catch (Exception error)
+        {
+            if (token.IsCancellationRequested && error is OperationCanceledException)
+                return null;
+            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                throw;
+
+            this._logger.LogWarning(error, "The letters of the list could not be read");
+            return null;
+        }
+    }
+
+    #endregion
+}

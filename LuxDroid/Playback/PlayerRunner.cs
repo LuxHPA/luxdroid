@@ -1,0 +1,254 @@
+using Android.Content;
+using Microsoft.Extensions.Logging;
+using LuxDroid.Core;
+using LuxDroid.Platform;
+using LuxHPA.Player;
+using RejectCode = LuxHPA.Protocol.Messages.RejectCode;
+
+namespace LuxDroid.Playback;
+
+/// <summary>
+/// Runs the starts and the stops of the player in order, off the main thread, and keeps the player and the play test
+/// apart: a start fails while a test file plays, a test fails while the player is held. Called on the main thread.
+/// </summary>
+internal sealed class PlayerRunner
+{
+    #region Class fields
+
+    /// <summary>
+    /// The context of the application
+    /// </summary>
+    private readonly Context _context;
+
+    /// <summary>
+    /// The player
+    /// </summary>
+    private readonly LuxDroidPlayer _player;
+
+    /// <summary>
+    /// The play test
+    /// </summary>
+    private readonly PlayTest _test;
+
+    /// <summary>
+    /// Where the failures of the commands are logged
+    /// </summary>
+    private readonly ILogger _logger;
+
+    /// <summary>
+    /// Keeps the player and the play test apart
+    /// </summary>
+    private readonly Lock _exclusion = new Lock();
+
+    /// <summary>
+    /// The player is starting or runs, until it stopped; under <see cref="_exclusion"/>
+    /// </summary>
+    private bool _playerHeld;
+
+    /// <summary>
+    /// The starts and stops of the player, run in order
+    /// </summary>
+    private Task _commands = Task.CompletedTask;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Runs the commands of <paramref name="player"/>, apart from <paramref name="test"/>
+    /// </summary>
+    /// <param name="context">The context of the application</param>
+    /// <param name="player">The player</param>
+    /// <param name="test">The play test</param>
+    /// <param name="logger">Where the failures of the commands are logged</param>
+    public PlayerRunner(Context context, LuxDroidPlayer player, PlayTest test, ILogger logger)
+    {
+        this._context = context;
+        this._player = player;
+        this._test = test;
+        this._logger = logger;
+    }
+
+    #endregion
+
+    #region Events
+
+    /// <summary>
+    /// Raised on the main thread when a command is queued and when it is over
+    /// </summary>
+    public event Action? Changed;
+
+    /// <summary>
+    /// Raised on the main thread when a command that tells its failure failed
+    /// </summary>
+    public event Action<PlayerMessage>? Failed;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Queues a start of the player with <paramref name="setup"/>, which fails while a test file plays; on a driver of
+    /// Android the music volume goes to its minimum first
+    /// </summary>
+    /// <param name="setup">What the player runs with</param>
+    /// <returns>A task that completes once the start was tried</returns>
+    public Task Start(PlayerSetup setup)
+    {
+        this.Queued = setup;
+        return this.Run(PlayerMessageKind.StartFailed, () =>
+        {
+            lock (this._exclusion)
+            {
+                PlayTestStatus status = this._test.State.Status;
+                if (status == PlayTestStatus.Opening || status == PlayTestStatus.Playing)
+                    throw new PlayerException("a test file is playing: stop it to start the player");
+                this._playerHeld = true;
+            }
+            try
+            {
+                int? device = setup.Driver.AndroidDevice;
+                RunningPlayer started;
+
+                AndroidLibrary.Configure(new AndroidConfiguration(Chosen: new ChosenDriver(setup.Output.Id, setup.Driver.Backend)));
+                // The music volume attenuates only from its minimum; a device with a fixed volume has none
+                if (device is not null && !VolumeKeys.LowerMusic(this._context, this._logger))
+                    throw new PlayerException("the music volume of Android does not go to its minimum");
+                this._player.Start(setup);
+                started = new RunningPlayer(setup.Name, $"{setup.Output.Name} · {setup.Driver.Name}", device, this._player.Volume!);
+                MainThread.BeginInvokeOnMainThread(() => PlaybackService.PlayerStarted(started));
+                return null;
+            }
+            catch
+            {
+                lock (this._exclusion)
+                    this._playerHeld = false;
+                throw;
+            }
+        });
+    }
+
+    /// <summary>
+    /// Queues a stop of the player, whose failure the user learns
+    /// </summary>
+    /// <returns>A task that completes once the player stopped</returns>
+    public Task Stop()
+    {
+        this.Queued = null;
+        return this.Run(PlayerMessageKind.Ended, this.StopRun);
+    }
+
+    /// <summary>
+    /// Queues a stop of the player as the app shuts down: a failure is logged only
+    /// </summary>
+    /// <returns>A task that completes once the player stopped</returns>
+    public Task ShutDown()
+    {
+        this.Queued = null;
+        return this.Run(null, this.StopRun);
+    }
+
+    /// <summary>
+    /// Plays <paramref name="file"/> on <paramref name="chosen"/>, unless the player is held; on a driver of Android
+    /// the music volume goes to its minimum first
+    /// </summary>
+    /// <param name="chosen">The output and the driver</param>
+    /// <param name="file">The test file</param>
+    /// <param name="repeat">Whether the file plays in a loop</param>
+    /// <exception cref="InvalidOperationException">The player runs</exception>
+    public void StartTest(OutputChoice chosen, TestFile file, bool repeat)
+    {
+        lock (this._exclusion)
+        {
+            if (this._playerHeld)
+                throw new InvalidOperationException("the player is running: stop it to play a test file");
+            if (chosen.Driver.AndroidDevice is not null)
+                VolumeKeys.LowerMusic(this._context, this._logger);
+            this._test.Start(chosen.Output, chosen.Driver, file, repeat);
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> after the commands queued before it, off the main thread, and tells the failure it
+    /// returns or throws with a message of <paramref name="kind"/>, or logs it without one
+    /// </summary>
+    /// <param name="kind">The message of a failure; null to log it only</param>
+    /// <param name="work">The command, which returns why it failed or null</param>
+    /// <returns>A task that completes once the command ran and its outcome is published</returns>
+    public Task Run(PlayerMessageKind? kind, Func<string?> work)
+    {
+        TaskCompletionSource done = new TaskCompletionSource();
+
+        this.Pending++;
+        this.Changed?.Invoke();
+        this._commands = this._commands.ContinueWith(
+            _ =>
+            {
+                string? failure;
+                try
+                {
+                    failure = work();
+                }
+                catch (Exception error)
+                {
+                    // Whatever fails, the command is over: the user learns why and the state moves on
+                    failure = error.Message;
+                }
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    this.Pending--;
+                    if (failure is not null)
+                    {
+                        this._logger.LogWarning("player {What}: {Failure}", kind == PlayerMessageKind.StartFailed ? "not started" : "ended", failure);
+                        if (kind.HasValue)
+                            this.Failed?.Invoke(new PlayerMessage(kind.Value, failure));
+                    }
+                    this.Changed?.Invoke();
+                    done.SetResult();
+                });
+            },
+            CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        return done.Task;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Stops the player on the thread of the commands; a refusal for the protocol version is only logged, since the
+    /// Home tells it
+    /// </summary>
+    /// <returns>Why its run failed; null when it did not, or when LuxDSP refused it for its protocol version</returns>
+    private string? StopRun()
+    {
+        string? failure;
+
+        MainThread.BeginInvokeOnMainThread(PlaybackService.PlayerStopped);
+        failure = this._player.Stop();
+        if (failure is not null && this._player.Rejection == RejectCode.ProtocolVersionMismatch)
+        {
+            this._logger.LogWarning("player ended: {Failure}", failure);
+            failure = null;
+        }
+        lock (this._exclusion)
+            this._playerHeld = false;
+        return failure;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Starts and stops queued and not done yet: meanwhile the player is neither running nor ended
+    /// </summary>
+    public int Pending { get; private set; }
+
+    /// <summary>
+    /// What the last start queued runs with, until a stop is queued
+    /// </summary>
+    public PlayerSetup? Queued { get; private set; }
+
+    #endregion
+}

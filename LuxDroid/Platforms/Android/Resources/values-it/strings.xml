@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="luxdroid_playback_channel">Riproduzione</string>
+    <string name="luxdroid_playback_playing">In riproduzione</string>
+    <string name="luxdroid_playback_play">Riproduci</string>
+    <string name="luxdroid_playback_pause">Pausa</string>
+    <string name="luxdroid_playback_next">Successivo</string>
+    <string name="luxdroid_playback_previous">Precedente</string>
+</resources>

@@ -1,0 +1,207 @@
+using Android.Content;
+using Android.Graphics;
+using Android.Media;
+using Android.Media.Session;
+using Android.OS;
+using LuxDroid.Server;
+using LuxHPA.Api;
+using MediaPlaybackState = Android.Media.Session.PlaybackState;
+using PlayState = LuxHPA.Api.PlayState;
+
+namespace LuxDroid.Platform;
+
+/// <summary>
+/// Publishes the player of the playback service to its media session, again only when what the session shows
+/// changed. Main thread.
+/// </summary>
+internal sealed class SessionPublisher
+{
+    #region Class fields
+
+    /// <summary>
+    /// The context of the service, which names the player while none is followed
+    /// </summary>
+    private readonly Context _context;
+
+    /// <summary>
+    /// The media session
+    /// </summary>
+    private readonly MediaSession _session;
+
+    /// <summary>
+    /// Something was published since the last <see cref="Reset"/>
+    /// </summary>
+    private bool _published;
+
+    /// <summary>
+    /// The state in the control of LuxDSP last published
+    /// </summary>
+    private Followed? _publishedSnapshot;
+
+    /// <summary>
+    /// The cover last published
+    /// </summary>
+    private Bitmap? _publishedCover;
+
+    /// <summary>
+    /// The metadata last published
+    /// </summary>
+    private SessionMetadata? _metadata;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Publishes to <paramref name="session"/>
+    /// </summary>
+    /// <param name="context">The context of the service</param>
+    /// <param name="session">The media session</param>
+    public SessionPublisher(Context context, MediaSession session)
+    {
+        this._context = context;
+        this._session = session;
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Publishes <paramref name="attached"/>, and its state in the control of LuxDSP, to the session, when they changed
+    /// since the last time: the metadata only when what it shows changed, the state of the session at every new state
+    /// of the player
+    /// </summary>
+    /// <param name="attached">The player of the session; null for none</param>
+    /// <param name="feed">The player of the phone in the control of LuxDSP, while followed</param>
+    /// <returns>Whether anything was published</returns>
+    public bool Publish(RunningPlayer? attached, NowPlayingFeed? feed)
+    {
+        Followed? snapshot = attached is null ? null : feed?.Snapshot;
+        Bitmap? cover = snapshot is null ? null : feed!.Cover;
+        MediaPlaybackState.Builder state;
+        SessionMetadata metadata;
+
+        if (this._published && ReferenceEquals(snapshot, this._publishedSnapshot) && ReferenceEquals(cover, this._publishedCover))
+            return false;
+        this._published = true;
+        this._publishedSnapshot = snapshot;
+        this._publishedCover = cover;
+
+        if (snapshot is not null)
+        {
+            CurrentTrack? track = snapshot.NowPlaying;
+
+            metadata = new SessionMetadata(true, track?.Line1 ?? attached!.Name, track?.Line2, track?.Line3, track?.Duration, cover);
+            this.Playing = snapshot.Player.State == PlayState.Playing || snapshot.Player.State == PlayState.Loading;
+            state = this.FollowedState(snapshot, feed!);
+        }
+        else
+        {
+            metadata = new SessionMetadata(false, attached?.Name ?? this._context.GetString(Resource.String.luxdroid_playback_title), null, null, null, null);
+            // Android gives the volume keys to the session only while it plays
+            this.Playing = true;
+            state = new MediaPlaybackState.Builder();
+            state.SetState(PlaybackStateCode.Playing, MediaPlaybackState.PlaybackPositionUnknown, 0f, SystemClock.ElapsedRealtime())!.SetActions(0);
+        }
+        this.PublishMetadata(metadata);
+        this._session.SetPlaybackState(state.Build());
+        return true;
+    }
+
+    /// <summary>
+    /// The session goes to another player: the next <see cref="Publish"/> publishes everything again
+    /// </summary>
+    public void Reset()
+    {
+        this._published = false;
+        this._metadata = null;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The state of the session for the player of <paramref name="snapshot"/>, with the buttons it takes now
+    /// </summary>
+    /// <param name="snapshot">The player followed</param>
+    /// <param name="feed">The feed of the player followed</param>
+    /// <returns>The state of the session</returns>
+    private MediaPlaybackState.Builder FollowedState(Followed snapshot, NowPlayingFeed feed)
+    {
+        MediaPlaybackState.Builder state = new MediaPlaybackState.Builder();
+        CurrentTrack? track = snapshot.NowPlaying;
+        List<TransportCommand> takes = snapshot.Player.Commands;
+        long actions = 0;
+        PlaybackStateCode code = snapshot.Player.State switch
+        {
+            PlayState.Playing => PlaybackStateCode.Playing,
+            PlayState.Paused => PlaybackStateCode.Paused,
+            PlayState.Loading => PlaybackStateCode.Buffering,
+            _ => PlaybackStateCode.Stopped,
+        };
+        float speed = snapshot.Player.State == PlayState.Playing ? 1f : 0f;
+
+        if (takes.Contains(TransportCommand.Play))
+            actions |= MediaPlaybackState.ActionPlay;
+        if (takes.Contains(TransportCommand.Pause))
+            actions |= MediaPlaybackState.ActionPause;
+        if (takes.Contains(this.Playing ? TransportCommand.Pause : TransportCommand.Play))
+            actions |= MediaPlaybackState.ActionPlayPause;
+        if (takes.Contains(TransportCommand.Next))
+            actions |= MediaPlaybackState.ActionSkipToNext;
+        if (takes.Contains(TransportCommand.Previous))
+            actions |= MediaPlaybackState.ActionSkipToPrevious;
+        state.SetState(code, (long)((track?.Position ?? 0) * 1000), speed, feed.ReceivedAt)!.SetActions(actions);
+        return state;
+    }
+
+    /// <summary>
+    /// Publishes <paramref name="metadata"/> to the session when it changed
+    /// </summary>
+    /// <param name="metadata">What the session shows</param>
+    private void PublishMetadata(SessionMetadata metadata)
+    {
+        if (metadata != this._metadata)
+        {
+            MediaMetadata.Builder builder = new MediaMetadata.Builder().PutString(MediaMetadata.MetadataKeyTitle, metadata.Title)!;
+            if (metadata.Track)
+            {
+                builder.PutString(MediaMetadata.MetadataKeyArtist, metadata.Artist)!.PutString(MediaMetadata.MetadataKeyAlbum, metadata.Album);
+                if (metadata.Duration.HasValue)
+                    builder.PutLong(MediaMetadata.MetadataKeyDuration, (long)(metadata.Duration.Value * 1000));
+                if (metadata.Cover is not null)
+                    builder.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, metadata.Cover);
+            }
+            this._session.SetMetadata(builder.Build());
+            this._metadata = metadata;
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The session shows the player playing: Android gives the volume keys to the session only then
+    /// </summary>
+    public bool Playing { get; private set; }
+
+    #endregion
+
+    #region Nested types
+
+    /// <summary>
+    /// What the metadata of the session shows
+    /// </summary>
+    /// <param name="Track">The player is followed in the control of LuxDSP: the metadata carries its track</param>
+    /// <param name="Title">The title of the track, or the name of the player</param>
+    /// <param name="Artist">The artist of the track</param>
+    /// <param name="Album">The album of the track</param>
+    /// <param name="Duration">The duration of the track in seconds</param>
+    /// <param name="Cover">The cover of the track</param>
+    private readonly record struct SessionMetadata(bool Track, string Title, string? Artist, string? Album, double? Duration, Bitmap? Cover);
+
+    #endregion
+}

@@ -1,0 +1,110 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <RootNamespace>LuxDroid</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The controls of Android in Material 3, which MAUI has from 10.0.30. -->
+    <MauiVersion>10.0.30</MauiVersion>
+    <UseMaterial3>true</UseMaterial3>
+
+    <ApplicationTitle>LuxDroid</ApplicationTitle>
+    <ApplicationId>io.github.luxhpa.luxdroid</ApplicationId>
+    <!-- The version name; a release gives its own with -p:ApplicationDisplayVersion. -->
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <!-- The version code, major × 10000 + minor × 100 + patch of the version name. -->
+    <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(ApplicationDisplayVersion)').Major), 10000)), $([MSBuild]::Multiply($([System.Version]::Parse('$(ApplicationDisplayVersion)').Minor), 100)))), $([System.Version]::Parse('$(ApplicationDisplayVersion)').Build)))</ApplicationVersion>
+
+    <!-- Only 64-bit ARM phones, from Android 8. -->
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Every assembly compiled ahead of time through LLVM: the player threads, JIT-compiled by Mono, take
+         five times the CPU and cannot keep up with DSD512 on a phone that caps its clocks. -->
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <EnableLLVM>true</EnableLLVM>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- The luxoutput crate, cloned next to this repository. -->
+    <LuxOutputCrate>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..', 'luxoutput'))</LuxOutputCrate>
+    <!-- The output library for the phone, built by cargo-ndk in the luxoutput crate. -->
+    <LuxOutputAndroidLibrary>$([MSBuild]::NormalizePath('$(LuxOutputCrate)', 'target', 'aarch64-linux-android', 'release', 'libluxoutput.so'))</LuxOutputAndroidLibrary>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AndroidNativeLibrary Include="$(LuxOutputAndroidLibrary)" Abi="arm64-v8a" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- The output library comes from cargo-ndk below, not from the host build of the binding: every
+         reference carries the same property, so the binding is one project built once. -->
+    <LuxLibraryProperties>LuxOutputHostLibrary=false</LuxLibraryProperties>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\luxoutput\LuxHPA.Output\LuxHPA.Output.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
+    <ProjectReference Include="..\..\luxplayer\LuxHPA.Player\LuxHPA.Player.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
+    <ProjectReference Include="..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
+    <ProjectReference Include="..\LuxDroid.Core\LuxDroid.Core.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
+  </ItemGroup>
+
+  <!-- Builds the output library for arm64-v8a from API 26, optimized in every configuration: the audio
+       threads of a debug build need the time of a release one. Cargo decides what is up to date. -->
+  <Target Name="BuildLuxOutputAndroid" BeforeTargets="BeforeBuild">
+    <PropertyGroup>
+      <!-- LuxRustToolchainDirectory, when set, names the bin directory of the Rust toolchain that has the
+           aarch64-linux-android target, ahead of any other Rust on the PATH. -->
+      <LuxCargoSearchPath>$(PATH)</LuxCargoSearchPath>
+      <LuxCargoSearchPath Condition="'$(LuxRustToolchainDirectory)' != ''">$(LuxRustToolchainDirectory)$([System.IO.Path]::PathSeparator)$(PATH)</LuxCargoSearchPath>
+    </PropertyGroup>
+    <!-- Cargo reports in its own format, not the one of MSBuild: its exit code decides the outcome. -->
+    <Exec Command="cargo ndk --target arm64-v8a --platform $([System.Version]::Parse('$(SupportedOSPlatformVersion)').Major) build --release"
+          WorkingDirectory="$(LuxOutputCrate)"
+          EnvironmentVariables="ANDROID_NDK_HOME=$(AndroidNdkDirectory);PATH=$(LuxCargoSearchPath)"
+          IgnoreStandardErrorWarningFormat="true" />
+  </Target>
+
+  <PropertyGroup>
+    <!-- Where the raw test files go before they become assets. -->
+    <LuxTestFilesDirectory>$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), testfiles))</LuxTestFilesDirectory>
+  </PropertyGroup>
+
+  <!-- The generator of the test files runs on the host: it is restored and built with the app, for its
+       own framework and without the app's runtime identifier, and its program comes back as an item. -->
+  <ItemGroup>
+    <ProjectReference Include="..\LuxDroid.TestFiles\LuxDroid.TestFiles.csproj" ReferenceOutputAssembly="false" OutputItemType="LuxTestFilesTool"
+                      SetTargetFramework="TargetFramework=net10.0" AdditionalProperties="Configuration=Release"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;Platform;PublishTrimmed;PublishAot" />
+  </ItemGroup>
+
+  <!-- Generates the files and their index; they depend only on the generator, so they come out again
+       only when it changes. -->
+  <Target Name="GenerateLuxTestFiles" DependsOnTargets="ResolveProjectReferences"
+          Inputs="@(LuxTestFilesTool)" Outputs="$(LuxTestFilesDirectory)index.json">
+    <RemoveDir Directories="$(LuxTestFilesDirectory)" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;@(LuxTestFilesTool)&quot; &quot;$(LuxTestFilesDirectory)&quot;" />
+  </Target>
+
+  <!-- Packs the files as assets under testfiles/, where the play test reads them. -->
+  <Target Name="AddLuxTestFiles" BeforeTargets="BeforeBuild" DependsOnTargets="GenerateLuxTestFiles">
+    <ItemGroup>
+      <_LuxTestFile Include="$(LuxTestFilesDirectory)*" />
+      <AndroidAsset Include="@(_LuxTestFile)" LogicalName="testfiles/%(_LuxTestFile.Filename)%(_LuxTestFile.Extension)" />
+      <FileWrites Include="@(_LuxTestFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

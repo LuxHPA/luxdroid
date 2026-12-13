@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The fade between the pages of the stack, of Navigation of AndroidX: 300 ms as the fade through of Material 3, so
+         that the fade stays visible after the first frame of a page that takes long to lay out. -->
+    <integer name="config_navAnimTime">300</integer>
+</resources>

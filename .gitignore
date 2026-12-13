@@ -1,0 +1,14 @@
+# Android
+*.apk
+*.aab
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# .NET
+bin/
+obj/
+/Directory.Build.local.props

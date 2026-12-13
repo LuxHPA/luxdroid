@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The pine teal of the LuxDSP brand and its Material 3 tones, in the dark theme. -->
+    <color name="luxdroid_primary">#61a4a1</color>
+    <color name="luxdroid_on_primary">#003735</color>
+    <color name="luxdroid_primary_container">#00504d</color>
+    <color name="luxdroid_on_primary_container">#a3f0eb</color>
+    <color name="luxdroid_secondary_container">#324b49</color>
+    <color name="luxdroid_on_secondary_container">#cce8e5</color>
+    <!-- The neutral tones of Material 3, tinted with the teal. -->
+    <color name="luxdroid_surface">#0e1514</color>
+    <color name="luxdroid_surface_container_lowest">#090f0f</color>
+    <color name="luxdroid_surface_container_low">#171d1c</color>
+    <color name="luxdroid_surface_container">#1a2120</color>
+    <color name="luxdroid_surface_container_high">#252b2a</color>
+    <color name="luxdroid_surface_container_highest">#2f3635</color>
+    <color name="luxdroid_on_surface">#dee4e2</color>
+    <color name="luxdroid_on_surface_variant">#bec9c7</color>
+    <color name="luxdroid_outline">#899392</color>
+    <color name="luxdroid_outline_variant">#3f4948</color>
+    <color name="luxdroid_error">#ffb4ab</color>
+</resources>

@@ -1,0 +1,314 @@
+using Microsoft.Extensions.Localization;
+using LuxDroid.Localization;
+using LuxDroid.Server;
+using LuxHPA.Api;
+using System.Text.Json.Serialization.Metadata;
+
+namespace LuxDroid.Pages.Music;
+
+/// <summary>
+/// The first pages of Library and Search, the shelves of Home, and the lists of the library they open in the tab in
+/// front. The library and its lists have no search box: the search is the tab Search.
+/// </summary>
+public sealed class LibraryPages
+{
+    #region Constants
+
+    /// <summary>
+    /// The items of a shelf of Home
+    /// </summary>
+    private const int SHELF_SIZE = 20;
+
+    #endregion
+
+    #region Class fields
+
+    /// <summary>
+    /// The services of the app
+    /// </summary>
+    private readonly IServiceProvider _services;
+
+    /// <summary>
+    /// LuxDSP as the phone sees it, with the control of the music server
+    /// </summary>
+    private readonly PhoneServer _server;
+
+    /// <summary>
+    /// The API of LuxDSP
+    /// </summary>
+    private readonly LuxDspClient _client;
+
+    /// <summary>
+    /// What the rows do on the music server
+    /// </summary>
+    private readonly MusicCommands _commands;
+
+    /// <summary>
+    /// The rows of the items of the library and the pages they open
+    /// </summary>
+    private readonly MusicNavigator _navigator;
+
+    /// <summary>
+    /// The catalogs of the music server
+    /// </summary>
+    private readonly CatalogPages _catalogs;
+
+    /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    /// <summary>
+    /// The preferences of the app, which keep the order of each list of the library
+    /// </summary>
+    private readonly IPreferences _preferences;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the pages
+    /// </summary>
+    /// <param name="services">The services of the app</param>
+    /// <param name="server">LuxDSP as the phone sees it, with the control of the music server</param>
+    /// <param name="client">The API of LuxDSP</param>
+    /// <param name="commands">What the rows do on the music server</param>
+    /// <param name="navigator">The rows of the items of the library and the pages they open</param>
+    /// <param name="texts">The texts of the app</param>
+    public LibraryPages(
+        IServiceProvider services, PhoneServer server, LuxDspClient client, MusicCommands commands, MusicNavigator navigator, IStringLocalizer<AppTexts> texts)
+    {
+        this._services = services;
+        this._server = server;
+        this._client = client;
+        this._commands = commands;
+        this._navigator = navigator;
+        this._texts = texts;
+        this._preferences = services.GetRequiredService<IPreferences>();
+        this._catalogs = new CatalogPages(services, client, commands, navigator, texts);
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// The first page of Library: its roots, read again when the music server changes
+    /// </summary>
+    /// <returns>The page</returns>
+    public ListPage LibraryPage()
+    {
+        ListPage page = new ListPage(this._services, this._texts["tabs.library"], (_, _, _, _) =>
+        {
+            IReadOnlyList<MediaItem> roots = this.Roots();
+            return Task.FromResult(new MediaPage(roots, roots.Count));
+        }, back: false);
+        object? shownInfo = this._server.Info;
+
+        this._server.Changed += () =>
+        {
+            if (ReferenceEquals(shownInfo, this._server.Info))
+                return;
+            shownInfo = this._server.Info;
+            page.Reload();
+        };
+        return page;
+    }
+
+    /// <summary>
+    /// The first page of Search: the box, and the matches of its text in the library and the services
+    /// </summary>
+    /// <returns>The page</returns>
+    public ListPage SearchPage()
+    {
+        return new ListPage(this._services, this._texts["tabs.search"], (_, _, text, token) => this._navigator.SearchAsync(text!, token),
+            search: true, back: false);
+    }
+
+    /// <summary>
+    /// The shelves of Home, in their order: Ascoltati di recente, Aggiunti di recente, Album preferiti and Playlist;
+    /// none until the control of the music server is read
+    /// </summary>
+    /// <returns>The shelves</returns>
+    public IReadOnlyList<Shelf> Shelves()
+    {
+        if (this._server.Info is null)
+            return [];
+
+        return new List<Shelf>
+        {
+            new Shelf(
+                this._texts["player.roots.recently_played"],
+                async token => (await this._client.LibraryAsync("recently-played", null, 0, SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played"))),
+            new Shelf(
+                this._texts["player.roots.recently_added"],
+                async token => (await this._client.LibraryAsync("new-music", null, 0, SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music"))),
+            new Shelf(
+                this._texts["home.favoriteAlbums"],
+                async token => (await this._client.BrowseAsync(this._commands.PlayerId, "favorite-albums", null, 0, SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(this.OpenFavoriteAlbumsAsync)),
+            new Shelf(
+                this._texts["player.library.playlists"],
+                async token => (await this._client.LibraryAsync("playlists", null, 0, SHELF_SIZE, ServerJsonContext.Default.PagePlaylist, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(
+                    () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row))),
+        };
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The roots of Library, each with its icon: Library always, the others once the control of the music server is
+    /// read
+    /// </summary>
+    /// <returns>The rows of the roots</returns>
+    private IReadOnlyList<MediaItem> Roots()
+    {
+        List<MediaItem> roots = new List<MediaItem> { this.Root("player.roots.library", "ic_library", this.OpenLibraryAsync) };
+
+        if (this._server.Info is null)
+            return roots;
+        roots.Add(this.Root("player.roots.favorites", "ic_favorite", () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.favorites"], "favorites")));
+        roots.Add(this.Root("player.roots.recently_added", "ic_new", () => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music")));
+        roots.Add(this.Root("player.roots.recently_played", "ic_history", () => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played")));
+        roots.Add(this.Root("player.roots.services", "ic_apps", this._catalogs.OpenServicesAsync));
+        roots.Add(this.Root("player.roots.radio", "ic_radio", () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.radio"], "radio")));
+        return roots;
+    }
+
+    /// <summary>
+    /// The row of a root or of a fixed list, which opens it; a failure comes as a Snackbar
+    /// </summary>
+    /// <param name="title">The key of the title</param>
+    /// <param name="icon">The drawable</param>
+    /// <param name="open">Opens the page</param>
+    /// <returns>The row</returns>
+    private MediaItem Root(string title, string icon, Func<Task> open)
+    {
+        return new MediaItem(this._texts[title]) { Icon = icon, Opens = true, Open = () => this._commands.RunAsync("player.browseFailed", open) };
+    }
+
+    /// <summary>
+    /// Opens the library: its fixed lists, without a search box, as the tab Search searches the library
+    /// </summary>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenLibraryAsync()
+    {
+        bool control = this._server.Info is not null;
+        List<MediaItem> lists = new List<MediaItem>
+        {
+            this.Root("player.library.artists", "ic_person", () => this.OpenLibraryListAsync("player.library.artists", "artists", ServerJsonContext.Default.PageArtist, this._navigator.Row)),
+            this.Root("player.library.albums", "ic_album", () => this.OpenLibraryListAsync("player.library.albums", "albums", ServerJsonContext.Default.PageAlbum, this._navigator.Row)),
+        };
+
+        if (control)
+            lists.Add(this.Root("player.library.tracks", "ic_music_note", () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ServerJsonContext.Default.PageTrack, track => this._navigator.Row(track))));
+        lists.Add(this.Root("player.library.genres", "ic_genre", () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)));
+        if (control)
+            lists.Add(this.Root("player.library.playlists", "ic_playlist", () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)));
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(
+            this._services, this._texts["player.roots.library"], (_, _, _, _) => Task.FromResult(new MediaPage(lists, lists.Count))));
+    }
+
+    /// <summary>
+    /// Opens Aggiunti di recente or Ascoltati di recente, without a search box
+    /// </summary>
+    /// <param name="title">The title</param>
+    /// <param name="kind">The list of the library</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenAlbumsAsync(string title, string kind)
+    {
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, title, this.Paged(kind, ServerJsonContext.Default.PageAlbum, this._navigator.Row)));
+    }
+
+    /// <summary>
+    /// Opens the favorite albums of the library
+    /// </summary>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenFavoriteAlbumsAsync()
+    {
+        string playerId = this._commands.PlayerId;
+
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, this._texts["home.favoriteAlbums"], async (offset, count, _, token) =>
+        {
+            Page<Album> page = await this._client.BrowseAsync(playerId, "favorite-albums", null, offset, count, ServerJsonContext.Default.PageAlbum, token);
+            return new MediaPage(page.Items.Select(this._navigator.Row).ToList(), page.Total);
+        }));
+    }
+
+    /// <summary>
+    /// Opens a list of the library, without a search box, as the tab Search searches the library. The playlists of a
+    /// music server that edits them have «+» in the bar, which asks for the name of a new empty playlist and reads the
+    /// list again. The artists, the albums and the genres of a music server that indexes them have the strip of the
+    /// initial letters, read in the order chosen.
+    /// </summary>
+    /// <param name="title">The key of the title</param>
+    /// <param name="kind">The list of the library</param>
+    /// <param name="type">The JSON of a page of the list</param>
+    /// <param name="row">The row of an item</param>
+    /// <typeparam name="T">The items of the list</typeparam>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenLibraryListAsync<T>(string title, string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row)
+    {
+        LibrarySorts? sorts = this._server.Info?.Sorts;
+        LibraryIndexes? indexes = this._server.Info?.Indexes;
+        List<LibrarySort>? offered = kind switch
+        {
+            "artists" => sorts?.Artists,
+            "albums" => sorts?.Albums,
+            "tracks" => sorts?.Tracks,
+            "genres" => sorts?.Genres,
+            "playlists" => sorts?.Playlists,
+            _ => null,
+        };
+        bool indexed = kind switch
+        {
+            "artists" => indexes?.Artists == true,
+            "albums" => indexes?.Albums == true,
+            "genres" => indexes?.Genres == true,
+            _ => false,
+        };
+        SortChoice sort = new SortChoice(this._preferences, kind, offered ?? new List<LibrarySort>());
+        IconButton? create = null;
+        ListPage? page = null;
+
+        // The button reads the page again once the playlist is created
+        if (kind == "playlists" && this._server.Info is not null)
+        {
+            create = new IconButton("ic_add", 48, () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
+            SemanticProperties.SetDescription(create, this._texts["player.newPlaylist"]);
+        }
+        page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,
+            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null);
+        return TabsPage.Shown.TabNavigation.PushAsync(page);
+    }
+
+    /// <summary>
+    /// A list of the library a page at a time
+    /// </summary>
+    /// <param name="kind">The list of the library</param>
+    /// <param name="type">The JSON of a page of the list</param>
+    /// <param name="row">The row of an item</param>
+    /// <param name="sort">The order of the list; null for the order of the music server</param>
+    /// <typeparam name="T">The items of the list</typeparam>
+    /// <returns>The loader of the list</returns>
+    private MediaLoader Paged<T>(string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row, SortChoice? sort = null)
+    {
+        return async (offset, count, _, token) =>
+        {
+            Page<T> page = await this._client.LibraryAsync(kind, null, offset, count, type, token, sort?.Current);
+            return new MediaPage(page.Items.Select(row).ToList(), page.Total);
+        };
+    }
+
+    #endregion
+}

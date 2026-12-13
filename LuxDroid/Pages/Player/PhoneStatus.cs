@@ -1,0 +1,316 @@
+using Microsoft.Extensions.Localization;
+using LuxDroid.Core;
+using LuxDroid.Localization;
+using LuxDroid.Playback;
+using LuxDroid.Server;
+using LuxHPA.Output;
+using LuxHPA.Player.App;
+using LuxHPA.Protocol;
+using LuxHPA.Api;
+using LuxHPA.Api.Json;
+
+namespace LuxDroid.Pages.Player;
+
+/// <summary>
+/// What the native pages say of the phone and of LuxDSP: the state of the player of the phone, the format of the
+/// source in the indicator, why the music tabs cannot work, the position of the current track, and the step «This
+/// phone» of the signal path with the device, the driver, the access, the format, the volume and the underruns
+/// </summary>
+public sealed class PhoneStatus
+{
+    #region Class fields
+
+    /// <summary>
+    /// The player of the phone and its outputs
+    /// </summary>
+    private readonly LuxDroidHost _host;
+
+    /// <summary>
+    /// The running player, with its open output
+    /// </summary>
+    private readonly LuxDroidPlayer _player;
+
+    /// <summary>
+    /// LuxDSP as the phone sees it
+    /// </summary>
+    private readonly PhoneServer _server;
+
+    /// <summary>
+    /// The labels of numbers and rates
+    /// </summary>
+    private readonly Formats _formats;
+
+    /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the status
+    /// </summary>
+    /// <param name="host">The player of the phone and its outputs</param>
+    /// <param name="player">The running player, with its open output</param>
+    /// <param name="server">LuxDSP as the phone sees it</param>
+    /// <param name="formats">The labels of numbers and rates</param>
+    /// <param name="texts">The texts of the app</param>
+    public PhoneStatus(LuxDroidHost host, LuxDroidPlayer player, PhoneServer server, Formats formats, IStringLocalizer<AppTexts> texts)
+    {
+        this._host = host;
+        this._player = player;
+        this._server = server;
+        this._formats = formats;
+        this._texts = texts;
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// How the phone plays now: the access, the format granted, as «requested X → granted Y» when it is not the one
+    /// asked, and the volume: on a driver of Android the music volume of Android as the volume bar shows it, with
+    /// «muted» while the app muted it, otherwise fixed, hardware or software; null while no output is open
+    /// </summary>
+    /// <param name="volume">The volume of the phone</param>
+    /// <returns>The line of the step of the phone</returns>
+    public string? Playing(PhoneVolume volume)
+    {
+        PlayerStream? stream = this._player.Stream;
+        OpenedOutput? opened = this._player.Output;
+        string asked;
+        string granted;
+        string volumeText;
+
+        if (stream is null || opened is null)
+            return null;
+
+        asked = this.Format(stream.Encoding, stream.Rate, stream.Pcm, stream.DsdBitRate);
+        granted = opened.Kind == SampleKind.Pcm
+            ? this.Format(StreamEncoding.Pcm, opened.PhysicalRate > 0 ? opened.PhysicalRate : stream.Rate, (PcmFormat)opened.Format, null)
+            : asked;
+
+        if (this._player.Volume?.Fixed == true)
+        {
+            volumeText = this._texts["signalPath.phoneFixedVolume"];
+        }
+        else if (this.AndroidVolume)
+        {
+            string level = this._texts["signalPath.phoneAndroidVolume", volume.Level(volume.Volume?.Value, this._formats)];
+            volumeText = volume.Volume?.Muted == true ? $"{level} · {this._texts["signalPath.muted"]}" : level;
+        }
+        else
+        {
+            volumeText = opened.HardwareVolume ? this._texts["signalPath.phoneHardwareVolume"] : this._texts["signalPath.phoneSoftwareVolume"];
+        }
+
+        return string.Join(" · ",
+            opened.Access == Access.Exclusive ? this._texts["signalPath.exclusive"] : this._texts["signalPath.shared"],
+            granted == asked ? granted : this._texts["signalPath.phoneFormats", asked, granted],
+            volumeText);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// A format of the phone: the rate and the bits of PCM, or the DSD rate
+    /// </summary>
+    /// <param name="encoding">How the output carries the stream</param>
+    /// <param name="rate">The PCM rate</param>
+    /// <param name="pcm">The PCM sample; null when unknown</param>
+    /// <param name="dsdBitRate">The DSD bit rate</param>
+    /// <returns>The label of the format</returns>
+    private string Format(StreamEncoding encoding, uint rate, PcmFormat? pcm, uint? dsdBitRate)
+    {
+        uint dsdRate = dsdBitRate ?? 0;
+
+        switch (encoding)
+        {
+            case StreamEncoding.Pcm:
+                if (pcm is null)
+                    return this._formats.Rate(rate);
+                return $"{this._formats.Rate(rate)} · {this._texts["formats.bits", pcm.Value.Bits()]}";
+            case StreamEncoding.Dop:
+                return $"DoP {Formats.DsdName(dsdRate) ?? this._formats.Rate(dsdRate)}";
+            default:
+                return Formats.DsdName(dsdRate) ?? this._formats.Rate(dsdRate);
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The state of the player of the phone, as the player and the signal path show it
+    /// </summary>
+    public string State => this._host.State.State switch
+    {
+        PlayerState.NoSource => this._texts["status.noSource"],
+        PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
+        PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
+        PlayerState.Starting => this._texts["status.starting"],
+        PlayerState.Stopped => this._texts["status.stopped"],
+        PlayerState.NotReaching => this._texts["server.unreachable"],
+        PlayerState.Playing => this._texts["status.playing"],
+        PlayerState.Paused => this._texts["status.paused"],
+        _ => this._texts["status.idle"],
+    };
+
+    /// <summary>
+    /// The colour of the dot of <see cref="State"/>
+    /// </summary>
+    public Color StateColor
+    {
+        get
+        {
+            switch (this._host.State.State)
+            {
+                case PlayerState.Playing:
+                    return Palette.Good;
+                case PlayerState.Paused:
+                case PlayerState.Idle:
+                case PlayerState.Starting:
+                    return Palette.Current(Palette.Primary);
+                case PlayerState.NotReaching:
+                case PlayerState.NoSource:
+                    return Palette.Current(Palette.Error);
+                default:
+                    return Palette.Warning;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The hub dropped and is opening again
+    /// </summary>
+    public bool Reconnecting => this._server.Link == ServerLink.Reconnecting;
+
+    /// <summary>
+    /// The text of the indicator: the format of the source, as «FLAC 24/96» or «DSF · DSD64»; the state of the phone
+    /// without a signal path; «Reconnecting…» while the hub is down
+    /// </summary>
+    public string Indicator
+    {
+        get
+        {
+            SignalStep? source;
+            string container;
+
+            if (this.Reconnecting)
+                return this._texts["signalPath.reconnecting"];
+
+            source = this._server.PhoneStatus?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Source);
+            if (source is null)
+                return this.State;
+
+            container = source.Params["container"]?.ToString().ToUpperInvariant() ?? string.Empty;
+            if (source.Output is StepFormat.Dsd dsd)
+                return this._formats.Source(container, dsd.BitRateHz, 0, true);
+            if (source.Output is StepFormat.Pcm pcm)
+                return this._formats.Source(container, pcm.SampleRateHz, pcm.Bits, false);
+            return container;
+        }
+    }
+
+    /// <summary>
+    /// Why the music tabs cannot work, for the player without a server, with the side to update when LuxDSP refused the
+    /// player of the phone for its protocol version; null when it can
+    /// </summary>
+    public string? Cause
+    {
+        get
+        {
+            ControlSnapshot? control;
+            RejectedPlayer? rejected;
+            PlayerState state;
+            ControlInfo? info;
+
+            if (this._server.Ready)
+                return null;
+
+            switch (this._server.Link)
+            {
+                case ServerLink.Unreachable:
+                    return this._texts["server.unreachable"];
+                case ServerLink.WrongPassword:
+                    return this._texts["server.wrongPassword"];
+                case ServerLink.Connecting:
+                case ServerLink.NoSource:
+                    return this._texts["server.connecting"];
+            }
+
+            control = this._server.Control;
+            if (control is null)
+                return this._texts["server.connecting"];
+            rejected = control.RejectedPlayers.Find(player => player.Id == this._player.PlayerId);
+            if (rejected is not null)
+                return this._texts[rejected.Update == ProtocolUpdate.Server ? "server.updateServer" : "server.updateApp", ProtocolVersion.Current, rejected.ServerProtocolVersion];
+            if (control.Control == ControlState.None)
+                return this._texts["server.noControl"];
+            if (control.Control != ControlState.Connected)
+                return this._texts["control.state." + SnakeCaseEnumConverter<ControlState>.Name(control.Control)];
+
+            state = this._host.State.State;
+            if (state == PlayerState.Stopped || state == PlayerState.WaitingForOutput || state == PlayerState.WaitingForAccess
+                || state == PlayerState.NoSource || state == PlayerState.Starting)
+                return this.State;
+
+            info = this._server.Info;
+            if (this._server.MusicServerPlayerId is null && info is not null)
+                return this._texts["server.phoneMissing", info.MusicServerName];
+            return this._texts["server.connecting"];
+        }
+    }
+
+    /// <summary>
+    /// The output and the driver of the phone, as «Topping G5 · LuxDroid USB driver»
+    /// </summary>
+    public string Output
+    {
+        get
+        {
+            OutputChoice? chosen = this._host.OutputList.ChosenOutput();
+            return chosen.HasValue ? $"{chosen.Value.Output.Name} · {chosen.Value.Driver.Name}" : this._texts["signalPath.phoneNoOutput"];
+        }
+    }
+
+    /// <summary>
+    /// The player of the phone plays on a driver of Android: the music volume of Android attenuates, and LuxDSP and
+    /// the player stay at full scale
+    /// </summary>
+    public bool AndroidVolume => this._player.Setup?.Driver.AndroidDevice is not null;
+
+    /// <summary>
+    /// The underruns of the open output; null while none is open
+    /// </summary>
+    public ulong? Underruns => this._player.Stream?.Underruns;
+
+    /// <summary>
+    /// The position of the current track in seconds, moved on from the one of the last state while the track plays;
+    /// 0 without a track
+    /// </summary>
+    public double TrackPosition
+    {
+        get
+        {
+            Followed? current = this._server.Current;
+            double at;
+
+            if (current?.NowPlaying is null)
+                return 0;
+
+            at = current.NowPlaying.Position ?? 0;
+            if (current.Player.State == PlayState.Playing)
+                at += (Android.OS.SystemClock.ElapsedRealtime() - this._server.ReceivedAt) / 1000.0;
+            return at;
+        }
+    }
+
+    #endregion
+}

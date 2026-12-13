@@ -1,0 +1,473 @@
+using Microsoft.Extensions.Localization;
+using LuxDroid.Core;
+using LuxDroid.Localization;
+using LuxDroid.Server;
+using LuxHPA.Api;
+using System.Globalization;
+
+namespace LuxDroid.Pages.Music;
+
+/// <summary>
+/// The items of the library as rows of the music tabs and the pages they open in the tab in front: artists, albums,
+/// tracks, genres and playlists, each detail with its heading, and the search in the library and the services. Go to
+/// album and Go to artist open the item of the library, or a search for its name when the music server does not tell
+/// which one it is.
+/// </summary>
+public sealed class MusicNavigator
+{
+    #region Constants
+
+    /// <summary>
+    /// The matches of each group of the search
+    /// </summary>
+    private const int SEARCH_GROUP_SIZE = 50;
+
+    #endregion
+
+    #region Class fields
+
+    /// <summary>
+    /// The services of the app
+    /// </summary>
+    private readonly IServiceProvider _services;
+
+    /// <summary>
+    /// LuxDSP as the phone sees it, with the control of the music server
+    /// </summary>
+    private readonly PhoneServer _server;
+
+    /// <summary>
+    /// The API of LuxDSP
+    /// </summary>
+    private readonly LuxDspClient _client;
+
+    /// <summary>
+    /// What the rows do on the music server
+    /// </summary>
+    private readonly MusicCommands _commands;
+
+    /// <summary>
+    /// The labels of numbers
+    /// </summary>
+    private readonly Formats _formats;
+
+    /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the navigator
+    /// </summary>
+    /// <param name="services">The services of the app</param>
+    /// <param name="server">LuxDSP as the phone sees it, with the control of the music server</param>
+    /// <param name="client">The API of LuxDSP</param>
+    /// <param name="commands">What the rows do on the music server</param>
+    /// <param name="texts">The texts of the app</param>
+    public MusicNavigator(IServiceProvider services, PhoneServer server, LuxDspClient client, MusicCommands commands, IStringLocalizer<AppTexts> texts)
+    {
+        this._services = services;
+        this._server = server;
+        this._client = client;
+        this._commands = commands;
+        this._formats = services.GetRequiredService<Formats>();
+        this._texts = texts;
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Opens the album of a track of the player or of the queue, or the search for it
+    /// </summary>
+    /// <param name="track">The track</param>
+    /// <returns>A task that completes once the page opened</returns>
+    public Task GoToAlbumAsync(PlayerTrack track)
+    {
+        return this.GoToAlbumAsync(track.AlbumRef, track.Line3 ?? track.Line1, track.Line2, track.ImageKey, track.ArtistRef);
+    }
+
+    /// <summary>
+    /// Opens the artist of a track of the player or of the queue, or the search for it
+    /// </summary>
+    /// <param name="track">The track</param>
+    /// <returns>A task that completes once the page opened</returns>
+    public Task GoToArtistAsync(PlayerTrack track)
+    {
+        return this.GoToArtistAsync(track.ArtistRef, track.Line2 ?? track.Line1);
+    }
+
+    /// <summary>
+    /// The matches of a search in the library and the services, in the groups Artists, Albums, Tracks and
+    /// Playlists; an empty group is left out
+    /// </summary>
+    /// <param name="text">The text searched</param>
+    /// <param name="cancellationToken">Stops the search</param>
+    /// <returns>The rows, with the heading of each group</returns>
+    public async Task<MediaPage> SearchAsync(string text, CancellationToken cancellationToken)
+    {
+        string playerId = this._commands.PlayerId;
+        Task<Page<Artist>> artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageArtist, cancellationToken);
+        Task<Page<Album>> albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken);
+        Task<Page<Track>> tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageTrack, cancellationToken);
+        Task<Page<Playlist>> playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PagePlaylist, cancellationToken);
+        List<MediaItem> rows = new List<MediaItem>();
+
+        this.AddGroup(rows, "player.library.artists", (await artists).Items.Select(this.Row));
+        this.AddGroup(rows, "player.library.albums", (await albums).Items.Select(this.Row));
+        this.AddGroup(rows, "player.library.tracks", (await tracks).Items.Select(track => this.Row(track)));
+        this.AddGroup(rows, "player.library.playlists", (await playlists).Items.Select(this.Row));
+        return new MediaPage(rows, rows.Count);
+    }
+
+    /// <summary>
+    /// The row of an artist, which opens it
+    /// </summary>
+    /// <param name="artist">The artist</param>
+    /// <returns>The row</returns>
+    public MediaItem Row(Artist artist)
+    {
+        return new MediaItem(artist.Name)
+        {
+            ImageKey = artist.ImageKey,
+            Icon = "ic_person",
+            Opens = true,
+            Open = () => this.OpenArtistAsync(artist.Ref, this.Header(artist)),
+            Actions = this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService),
+        };
+    }
+
+    /// <summary>
+    /// The row of an album, which opens it
+    /// </summary>
+    /// <param name="album">The album</param>
+    /// <returns>The row</returns>
+    public MediaItem Row(Album album)
+    {
+        List<RowAction> actions = this._commands.PlayActions(album.Ref, album.StartsRadio, !album.FromService);
+
+        actions.Add(this.GoToArtistAction(album));
+        if (!album.FromService)
+            actions.Add(this._commands.AlbumInfoAction(album));
+        return new MediaItem(album.Title, album.Artist)
+        {
+            ImageKey = album.ImageKey,
+            Icon = "ic_album",
+            Opens = true,
+            Open = () => this.OpenAlbumAsync(album.Ref, this.Header(album)),
+            Actions = actions,
+        };
+    }
+
+    /// <summary>
+    /// The row of a track: a tap plays it, or the album or playlist it is in from it
+    /// </summary>
+    /// <param name="track">The track</param>
+    /// <param name="play">What a tap does; null plays the track alone</param>
+    /// <param name="title">The title shown; null shows the title of the track</param>
+    /// <returns>The row</returns>
+    public MediaItem Row(Track track, Func<Task>? play = null, string? title = null)
+    {
+        List<RowAction> actions = this._commands.PlayActions(track.Ref, track.StartsRadio, !track.FromService);
+
+        actions.Add(new RowAction(
+            this._texts["music.goToAlbum"],
+            () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), 1));
+        actions.Add(new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), 1));
+        return new MediaItem(title ?? track.Title, string.Join(" · ", new string?[] { track.Artist, track.Album }.Where(part => !string.IsNullOrEmpty(part))))
+        {
+            ImageKey = track.ImageKey,
+            Trailing = track.Duration.HasValue ? Formats.TrackTime(track.Duration.Value) : null,
+            Open = play ?? (() => this._commands.PlayAsync(track.Ref, ItemAction.PlayNow)),
+            Actions = actions,
+        };
+    }
+
+    /// <summary>
+    /// The row of a genre, which opens it
+    /// </summary>
+    /// <param name="genre">The genre</param>
+    /// <returns>The row</returns>
+    public MediaItem Row(Genre genre)
+    {
+        return new MediaItem(genre.Name)
+        {
+            Icon = "ic_genre",
+            Opens = true,
+            Open = () => this.OpenGenreAsync(genre.Ref, this.Header(genre)),
+            Actions = this._commands.PlayActions(genre.Ref, genre.StartsRadio),
+        };
+    }
+
+    /// <summary>
+    /// The row of a playlist, which opens it; an editable one is renamed and deleted from its menu
+    /// </summary>
+    /// <param name="playlist">The playlist</param>
+    /// <returns>The row</returns>
+    public MediaItem Row(Playlist playlist)
+    {
+        List<RowAction> actions = this._commands.PlayActions(playlist.Ref, playlist.StartsRadio, !playlist.FromService);
+
+        this._commands.AddPlaylistEdits(actions, playlist, () => (TabsPage.Shown.FrontPage as IReloadable)?.Reload());
+        return new MediaItem(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null)
+        {
+            ImageKey = playlist.ImageKey,
+            Icon = "ic_playlist",
+            Opens = true,
+            Open = () => this.OpenPlaylistAsync(playlist),
+            Actions = actions,
+        };
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Adds to <paramref name="rows"/> the group of <paramref name="items"/> under its heading; an empty group
+    /// is left out
+    /// </summary>
+    /// <param name="rows">The rows of the search</param>
+    /// <param name="title">The key of the title of the group</param>
+    /// <param name="items">The rows of the group</param>
+    private void AddGroup(List<MediaItem> rows, string title, IEnumerable<MediaItem> items)
+    {
+        List<MediaItem> group = items.ToList();
+
+        if (group.Count == 0)
+            return;
+
+        rows.Add(new MediaItem(this._texts[title]) { Heading = true });
+        rows.AddRange(group);
+    }
+
+    /// <summary>
+    /// Opens the search with <paramref name="text"/> in the box
+    /// </summary>
+    /// <param name="text">The text searched</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenSearchAsync(string text)
+    {
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(
+            this._services, this._texts["player.search"], (_, _, searched, token) => this.SearchAsync(searched!, token),
+            search: true, text: text));
+    }
+
+    /// <summary>
+    /// Opens an artist: its albums
+    /// </summary>
+    /// <param name="artistRef">The artist</param>
+    /// <param name="header">The heading of the artist, from what opened it</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenArtistAsync(string artistRef, DetailHeader header)
+    {
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
+        {
+            ArtistDetail detail = await this._client.LibraryAsync("artists", artistRef, offset, count, ServerJsonContext.Default.ArtistDetail, token);
+            Artist artist = detail.Artist;
+            return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(artist));
+        }, header: header));
+    }
+
+    /// <summary>
+    /// Opens an album: its tracks with their numbers, by disc when it has more than one; a tap plays the album
+    /// from the track
+    /// </summary>
+    /// <param name="albumRef">The album</param>
+    /// <param name="header">The heading of the album, from what opened it</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenAlbumAsync(string albumRef, DetailHeader header)
+    {
+        DiscHeadings discs = new DiscHeadings();
+
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
+        {
+            AlbumDetail detail = await this._client.LibraryAsync("albums", albumRef, offset, count, ServerJsonContext.Default.AlbumDetail, token);
+            Album album = detail.Album;
+            List<Track> tracks = detail.Tracks.Items;
+            List<MediaItem> rows = new List<MediaItem>();
+
+            if (offset == 0)
+                discs.Start(tracks.Select(track => track.Disc).ToList());
+            for (int index = 0; index < tracks.Count; index++)
+            {
+                Track track = tracks[index];
+                int from = offset + index;
+                if (discs.Heads(track.Disc))
+                    rows.Add(new MediaItem(this._texts["player.disc", track.Disc!.Value]) { Heading = true });
+                rows.Add(this.Row(
+                    track, () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow, from),
+                    track.Number.HasValue ? $"{track.Number.Value}. {track.Title}" : track.Title) with { Subtitle = track.Artist != album.Artist ? track.Artist : null, ImageKey = null, Icon = null });
+            }
+
+            return new MediaPage(rows, detail.Tracks.Total, this.Header(album));
+        }, header: header));
+    }
+
+    /// <summary>
+    /// Opens a genre: its albums
+    /// </summary>
+    /// <param name="genreRef">The genre</param>
+    /// <param name="header">The heading of the genre, from its row</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenGenreAsync(string genreRef, DetailHeader header)
+    {
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
+        {
+            GenreDetail detail = await this._client.LibraryAsync("genres", genreRef, offset, count, ServerJsonContext.Default.GenreDetail, token);
+            return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(detail.Genre));
+        }, header: header));
+    }
+
+    /// <summary>
+    /// Opens a playlist: a tap plays it from the track; an editable one moves and removes its tracks
+    /// </summary>
+    /// <param name="opened">The playlist, from its row</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task OpenPlaylistAsync(Playlist opened)
+    {
+        string playlistRef = opened.Ref;
+        bool editable = false;
+        ListPage? page = null;
+
+        page = new ListPage(this._services, opened.Name, async (offset, count, _, token) =>
+        {
+            PlaylistDetail detail = await this._client.LibraryAsync("playlists", playlistRef, offset, count, ServerJsonContext.Default.PlaylistDetail, token);
+            Playlist playlist = detail.Playlist;
+            List<MediaItem> rows = new List<MediaItem>(detail.Tracks.Items.Count);
+
+            editable = playlist.Editable && this._server.Info is not null;
+            for (int index = 0; index < detail.Tracks.Items.Count; index++)
+            {
+                int from = offset + index;
+                rows.Add(this.Row(detail.Tracks.Items[index], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow, from)) with
+                {
+                    Remove = editable ? () => this._commands.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.RemoveTrack(from), page!.Reload) : null,
+                });
+            }
+
+            return new MediaPage(rows, detail.Tracks.Total, this.Header(playlist));
+        }, move: (from, to) => editable ? this._commands.EditPlaylistAsync(playlistRef, new PlaylistEdit.MoveTrack(from, to), () => { }) : Task.CompletedTask,
+            header: this.Header(opened));
+        return TabsPage.Shown.TabNavigation.PushAsync(page);
+    }
+
+    /// <summary>
+    /// The heading of an artist: Play now plays it
+    /// </summary>
+    /// <param name="artist">The artist</param>
+    /// <returns>The heading</returns>
+    private DetailHeader Header(Artist artist)
+    {
+        return new DetailHeader(artist.Name, null, artist.ImageKey, "ic_person", this._texts["player.actions.play_now"],
+            () => this._commands.PlayAsync(artist.Ref, ItemAction.PlayNow), this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService));
+    }
+
+    /// <summary>
+    /// The heading of an album, with its artist and its year: Play now plays it, its menu also goes to the artist and,
+    /// for an album of the library, opens its information
+    /// </summary>
+    /// <param name="album">The album</param>
+    /// <returns>The heading</returns>
+    private DetailHeader Header(Album album)
+    {
+        List<RowAction> actions = this._commands.PlayActions(album.Ref, album.StartsRadio, !album.FromService);
+
+        actions.Add(this.GoToArtistAction(album));
+        if (!album.FromService)
+            actions.Add(this._commands.AlbumInfoAction(album));
+        return new DetailHeader(
+            album.Title, string.Join(" · ", new string?[] { album.Artist, album.Year?.ToString(CultureInfo.CurrentCulture) }.Where(part => part is not null)),
+            album.ImageKey, "ic_album", this._texts["player.actions.play_now"], () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow), actions);
+    }
+
+    /// <summary>
+    /// The heading of a genre: Play now plays it
+    /// </summary>
+    /// <param name="genre">The genre</param>
+    /// <returns>The heading</returns>
+    private DetailHeader Header(Genre genre)
+    {
+        return new DetailHeader(genre.Name, null, null, "ic_genre", this._texts["player.actions.play_now"],
+            () => this._commands.PlayAsync(genre.Ref, ItemAction.PlayNow), this._commands.PlayActions(genre.Ref, genre.StartsRadio));
+    }
+
+    /// <summary>
+    /// The heading of a playlist, with the count of its tracks: Play now plays it, its menu also renames and deletes an
+    /// editable one, which closes once deleted
+    /// </summary>
+    /// <param name="playlist">The playlist</param>
+    /// <returns>The heading</returns>
+    private DetailHeader Header(Playlist playlist)
+    {
+        List<RowAction> actions = this._commands.PlayActions(playlist.Ref, playlist.StartsRadio, !playlist.FromService);
+
+        this._commands.AddPlaylistEdits(actions, playlist, async () =>
+        {
+            await TabsPage.Shown.TabNavigation.PopAsync();
+            (TabsPage.Shown.FrontPage as IReloadable)?.Reload();
+        });
+        return new DetailHeader(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null, playlist.ImageKey, "ic_playlist",
+            this._texts["player.actions.play_now"], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow), actions);
+    }
+
+    /// <summary>
+    /// Opens the album of the library with <paramref name="albumRef"/>, or the search for <paramref name="title"/>
+    /// without it; from the player, the player closes first
+    /// </summary>
+    /// <param name="albumRef">The album; null when the music server does not tell it</param>
+    /// <param name="title">The title of the album</param>
+    /// <param name="artist">The artist of the album</param>
+    /// <param name="imageKey">The key of the cover</param>
+    /// <param name="artistRef">The artist in the library; null when the music server does not tell it</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task GoToAlbumAsync(string? albumRef, string title, string? artist, string? imageKey, string? artistRef)
+    {
+        return this.GoToAsync(albumRef, title, itemRef => this.OpenAlbumAsync(
+            itemRef, this.Header(new Album(itemRef, title, artist, null, imageKey, false, false, artistRef))));
+    }
+
+    /// <summary>
+    /// Opens the artist of the library with <paramref name="artistRef"/>, or the search for <paramref name="name"/>
+    /// without it; from the player, the player closes first
+    /// </summary>
+    /// <param name="artistRef">The artist; null when the music server does not tell it</param>
+    /// <param name="name">The name of the artist</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private Task GoToArtistAsync(string? artistRef, string name)
+    {
+        return this.GoToAsync(artistRef, name, itemRef => this.OpenArtistAsync(itemRef, this.Header(new Artist(itemRef, name, null, false, false))));
+    }
+
+    /// <summary>
+    /// Opens the item of the library with <paramref name="itemRef"/>, or the search for
+    /// <paramref name="name"/> without it; from the player, the player closes first
+    /// </summary>
+    /// <param name="itemRef">The item; null when the music server does not tell it</param>
+    /// <param name="name">The name of the item</param>
+    /// <param name="open">Opens the item</param>
+    /// <returns>A task that completes once the page opened</returns>
+    private async Task GoToAsync(string? itemRef, string name, Func<string, Task> open)
+    {
+        while (TabsPage.Shown.TabNavigation.ModalStack.Count > 0)
+            await TabsPage.Shown.TabNavigation.PopModalAsync();
+        await (itemRef is null ? this.OpenSearchAsync(name) : open(itemRef));
+    }
+
+    /// <summary>
+    /// Go to artist of an album
+    /// </summary>
+    /// <param name="album">The album</param>
+    /// <returns>The action</returns>
+    private RowAction GoToArtistAction(Album album)
+    {
+        return new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), 1);
+    }
+
+    #endregion
+}

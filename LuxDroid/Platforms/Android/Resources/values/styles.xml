@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The theme of the activity: Material 3, with the teal of the app and its neutral tones in place of the purple of Material. -->
+    <style name="LuxDroid.Theme" parent="Maui.Material3.Theme.NoActionBar">
+        <item name="colorPrimary">@color/luxdroid_primary</item>
+        <item name="colorOnPrimary">@color/luxdroid_on_primary</item>
+        <item name="colorPrimaryContainer">@color/luxdroid_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/luxdroid_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/luxdroid_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/luxdroid_on_secondary_container</item>
+        <item name="colorSurface">@color/luxdroid_surface</item>
+        <item name="colorSurfaceContainerLowest">@color/luxdroid_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/luxdroid_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/luxdroid_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/luxdroid_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/luxdroid_surface_container_highest</item>
+        <item name="colorOnSurface">@color/luxdroid_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/luxdroid_on_surface_variant</item>
+        <item name="colorOutline">@color/luxdroid_outline</item>
+        <item name="colorOutlineVariant">@color/luxdroid_outline_variant</item>
+        <item name="colorError">@color/luxdroid_error</item>
+        <item name="android:colorBackground">@color/luxdroid_surface</item>
+        <!-- The status bar on the surface, with dark icons in the light theme and light icons in the dark one. -->
+        <item name="android:statusBarColor">@color/luxdroid_surface</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+    </style>
+</resources>

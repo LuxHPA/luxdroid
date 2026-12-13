@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="LuxDroid.Core/LuxDroid.Core.csproj" />
+  <Project Path="LuxDroid.Tests/LuxDroid.Tests.csproj" />
+  <Project Path="LuxDroid/LuxDroid.csproj" />
+  <Project Path="LuxDroid.TestFiles/LuxDroid.TestFiles.csproj" />
+</Solution>
