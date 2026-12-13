@@ -12,14 +12,11 @@ To download, install and use LuxDroid, see the app guide on
 The app builds from the sources of `luxoutput`, `luxplayer`, `luxapi` and `luxprotocol`, which the
 projects reference by relative path, so the five repositories are cloned side by side. The build
 needs the .NET 10 SDK with the `maui-android` workload, a JDK, the Android SDK and NDK, Rust through
-rustup with the `aarch64-linux-android` target, cargo-ndk, and the extracted sources of the
-[libopus 1.6.1 release](https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz), which the
-output library decodes Opus with.
+rustup with the `aarch64-linux-android` target, and cargo-ndk.
 
 `Directory.Build.local.props`, ignored by git, names the toolchains of the machine:
-`JavaSdkDirectory`, `AndroidSdkDirectory`, `AndroidNdkDirectory`, `LuxRustToolchainDirectory`,
-the `bin` folder of the Rust toolchain, and `LuxOpusSourceDirectory`, the folder of the libopus
-sources.
+`JavaSdkDirectory`, `AndroidSdkDirectory`, `AndroidNdkDirectory` and `LuxRustToolchainDirectory`,
+the `bin` folder of the Rust toolchain.
 
 ```sh
 for repo in luxdroid luxoutput luxplayer luxapi luxprotocol; do git clone https://github.com/LuxHPA/$repo.git; done
