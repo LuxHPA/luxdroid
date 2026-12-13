@@ -3,6 +3,8 @@ using Android.Graphics;
 using Android.Media;
 using Android.Media.Session;
 using Android.OS;
+using Microsoft.Extensions.Localization;
+using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using MediaPlaybackState = Android.Media.Session.PlaybackState;
@@ -11,11 +13,40 @@ using PlayState = LuxHPA.Api.PlayState;
 namespace LuxDroid.Platform;
 
 /// <summary>
+/// What the media session shows Android Auto while the player of the phone is not followed in the control of LuxDSP
+/// </summary>
+/// <param name="Problem">Why the car cannot play, as the Home of the app words it; null while nothing stops it, the
+/// player only off</param>
+/// <param name="SignIn">LuxDSP asks for the sign-in of the user, which the app takes once the car is parked</param>
+/// <param name="Starting">A command of the car turned the player on, which the music server does not list yet</param>
+internal sealed record CarStatus(string? Problem, bool SignIn, bool Starting);
+
+/// <summary>
 /// Publishes the player of the playback service to its media session, again only when what the session shows
-/// changed. Main thread.
+/// changed. While Android Auto is connected the session is never shown playing without a player that plays: it shows
+/// the player off, which a command of the car turns on, or why the car cannot play. Main thread.
 /// </summary>
 internal sealed class SessionPublisher
 {
+    #region Constants
+
+    /// <summary>
+    /// The custom action that turns shuffle on or off
+    /// </summary>
+    internal const string ACTION_SHUFFLE = "io.github.luxhpa.luxdroid.SHUFFLE";
+
+    /// <summary>
+    /// The custom action that moves to the next repeat mode
+    /// </summary>
+    internal const string ACTION_REPEAT = "io.github.luxhpa.luxdroid.REPEAT";
+
+    /// <summary>
+    /// The custom action that adds the current track to the favorites, or removes it
+    /// </summary>
+    internal const string ACTION_FAVORITE = "io.github.luxhpa.luxdroid.FAVORITE";
+
+    #endregion
+
     #region Class fields
 
     /// <summary>
@@ -27,6 +58,16 @@ internal sealed class SessionPublisher
     /// The media session
     /// </summary>
     private readonly MediaSession _session;
+
+    /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    /// <summary>
+    /// The library of the car, which gives the addresses of the covers
+    /// </summary>
+    private readonly CarLibrary _library;
 
     /// <summary>
     /// Something was published since the last <see cref="Reset"/>
@@ -48,6 +89,11 @@ internal sealed class SessionPublisher
     /// </summary>
     private SessionMetadata? _metadata;
 
+    /// <summary>
+    /// What the session last showed the car; null while no car was connected
+    /// </summary>
+    private CarStatus? _publishedCar;
+
     #endregion
 
     #region Constructor
@@ -57,10 +103,14 @@ internal sealed class SessionPublisher
     /// </summary>
     /// <param name="context">The context of the service</param>
     /// <param name="session">The media session</param>
-    public SessionPublisher(Context context, MediaSession session)
+    /// <param name="texts">The texts of the app</param>
+    /// <param name="library">The library of the car, which gives the addresses of the covers</param>
+    public SessionPublisher(Context context, MediaSession session, IStringLocalizer<AppTexts> texts, CarLibrary library)
     {
         this._context = context;
         this._session = session;
+        this._texts = texts;
+        this._library = library;
     }
 
     #endregion
@@ -74,31 +124,40 @@ internal sealed class SessionPublisher
     /// </summary>
     /// <param name="attached">The player of the session; null for none</param>
     /// <param name="feed">The player of the phone in the control of LuxDSP, while followed</param>
+    /// <param name="car">What the session shows Android Auto while it is connected; null without the car</param>
     /// <returns>Whether anything was published</returns>
-    public bool Publish(RunningPlayer? attached, NowPlayingFeed? feed)
+    public bool Publish(RunningPlayer? attached, NowPlayingFeed? feed, CarStatus? car)
     {
         Followed? snapshot = attached is null ? null : feed?.Snapshot;
         Bitmap? cover = snapshot is null ? null : feed!.Cover;
         MediaPlaybackState.Builder state;
         SessionMetadata metadata;
 
-        if (this._published && ReferenceEquals(snapshot, this._publishedSnapshot) && ReferenceEquals(cover, this._publishedCover))
+        if (this._published && ReferenceEquals(snapshot, this._publishedSnapshot) && ReferenceEquals(cover, this._publishedCover) && car == this._publishedCar)
             return false;
         this._published = true;
         this._publishedSnapshot = snapshot;
         this._publishedCover = cover;
+        this._publishedCar = car;
 
         if (snapshot is not null)
         {
             CurrentTrack? track = snapshot.NowPlaying;
+            string? art = track?.ImageKey is null ? null : CarArt.Address(track.ImageKey, this._library.ArtPixels).ToString();
 
-            metadata = new SessionMetadata(true, track?.Line1 ?? attached!.Name, track?.Line2, track?.Line3, track?.Duration, cover);
+            metadata = new SessionMetadata(true, track?.Line1 ?? attached!.Name, track?.Line2, track?.Line3, track?.Duration, cover, art);
             this.Playing = snapshot.Player.State == PlayState.Playing || snapshot.Player.State == PlayState.Loading;
-            state = this.FollowedState(snapshot, feed!);
+            state = this.FollowedState(snapshot, feed!, car is not null);
+        }
+        else if (car is not null)
+        {
+            metadata = new SessionMetadata(false, attached?.Name ?? this._context.GetString(Resource.String.luxdroid_playback_title), null, null, null, null, null);
+            this.Playing = false;
+            state = this.CarState(car);
         }
         else
         {
-            metadata = new SessionMetadata(false, attached?.Name ?? this._context.GetString(Resource.String.luxdroid_playback_title), null, null, null, null);
+            metadata = new SessionMetadata(false, attached?.Name ?? this._context.GetString(Resource.String.luxdroid_playback_title), null, null, null, null, null);
             // Android gives the volume keys to the session only while it plays
             this.Playing = true;
             state = new MediaPlaybackState.Builder();
@@ -127,8 +186,10 @@ internal sealed class SessionPublisher
     /// </summary>
     /// <param name="snapshot">The player followed</param>
     /// <param name="feed">The feed of the player followed</param>
+    /// <param name="car">Android Auto is connected, which also takes stop, seek, the queue, items, searches, shuffle,
+    /// repeat and favorite</param>
     /// <returns>The state of the session</returns>
-    private MediaPlaybackState.Builder FollowedState(Followed snapshot, NowPlayingFeed feed)
+    private MediaPlaybackState.Builder FollowedState(Followed snapshot, NowPlayingFeed feed, bool car)
     {
         MediaPlaybackState.Builder state = new MediaPlaybackState.Builder();
         CurrentTrack? track = snapshot.NowPlaying;
@@ -153,7 +214,72 @@ internal sealed class SessionPublisher
             actions |= MediaPlaybackState.ActionSkipToNext;
         if (takes.Contains(TransportCommand.Previous))
             actions |= MediaPlaybackState.ActionSkipToPrevious;
+        if (!car)
+        {
+            state.SetState(code, (long)((track?.Position ?? 0) * 1000), speed, feed.ReceivedAt)!.SetActions(actions);
+            return state;
+        }
+        if (takes.Contains(TransportCommand.Pause))
+            actions |= MediaPlaybackState.ActionStop;
+        if (takes.Contains(TransportCommand.Seek) && track?.Duration is not null)
+            actions |= MediaPlaybackState.ActionSeekTo;
+        if (snapshot.Queue.Count > 0)
+            actions |= MediaPlaybackState.ActionSkipToQueueItem;
+        actions |= MediaPlaybackState.ActionPlayFromMediaId | MediaPlaybackState.ActionPlayFromSearch;
         state.SetState(code, (long)((track?.Position ?? 0) * 1000), speed, feed.ReceivedAt)!.SetActions(actions);
+        if (snapshot.Queue.CurrentIndex.HasValue)
+            state.SetActiveQueueItemId(snapshot.Queue.CurrentIndex.Value);
+        state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(
+            ACTION_SHUFFLE, this._texts["car.shuffle"], snapshot.Player.Shuffle ? Resource.Drawable.ic_shuffle_on : Resource.Drawable.ic_shuffle).Build());
+        state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT, this._texts["car.repeat"], snapshot.Player.Repeat switch
+        {
+            RepeatMode.One => Resource.Drawable.ic_repeat_one_on,
+            RepeatMode.All => Resource.Drawable.ic_repeat_on,
+            _ => Resource.Drawable.ic_repeat,
+        }).Build());
+        // The favorite, as the player of the app offers it: with the control of the music server, for a track that can be one
+        if (snapshot.NowPlaying?.Favorite is not null && feed.Favorites)
+        {
+            state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(
+                ACTION_FAVORITE, this._texts["car.favorite"], snapshot.NowPlaying.Favorite.Value ? Resource.Drawable.ic_favorite : Resource.Drawable.ic_favorite_border).Build());
+        }
+        return state;
+    }
+
+    /// <summary>
+    /// The state of the session for Android Auto without a player followed: why the car cannot play, with the opening
+    /// of the app when LuxDSP asks for the sign-in, or the player off, which play, an item or a search turn on
+    /// </summary>
+    /// <param name="car">What the session shows the car</param>
+    /// <returns>The state of the session</returns>
+    private MediaPlaybackState.Builder CarState(CarStatus car)
+    {
+        MediaPlaybackState.Builder state = new MediaPlaybackState.Builder();
+        long actions = MediaPlaybackState.ActionPlay | MediaPlaybackState.ActionPlayFromMediaId | MediaPlaybackState.ActionPlayFromSearch;
+
+        if (car.Starting)
+        {
+            state.SetState(PlaybackStateCode.Connecting, MediaPlaybackState.PlaybackPositionUnknown, 0f, SystemClock.ElapsedRealtime())!.SetActions(actions);
+            return state;
+        }
+        if (car.Problem is null)
+        {
+            state.SetState(PlaybackStateCode.Stopped, MediaPlaybackState.PlaybackPositionUnknown, 0f, SystemClock.ElapsedRealtime())!.SetActions(actions);
+            return state;
+        }
+        state.SetState(PlaybackStateCode.Error, MediaPlaybackState.PlaybackPositionUnknown, 0f, SystemClock.ElapsedRealtime())!.SetActions(actions)!
+            .SetErrorMessage(car.Problem);
+        if (car.SignIn)
+        {
+            Intent? launch = this._context.PackageManager!.GetLaunchIntentForPackage(this._context.PackageName!);
+            Bundle extras = new Bundle();
+
+            extras.PutString(AndroidX.Media.Utils.MediaConstants.PlaybackStateExtrasKeyErrorResolutionActionLabel, this._texts["car.openApp"]);
+            if (launch is not null)
+                extras.PutParcelable(AndroidX.Media.Utils.MediaConstants.PlaybackStateExtrasKeyErrorResolutionActionIntent,
+                    Android.App.PendingIntent.GetActivity(this._context, 0, launch, Android.App.PendingIntentFlags.Immutable));
+            state.SetExtras(extras);
+        }
         return state;
     }
 
@@ -173,6 +299,8 @@ internal sealed class SessionPublisher
                     builder.PutLong(MediaMetadata.MetadataKeyDuration, (long)(metadata.Duration.Value * 1000));
                 if (metadata.Cover is not null)
                     builder.PutBitmap(MediaMetadata.MetadataKeyAlbumArt, metadata.Cover);
+                if (metadata.ArtUri is not null)
+                    builder.PutString(MediaMetadata.MetadataKeyAlbumArtUri, metadata.ArtUri);
             }
             this._session.SetMetadata(builder.Build());
             this._metadata = metadata;
@@ -201,7 +329,8 @@ internal sealed class SessionPublisher
     /// <param name="Album">The album of the track</param>
     /// <param name="Duration">The duration of the track in seconds</param>
     /// <param name="Cover">The cover of the track</param>
-    private readonly record struct SessionMetadata(bool Track, string Title, string? Artist, string? Album, double? Duration, Bitmap? Cover);
+    /// <param name="ArtUri">The address of the cover for Android Auto</param>
+    private readonly record struct SessionMetadata(bool Track, string Title, string? Artist, string? Album, double? Duration, Bitmap? Cover, string? ArtUri);
 
     #endregion
 }

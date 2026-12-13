@@ -7,10 +7,21 @@ namespace LuxDroid.Playback;
 
 /// <summary>
 /// The outputs of the phone as the app offers them, and the output and driver the output library takes as chosen: the
-/// USB driver reads a DAC, and so detaches it from Android, only when it is the chosen driver. Main thread.
+/// USB driver reads a DAC, and so detaches it from Android, only when it is the chosen driver. While Android Auto is
+/// connected the player plays on the output of the car in place of the saved one, which stays saved. Main thread.
 /// </summary>
 public sealed class PhoneOutputList
 {
+    #region Constants
+
+    /// <summary>
+    /// The driver that reaches the car: the mixer of Android on the output where Android plays media, which Android
+    /// Auto takes
+    /// </summary>
+    private const Backend CAR_BACKEND = Backend.AndroidAudioTrack;
+
+    #endregion
+
     #region Class fields
 
     /// <summary>
@@ -112,13 +123,41 @@ public sealed class PhoneOutputList
     }
 
     /// <summary>
-    /// The output and the driver of the settings as <see cref="Listed"/> takes them, when they are among the outputs of
-    /// the phone: the output of Android as the output where Android plays media, with its identity
+    /// The output and the driver the player plays on: those of the car while it is connected, otherwise those of the
+    /// settings, as <see cref="Listed"/> takes them
+    /// </summary>
+    /// <returns>The output and its driver, each null when it is not among the outputs</returns>
+    public ListedOutput Active()
+    {
+        AndroidOutputInfo? output;
+
+        if (!this.Car)
+            return this.Listed(this._store.Output.OutputId, this._store.Output.DriverId);
+        output = this.OutputOf(OutputSettings.ANDROID_OUTPUT);
+        return new ListedOutput(output, output?.Drivers.FirstOrDefault(driver => driver.Backend == CAR_BACKEND));
+    }
+
+    /// <summary>
+    /// Android Auto connected or went: while connected the player plays on the output of the car, and the output
+    /// library takes it as chosen
+    /// </summary>
+    /// <param name="connected">Whether Android Auto is connected</param>
+    public void FollowCar(bool connected)
+    {
+        this.Car = connected;
+        if (connected && this.Active().Driver is null)
+            this._logger.LogWarning("the output where Android plays media has no driver {Backend} for the car", CAR_BACKEND);
+        this.Choose();
+    }
+
+    /// <summary>
+    /// The output and the driver the player plays on, <see cref="Active"/>, when they are among the outputs of the
+    /// phone: the output of Android as the output where Android plays media, with its identity
     /// </summary>
     /// <returns>The output and its driver, or null</returns>
     public OutputChoice? ChosenOutput()
     {
-        (AndroidOutputInfo? output, AndroidDriverInfo? driver) = this.Listed(this._store.Output.OutputId, this._store.Output.DriverId);
+        (AndroidOutputInfo? output, AndroidDriverInfo? driver) = this.Active();
 
         if (output is null || driver is null)
             return null;
@@ -190,12 +229,12 @@ public sealed class PhoneOutputList
     #region Private methods
 
     /// <summary>
-    /// The output library takes the output and the driver of the choice while they are among the outputs, and no
-    /// choice otherwise, which they take again once they are back
+    /// The output library takes the output and the driver of the choice, or of the car while it is connected, while
+    /// they are among the outputs, and no choice otherwise, which they take again once they are back
     /// </summary>
     private void Choose()
     {
-        (AndroidOutputInfo? output, AndroidDriverInfo? driver) = this.Listed(this._choiceOutputId, this._choiceDriverId);
+        (AndroidOutputInfo? output, AndroidDriverInfo? driver) = this.Car ? this.Active() : this.Listed(this._choiceOutputId, this._choiceDriverId);
 
         if (output is not null && output.Id == OutputSettings.ANDROID_OUTPUT)
             output = output with { Id = this._mediaOutput! };
@@ -209,6 +248,15 @@ public sealed class PhoneOutputList
             this._logger.LogWarning("output {Output} with {Driver} not chosen: {Error}", output?.Name ?? "none", driver?.Name ?? "none", error.Message);
         }
     }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Android Auto is connected: the player plays on the output of the car
+    /// </summary>
+    public bool Car { get; private set; }
 
     #endregion
 }

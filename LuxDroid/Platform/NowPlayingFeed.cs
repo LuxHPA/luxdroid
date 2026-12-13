@@ -162,6 +162,11 @@ internal sealed class NowPlayingFeed : IDisposable
     public long ReceivedAt => this._server.ReceivedAt;
 
     /// <summary>
+    /// The control of the music server is read, which takes the favorites of the current track
+    /// </summary>
+    public bool Favorites => this._server.Info is not null;
+
+    /// <summary>
     /// The cover of the track of <see cref="Snapshot"/>, once loaded
     /// </summary>
     public Bitmap? Cover

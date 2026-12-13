@@ -20,7 +20,7 @@ public sealed class MusicNavigator
     /// <summary>
     /// The matches of each group of the search
     /// </summary>
-    private const int SEARCH_GROUP_SIZE = 50;
+    public const int SEARCH_GROUP_SIZE = 50;
 
     #endregion
 

@@ -46,6 +46,8 @@
     <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+    <!-- The media browser service Android Auto binds to, over the media session of the framework. -->
+    <PackageReference Include="Xamarin.AndroidX.Media" Version="1.7.0.12" />
   </ItemGroup>
 
   <PropertyGroup>

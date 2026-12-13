@@ -62,7 +62,7 @@ internal sealed class PlayerStateReader
     public PlaybackSnapshot Read()
     {
         SourceSettings source = this._store.Source;
-        (AndroidOutputInfo? output, AndroidDriverInfo? driver) = this._outputs.Listed(this._store.Output.OutputId, this._store.Output.DriverId);
+        (AndroidOutputInfo? output, AndroidDriverInfo? driver) = this._outputs.Active();
         bool chosen = output is not null && driver is not null;
         bool running = this._player.Running;
         bool connected = running && this._player.Connected;

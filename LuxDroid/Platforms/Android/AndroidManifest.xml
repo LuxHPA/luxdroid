@@ -20,5 +20,14 @@
         android:icon="@mipmap/ic_launcher"
         android:label="LuxDroid"
         android:supportsRtl="true"
-        android:networkSecurityConfig="@xml/network_security_config" />
+        android:networkSecurityConfig="@xml/network_security_config">
+        <!-- The app is a media app of Android Auto, which browses its library and drives its media session. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!-- The monochrome icon Android Auto tints beside the media of the app. -->
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/ic_luxdroid" />
+    </application>
 </manifest>

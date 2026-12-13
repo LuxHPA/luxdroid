@@ -24,6 +24,12 @@
   <data name="behavior.releaseOnOtherApp" xml:space="preserve"><value>Release the DAC when another app plays</value></data>
   <data name="behavior.startOnAttach" xml:space="preserve"><value>Start when the DAC is plugged in</value></data>
   <data name="behavior.stopOnTaskRemoval" xml:space="preserve"><value>Stop when removed from recents</value></data>
+  <data name="car.favorite" xml:space="preserve"><value>Favorite</value></data>
+  <data name="car.openApp" xml:space="preserve"><value>Open LuxDroid</value></data>
+  <data name="car.recents" xml:space="preserve"><value>Recents</value></data>
+  <data name="car.repeat" xml:space="preserve"><value>Repeat</value></data>
+  <data name="car.servicesAndRadio" xml:space="preserve"><value>Services and Radio</value></data>
+  <data name="car.shuffle" xml:space="preserve"><value>Shuffle</value></data>
   <data name="common.back" xml:space="preserve"><value>Back</value></data>
   <data name="common.cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="common.continue" xml:space="preserve"><value>Continue</value></data>

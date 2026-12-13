@@ -192,6 +192,11 @@ public sealed class PhoneServer
     /// </summary>
     private long _nowPlayingAt;
 
+    /// <summary>
+    /// <see cref="Link"/> and <see cref="Ready"/> as <see cref="LinkChanged"/> last told them
+    /// </summary>
+    private (ServerLink Link, bool Ready) _toldLink;
+
     #endregion
 
     #region Constructor
@@ -266,6 +271,11 @@ public sealed class PhoneServer
     /// the playback on, which <see cref="ReceivedAt"/> lets the position follow, raises nothing
     /// </summary>
     public event Action? NowPlayingChanged;
+
+    /// <summary>
+    /// Raised on the main thread when <see cref="Link"/> or <see cref="Ready"/> changed, also off the screen
+    /// </summary>
+    public event Action? LinkChanged;
 
     #endregion
 
@@ -426,8 +436,8 @@ public sealed class PhoneServer
 
     /// <summary>
     /// Tells the change of the state: to the media session when <see cref="NowPlaying"/> changed other than by the
-    /// progress of the playback since it was last told, as <see cref="Progressed"/> measures it; to the pages while one
-    /// is on the screen, and once a page is back otherwise
+    /// progress of the playback since it was last told, as <see cref="Progressed"/> measures it, and when the link
+    /// changed; to the pages while one is on the screen, and once a page is back otherwise
     /// </summary>
     private void Raise()
     {
@@ -439,6 +449,11 @@ public sealed class PhoneServer
             this._nowPlaying = nowPlaying;
             this._nowPlayingAt = this.ReceivedAt;
             this.NowPlayingChanged?.Invoke();
+        }
+        if (this._toldLink != (this.Link, this.Ready))
+        {
+            this._toldLink = (this.Link, this.Ready);
+            this.LinkChanged?.Invoke();
         }
         if (this._visibility.Visible)
         {

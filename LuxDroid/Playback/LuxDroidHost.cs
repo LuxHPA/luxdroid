@@ -385,6 +385,20 @@ public sealed class LuxDroidHost
     }
 
     /// <summary>
+    /// Android Auto connected or went: the player that runs moves to the output of the car, or back to the saved one,
+    /// which stays saved; a player that does not run stays off
+    /// </summary>
+    /// <param name="connected">Whether Android Auto is connected</param>
+    public void CarConnected(bool connected)
+    {
+        if (connected == this.OutputList.Car)
+            return;
+        this._logger.LogInformation(connected ? "Android Auto connected: the player plays on the car" : "Android Auto went: the player plays on the saved output");
+        this.OutputList.FollowCar(connected);
+        this.ShowOutputs();
+    }
+
+    /// <summary>
     /// Stops the player, then the playback service unless a test file plays; the player starts again only with
     /// <see cref="StartAsync"/> or a new run of the app
     /// </summary>
@@ -569,7 +583,7 @@ public sealed class LuxDroidHost
         string? outputId = this._store.Output.OutputId;
         PlayerSetup? setup;
 
-        if (outputId is not null && this.OutputList.OutputOf(outputId) is null)
+        if (outputId is not null && !this.OutputList.Car && this.OutputList.OutputOf(outputId) is null)
         {
             this._logger.LogInformation("output {Output} is gone: the player waits for it", outputId);
             if (this._player.Running || this._runner.Pending > 0)

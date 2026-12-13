@@ -162,6 +162,36 @@ public sealed class MusicServerImages
         return bitmap;
     }
 
+    /// <summary>
+    /// The file of an image for Android Auto, read from LuxDSP when it is not at hand; it runs on any thread, waits
+    /// for the reading and reads into a file of its own, apart from the readings of the pages
+    /// </summary>
+    /// <param name="key">The key of the image</param>
+    /// <param name="pixels">The side asked of LuxDSP in pixels</param>
+    /// <returns>The path of the file; null when LuxDSP does not give the image</returns>
+    public string? ReadFile(string key, int pixels)
+    {
+        string file = System.IO.Path.Combine(this._folder, FileName(new AskedImage(key, pixels)));
+        string part = $"{file}.{Guid.NewGuid():N}.part";
+
+        if (System.IO.File.Exists(file))
+            return file;
+        try
+        {
+            this._client.WriteImage(key, pixels, part);
+            System.IO.File.Move(part, file, true);
+            return file;
+        }
+        catch (Exception error)
+        {
+            if (!(error is IOException || error is Java.IO.IOException))
+                throw;
+            this._logger.LogDebug("image {Key} not read for the car: {Error}", key, error.Message);
+            System.IO.File.Delete(part);
+            return null;
+        }
+    }
+
     #endregion
 
     #region Private methods
@@ -175,10 +205,20 @@ public sealed class MusicServerImages
     {
         if (!this._files.TryGetValue(image, out string? file))
         {
-            file = System.IO.Path.Combine(this._folder, $"{Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(image.Key)))}-{image.Pixels}");
+            file = System.IO.Path.Combine(this._folder, FileName(image));
             this._files[image] = file;
         }
         return file;
+    }
+
+    /// <summary>
+    /// The name of the file of an image in the folder of the images
+    /// </summary>
+    /// <param name="image">The image</param>
+    /// <returns>The name, from the key and the pixels</returns>
+    private static string FileName(AskedImage image)
+    {
+        return $"{Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(image.Key)))}-{image.Pixels}";
     }
 
     /// <summary>

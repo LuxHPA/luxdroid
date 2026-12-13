@@ -1,17 +1,25 @@
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
-using Android.Graphics.Drawables;
 using Android.Media;
 using Android.Media.Session;
 using Android.Net.Wifi;
 using Android.OS;
+using MediaSessionCompat = Android.Support.V4.Media.Session.MediaSessionCompat;
+using AndroidX.Media;
+using AndroidX.Media.Utils;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Core;
+using LuxDroid.Localization;
+using LuxDroid.Pages.Player;
 using LuxDroid.Playback;
+using LuxDroid.Server;
 using LuxDroid.Settings;
 using LuxHPA.Player.Configuration;
 using LuxHPA.Api;
-using MediaPlaybackState = Android.Media.Session.PlaybackState;
+using System.Text.Json;
+using CarItem = Android.Support.V4.Media.MediaBrowserCompat.MediaItem;
 using PlayState = LuxHPA.Api.PlayState;
 
 namespace LuxDroid.Platform;
@@ -41,12 +49,27 @@ public sealed record RunningPlayer(string Name, string Output, int? AndroidDevic
 /// pauses LMS with the pause button of the remote of the player and resumes it when the call ends, another app that
 /// takes the audio pauses it, either may release the USB DAC, and removing the app from the recent apps stops the
 /// player. The static members run on the main thread; the service stops only after it has entered the foreground, as
-/// Android requires of a service started with <c>startForegroundService</c>.
+/// Android requires of a service started with <c>startForegroundService</c>; the locks are held only meanwhile.
+/// The service is also the media browser Android Auto binds to, through <see cref="CarLibrary"/>: the token it gives is
+/// the one of the media session. While Android Auto is connected the player plays on the output of the car, the
+/// session shows the player also while it is off, and a command of the car, play, an item or a search, turns the
+/// player on, also when the user stopped it; the connection alone starts nothing.
 /// </summary>
-[Service(Exported = false, ForegroundServiceType = ForegroundService.TypeMediaPlayback)]
-public sealed class PlaybackService : Android.App.Service
+[Service(Exported = true, ForegroundServiceType = ForegroundService.TypeMediaPlayback)]
+[IntentFilter(new string[] { "android.media.browse.MediaBrowserService" })]
+public sealed class PlaybackService : MediaBrowserServiceCompat
 {
     #region Constants
+
+    /// <summary>
+    /// The package of Android Auto, the client that is the car
+    /// </summary>
+    private const string ANDROID_AUTO = "com.google.android.projection.gearhead";
+
+    /// <summary>
+    /// The seconds a command of the car waits for the player it turned on to be listed by the music server
+    /// </summary>
+    private const int CAR_START_SECONDS = 20;
 
     /// <summary>
     /// The tag of the wake lock and of the Wi-Fi lock
@@ -87,6 +110,16 @@ public sealed class PlaybackService : Android.App.Service
     /// </summary>
     private static PlaybackService? s_running;
 
+    /// <summary>
+    /// The service while it lives, started or bound; main thread
+    /// </summary>
+    private static PlaybackService? s_created;
+
+    /// <summary>
+    /// The clients that browse the library besides the car: the system, the voice assistants and the app itself
+    /// </summary>
+    private static readonly string[] s_callers = { ANDROID_AUTO, "com.google.android.googlequicksearchbox", "com.google.android.apps.bard" };
+
     #endregion
 
     #region Class fields
@@ -97,12 +130,12 @@ public sealed class PlaybackService : Android.App.Service
     private readonly Handler _main = new Handler(Looper.MainLooper!);
 
     /// <summary>
-    /// Keeps the CPU running with the screen off, while the service lives
+    /// Keeps the CPU running with the screen off, while the service is in the foreground
     /// </summary>
     private PowerManager.WakeLock _wakeLock = null!;
 
     /// <summary>
-    /// Keeps the Wi-Fi out of power saving, while the service lives
+    /// Keeps the Wi-Fi out of power saving, while the service is in the foreground
     /// </summary>
     private WifiManager.WifiLock _wifiLock = null!;
 
@@ -142,6 +175,61 @@ public sealed class PlaybackService : Android.App.Service
     private AppSettingsStore _settings = null!;
 
     /// <summary>
+    /// The host of the player, which turns it on for the car and moves it to the output of the car
+    /// </summary>
+    private LuxDroidHost _host = null!;
+
+    /// <summary>
+    /// LuxDSP as the phone sees it, with the player of the music server that is the phone
+    /// </summary>
+    private PhoneServer _server = null!;
+
+    /// <summary>
+    /// The API of LuxDSP
+    /// </summary>
+    private LuxDspClient _client = null!;
+
+    /// <summary>
+    /// Why the music tabs cannot work, which the car shows in the same words
+    /// </summary>
+    private PhoneStatus _status = null!;
+
+    /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private IStringLocalizer<AppTexts> _texts = null!;
+
+    /// <summary>
+    /// The library as Android Auto browses it
+    /// </summary>
+    private CarLibrary _library = null!;
+
+    /// <summary>
+    /// Cancelled as the service is destroyed: the readings for the car on their way end
+    /// </summary>
+    private readonly CancellationTokenSource _closing = new CancellationTokenSource();
+
+    /// <summary>
+    /// Android Auto is connected, from its root to its unbinding
+    /// </summary>
+    private bool _car;
+
+    /// <summary>
+    /// A command of the car turned the player on and waits for the music server to list it
+    /// </summary>
+    private bool _carStarting;
+
+    /// <summary>
+    /// The version of the queue the session shows the car; null for none
+    /// </summary>
+    private string? _queueVersion;
+
+    /// <summary>
+    /// The item of the queue each item of the queue of the session stands for, by its index in the queue
+    /// </summary>
+    private Dictionary<long, string> _queueIds = new Dictionary<long, string>();
+
+    /// <summary>
     /// The player the session belongs to, while it runs
     /// </summary>
     private RunningPlayer? _attached;
@@ -174,29 +262,35 @@ public sealed class PlaybackService : Android.App.Service
         NotificationManager notifications;
 
         base.OnCreate();
+        s_created = this;
         this._logger = Services.GetRequiredService<ILogger<PlaybackService>>();
         this._luxDroidPlayer = Services.GetRequiredService<LuxDroidPlayer>();
         this._settings = Services.GetRequiredService<AppSettingsStore>();
+        this._host = Services.GetRequiredService<LuxDroidHost>();
+        this._server = Services.GetRequiredService<PhoneServer>();
+        this._client = Services.GetRequiredService<LuxDspClient>();
+        this._status = Services.GetRequiredService<PhoneStatus>();
+        this._texts = Services.GetRequiredService<IStringLocalizer<AppTexts>>();
+        this._library = new CarLibrary(Services);
         this._settings.Changed += this.Refresh;
         this._luxDroidPlayer.OutputOpenChanged += this.OnOutputOpenChanged;
+        this._server.LinkChanged += this.OnLinkChanged;
         audio = (AudioManager)this.GetSystemService(AudioService)!;
         notifications = (NotificationManager)this.GetSystemService(NotificationService)!;
         this._wakeLock = ((PowerManager)this.GetSystemService(PowerService)!).NewWakeLock(WakeLockFlags.Partial, WAKE_LOCK_TAG)!;
         this._wakeLock.SetReferenceCounted(false);
-        // Held for the whole playback, which ends only when it is stopped
-        this._wakeLock.Acquire();
         // The only mode that holds with the screen off; from Android 14 it becomes the low latency one, which holds
         // only with the screen on
 #pragma warning disable CA1422
         this._wifiLock = ((WifiManager)this.ApplicationContext!.GetSystemService(WifiService)!).CreateWifiLock(Android.Net.WifiMode.FullHighPerf, WAKE_LOCK_TAG)!;
 #pragma warning restore CA1422
         this._wifiLock.SetReferenceCounted(false);
-        this._wifiLock.Acquire();
-        this._logger.LogInformation("partial wake lock and Wi-Fi lock held");
         notifications.CreateNotificationChannel(
             new NotificationChannel(PlaybackNotification.CHANNEL_ID, this.GetString(Resource.String.luxdroid_playback_channel), NotificationImportance.Low));
         this._session = new MediaSession(this, SESSION_TAG);
         this._session.SetCallback(new Commands(this), this._main);
+        // Android Auto takes the token of the media session of the framework, through its compat wrapper
+        this.SessionToken = MediaSessionCompat.FromMediaSession(this, this._session)!.SessionToken;
         packages = this.PackageManager!;
         launch = packages.GetLaunchIntentForPackage(this.PackageName!);
         if (launch is not null)
@@ -204,7 +298,7 @@ public sealed class PlaybackService : Android.App.Service
         this._focus = new PlaybackFocus(
             audio, this._main, this._luxDroidPlayer, this._settings, this._logger, () => this._feed?.Snapshot?.Player.State == PlayState.Playing);
         this._notification = new PlaybackNotification(this, this._session, notifications);
-        this._sessionState = new SessionPublisher(this, this._session);
+        this._sessionState = new SessionPublisher(this, this._session, this._texts, this._library);
         this._logger.LogInformation("playback service created");
     }
 
@@ -224,12 +318,18 @@ public sealed class PlaybackService : Android.App.Service
         }
         if (s_running != this)
         {
-            this._logger.LogInformation("playback service in foreground");
+            // Held for the whole playback, which ends only when it is stopped
+            this._wakeLock.Acquire();
+            this._wifiLock.Acquire();
+            this._logger.LogInformation("playback service in foreground, partial wake lock and Wi-Fi lock held");
             s_running = this;
         }
         if (!s_started)
         {
             this._logger.LogInformation("player off and playback ended before the service reached the foreground");
+            s_running = null;
+            this.StopForeground(StopForegroundFlags.Remove);
+            this.ReleaseLocks();
             this.StopSelf();
             return StartCommandResult.NotSticky;
         }
@@ -259,20 +359,115 @@ public sealed class PlaybackService : Android.App.Service
     {
         if (s_running == this)
             s_running = null;
+        if (s_created == this)
+            s_created = null;
+        this._closing.Cancel();
+        if (this._car)
+        {
+            this._car = false;
+            this._host.CarConnected(false);
+        }
         this.Attach(null);
         this._settings.Changed -= this.Refresh;
         this._luxDroidPlayer.OutputOpenChanged -= this.OnOutputOpenChanged;
+        this._server.LinkChanged -= this.OnLinkChanged;
         this._session.Release();
-        this._wifiLock.Release();
-        this._wakeLock.Release();
-        this._logger.LogInformation("playback service destroyed, wake lock and Wi-Fi lock released");
+        this.ReleaseLocks();
+        this._logger.LogInformation("playback service destroyed");
         base.OnDestroy();
     }
 
-    /// <inheritdoc />
-    public override IBinder? OnBind(Intent? intent)
+    /// <summary>
+    /// A client asks for the root of the library: the system, Android Auto, the voice assistants and the app itself
+    /// get it, at once. Android Auto connects the car: the player that runs moves to the output of the car.
+    /// </summary>
+    /// <param name="clientPackageName">The package of the client</param>
+    /// <param name="clientUid">The user id of the client</param>
+    /// <param name="rootHints">What the client asks of the tree, with the side of the images</param>
+    /// <returns>The root, with the search; null for another client</returns>
+    public override BrowserRoot? OnGetRoot(string clientPackageName, int clientUid, Bundle? rootHints)
     {
-        return null;
+        PackageManager packages = this.PackageManager!;
+        string[]? owned = packages.GetPackagesForUid(clientUid);
+        int artPixels = rootHints?.GetInt(MediaConstants.BrowserRootHintsKeyMediaArtSizePixels, 0) ?? 0;
+        ApplicationInfo client;
+        Bundle extras = new Bundle();
+
+        if (owned is null || !owned.Contains(clientPackageName))
+            return null;
+        if (clientUid != Process.MyUid() && clientUid != Process.SystemUid && !s_callers.Contains(clientPackageName))
+        {
+            client = OperatingSystem.IsAndroidVersionAtLeast(33)
+                ? packages.GetApplicationInfo(clientPackageName, PackageManager.ApplicationInfoFlags.Of(0))
+                : GetApplicationInfoBefore33(packages, clientPackageName);
+            if ((client.Flags & ApplicationInfoFlags.System) == 0)
+            {
+                this._logger.LogInformation("{Package} may not browse the library", clientPackageName);
+                return null;
+            }
+        }
+        if (artPixels > 0)
+            this._library.ArtPixels = artPixels;
+        if (clientPackageName == ANDROID_AUTO && !this._car)
+        {
+            this._car = true;
+            this._host.CarConnected(true);
+            this._session.Active = true;
+            this.Update();
+            if (this._feed?.Snapshot is not null)
+                this.FollowQueue(this._feed.Snapshot);
+        }
+        extras.PutBoolean(MediaConstants.BrowserServiceExtrasKeySearchSupported, true);
+        return new BrowserRoot(new CarMediaId(CarNode.Root).ToString(), extras);
+    }
+
+    /// <summary>
+    /// The children of an item of the tree, read away from the main thread
+    /// </summary>
+    /// <param name="parentId">The id of the item</param>
+    /// <param name="result">Takes the children</param>
+    public override void OnLoadChildren(string parentId, Result result)
+    {
+        CarMediaId? parent = CarMediaId.Parse(parentId);
+
+        if (parent is null)
+        {
+            result.SendResult(null);
+            return;
+        }
+        result.Detach();
+        _ = this.SendAsync(parentId, result, this._library.ChildrenAsync(parent, this._closing.Token));
+    }
+
+    /// <summary>
+    /// The matches of a search of the car, away from the main thread
+    /// </summary>
+    /// <param name="query">The text searched</param>
+    /// <param name="extras">What the car understood of it</param>
+    /// <param name="result">Takes the matches</param>
+    public override void OnSearch(string query, Bundle? extras, Result result)
+    {
+        result.Detach();
+        _ = this.SendAsync("search", result, this._library.SearchAsync(query, this._closing.Token));
+    }
+
+    /// <summary>
+    /// The last client left: when the car was connected, the player that runs goes back to the saved output
+    /// </summary>
+    /// <param name="intent">The intent the clients bound with</param>
+    /// <returns>True, so that Android tells this again after the next clients</returns>
+    public override bool OnUnbind(Intent? intent)
+    {
+        if (this._car)
+        {
+            this._car = false;
+            this._queueVersion = null;
+            this._host.CarConnected(false);
+            this._session.Active = this._attached is not null;
+            if (this._attached is not null)
+                this.Update();
+        }
+        return true;
     }
 
     /// <summary>
@@ -353,13 +548,14 @@ public sealed class PlaybackService : Android.App.Service
     }
 
     /// <summary>
-    /// The player of <paramref name="started"/> runs. Main thread
+    /// The player of <paramref name="started"/> runs: the service takes it, in the foreground or bound by the car. Main
+    /// thread
     /// </summary>
     /// <param name="started">The player</param>
     public static void PlayerStarted(RunningPlayer started)
     {
         s_player = started;
-        s_running?.Attach(started);
+        s_created?.Attach(started);
     }
 
     /// <summary>
@@ -368,7 +564,7 @@ public sealed class PlaybackService : Android.App.Service
     public static void PlayerStopped()
     {
         s_player = null;
-        s_running?.Attach(null);
+        s_created?.Attach(null);
     }
 
     /// <summary>
@@ -392,7 +588,8 @@ public sealed class PlaybackService : Android.App.Service
     #region Private methods
 
     /// <summary>
-    /// Starts the service, once: Android allows it only while the app is visible
+    /// Starts the service, once: Android allows it while the app is visible, and a refusal from the background, as
+    /// for a command of the car, goes to the log
     /// </summary>
     /// <param name="context">The context the service starts from</param>
     private static void Hold(Context context)
@@ -400,19 +597,231 @@ public sealed class PlaybackService : Android.App.Service
         if (s_started)
             return;
         s_started = true;
-        context.StartForegroundService(new Intent(context, typeof(PlaybackService)));
+        try
+        {
+            context.StartForegroundService(new Intent(context, typeof(PlaybackService)));
+        }
+        catch (Java.Lang.IllegalStateException error)
+        {
+            s_started = false;
+            Services.GetRequiredService<ILogger<PlaybackService>>().LogWarning("playback service not started in the foreground: {Error}", error.Message);
+        }
     }
 
     /// <summary>
-    /// Stops the service, or lets it stop once it is in the foreground, when nothing holds it
+    /// Takes the service out of the foreground and stops it, when nothing holds it: a client still bound, as the car,
+    /// keeps it alive out of the foreground
     /// </summary>
     private static void Release()
     {
+        PlaybackService? running = s_running;
+
         if (!s_started || s_playerOn || s_testing)
             return;
         s_started = false;
-        s_running?.StopSelf();
         s_running = null;
+        if (running is null)
+            return;
+        running.StopForeground(StopForegroundFlags.Remove);
+        running.ReleaseLocks();
+        running.StopSelf();
+    }
+
+    /// <summary>
+    /// The application info of a package, with the call Android 13 deprecates
+    /// </summary>
+    /// <param name="packages">The package manager</param>
+    /// <param name="package">The package</param>
+    /// <returns>The application info</returns>
+    private static ApplicationInfo GetApplicationInfoBefore33(PackageManager packages, string package)
+    {
+#pragma warning disable CA1422
+        return packages.GetApplicationInfo(package, 0);
+#pragma warning restore CA1422
+    }
+
+    /// <summary>
+    /// Releases the wake lock and the Wi-Fi lock, when held
+    /// </summary>
+    private void ReleaseLocks()
+    {
+        if (!this._wakeLock.IsHeld)
+            return;
+        this._wakeLock.Release();
+        this._wifiLock.Release();
+        this._logger.LogInformation("partial wake lock and Wi-Fi lock released");
+    }
+
+    /// <summary>
+    /// Sends the items read for the car once they come, on the main thread; a failure sends none, which the car shows
+    /// as an error
+    /// </summary>
+    /// <param name="parentId">The id of the item read, for the log</param>
+    /// <param name="result">Takes the items</param>
+    /// <param name="reading">The reading of the items</param>
+    /// <returns>A task that completes once the items are sent</returns>
+    private async Task SendAsync(string parentId, Result result, Task<List<CarItem>> reading)
+    {
+        List<CarItem>? items = null;
+
+        try
+        {
+            items = await reading;
+            this._logger.LogInformation("{Count} items for the car in {Parent}", items.Count, parentId);
+        }
+        catch (Exception error)
+        {
+            if (this._closing.IsCancellationRequested
+                || !(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException || error is JsonException))
+                throw;
+            this._logger.LogWarning("items for the car in {Parent} not read: {Error}", parentId, error.Message);
+        }
+        finally
+        {
+            // The car waits for an answer in any case: a failure answers none
+            MainThread.BeginInvokeOnMainThread(() => result.SendResult(items is null ? null : new Android.Runtime.JavaList<CarItem>(items)));
+        }
+    }
+
+    /// <summary>
+    /// Runs a command of the car on the player of the music server that is the phone: a player that does not run is
+    /// turned on first, also when the user stopped it, and the command waits for the music server to list it for at most
+    /// <see cref="CAR_START_SECONDS"/>. A failure goes to the log. Main thread
+    /// </summary>
+    /// <param name="command">The command, on the player of the music server</param>
+    /// <returns>A task that completes once the command ran</returns>
+    private async Task RunFromCarAsync(Func<string, Task> command)
+    {
+        TaskCompletionSource ready;
+        Action listed;
+
+        try
+        {
+            if (!this._luxDroidPlayer.Running && this._host.State.Action == PlayerAction.Start)
+                await this._host.StartAsync();
+            if (!this._server.Ready)
+            {
+                this._carStarting = true;
+                this.Update();
+                ready = new TaskCompletionSource();
+                listed = () =>
+                {
+                    if (this._server.Ready)
+                        ready.TrySetResult();
+                };
+                this._server.LinkChanged += listed;
+                try
+                {
+                    await ready.Task.WaitAsync(TimeSpan.FromSeconds(CAR_START_SECONDS), this._closing.Token);
+                }
+                finally
+                {
+                    this._server.LinkChanged -= listed;
+                    this._carStarting = false;
+                    this.Update();
+                }
+            }
+            await command(this._server.MusicServerPlayerId!);
+        }
+        catch (Exception error)
+        {
+            if (this._closing.IsCancellationRequested
+                || !(error is TimeoutException || error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                throw;
+            this._logger.LogWarning("command of the car not run: {Error}", error.Message);
+        }
+    }
+
+    /// <summary>
+    /// The link to LuxDSP changed: the session shows it, while it shows a player or the car, and the car reads again
+    /// the tabs, whose lists depend on the control of the music server and on the player of the phone
+    /// </summary>
+    private void OnLinkChanged()
+    {
+        if (this._attached is not null || this._car)
+            this.Update();
+        if (!this._car)
+            return;
+        this.NotifyChildrenChanged(new CarMediaId(CarNode.Root).ToString());
+        foreach (CarNode tab in CarTree.Tabs())
+            this.NotifyChildrenChanged(new CarMediaId(tab).ToString());
+    }
+
+    /// <summary>
+    /// What the session shows Android Auto while it is connected: LuxDSP asking for the sign-in, the player a command
+    /// of the car turned on on its way, the player off, or why a player that runs is not followed, in the words of the
+    /// Home of the app
+    /// </summary>
+    /// <returns>What the session shows the car; null without the car</returns>
+    private CarStatus? Car()
+    {
+        if (!this._car)
+            return null;
+        if (this._server.Link == ServerLink.LoginNeeded)
+            return new CarStatus(this._texts["signIn.title"], true, false);
+        if (this._carStarting)
+            return new CarStatus(null, false, true);
+        if (this._attached is null && this._server.Link != ServerLink.Unreachable)
+            return new CarStatus(null, false, false);
+        return new CarStatus(this._status.Cause ?? this._texts["server.connecting"], false, false);
+    }
+
+    /// <summary>
+    /// Shows the car the queue of the player, when its version changed: the items from the start, or from the current
+    /// one when it is past <see cref="CarLibrary.LIST_LIMIT"/>, up to that many
+    /// </summary>
+    /// <param name="snapshot">The player followed</param>
+    private void FollowQueue(Followed snapshot)
+    {
+        string version = snapshot.Queue.Version;
+        string? playerId = this._server.MusicServerPlayerId;
+        int current = snapshot.Queue.CurrentIndex ?? 0;
+        int offset = current < CarLibrary.LIST_LIMIT ? 0 : current;
+        CancellationToken token = this._closing.Token;
+
+        if (!this._car || playerId is null || version == this._queueVersion)
+            return;
+        this._queueVersion = version;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                QueueEntries page = await this._client.QueueAsync(playerId, offset, CarLibrary.LIST_LIMIT, token);
+                List<MediaSession.QueueItem> queue = new List<MediaSession.QueueItem>(page.Items.Count);
+                Dictionary<long, string> ids = new Dictionary<long, string>(page.Items.Count);
+
+                for (int index = 0; index < page.Items.Count; index++)
+                {
+                    QueueEntry entry = page.Items[index];
+                    long at = page.Offset + index;
+                    MediaDescription.Builder description = new MediaDescription.Builder().SetMediaId(entry.Id)!.SetTitle(entry.Line1)!.SetSubtitle(entry.Line2)!;
+
+                    if (entry.ImageKey is not null)
+                        description.SetIconUri(CarArt.Address(entry.ImageKey, this._library.ArtPixels));
+                    queue.Add(new MediaSession.QueueItem(description.Build()!, at));
+                    ids[at] = entry.Id;
+                }
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (token.IsCancellationRequested || this._queueVersion != version)
+                        return;
+                    this._queueIds = ids;
+                    this._session.SetQueue(queue);
+                });
+            }
+            catch (Exception error)
+            {
+                if (token.IsCancellationRequested
+                    || !(error is ServerException || error is HttpRequestException || error is TaskCanceledException || error is JsonException))
+                    throw;
+                this._logger.LogWarning("queue for the car not read: {Error}", error.Message);
+                MainThread.BeginInvokeOnMainThread(() =>
+                {
+                    if (this._queueVersion == version)
+                        this._queueVersion = null;
+                });
+            }
+        }, token);
     }
 
     /// <summary>
@@ -441,7 +850,9 @@ public sealed class PlaybackService : Android.App.Service
             HandKeys(activity);
         if (target is null)
         {
-            this._session.Active = false;
+            this._session.Active = this._car;
+            if (this._car)
+                this.Update();
             return;
         }
         this._volume = new VolumeKeys(this, this._session, target.Volume, target.AndroidDevice, this._logger);
@@ -521,8 +932,12 @@ public sealed class PlaybackService : Android.App.Service
     /// </summary>
     private void FeedChanged()
     {
-        if (this._feed?.Snapshot?.Player.State == PlayState.Playing && !this._focus.Held)
+        Followed? snapshot = this._feed?.Snapshot;
+
+        if (snapshot?.Player.State == PlayState.Playing && !this._focus.Held)
             this._focus.Request();
+        if (snapshot is not null)
+            this.FollowQueue(snapshot);
         this.Update();
     }
 
@@ -534,7 +949,7 @@ public sealed class PlaybackService : Android.App.Service
     {
         bool wasPlaying = this._sessionState.Playing;
 
-        if (!this._sessionState.Publish(this._attached, this._feed))
+        if (!this._sessionState.Publish(this._attached, this._feed, this.Car()))
             return;
         if (this._sessionState.Playing != wasPlaying)
             this.Refresh();
@@ -568,8 +983,9 @@ public sealed class PlaybackService : Android.App.Service
     #region Nested classes
 
     /// <summary>
-    /// The commands of the notification, the headset and Bluetooth, sent to LuxDSP when the player takes them now:
-    /// play also takes back a USB DAC the player gave to Android, and the audio focus
+    /// The commands of the notification, the headset, Bluetooth and Android Auto, sent to LuxDSP when the player takes
+    /// them now: play also takes back a USB DAC the player gave to Android, and the audio focus. Play without a player
+    /// followed, an item and a search of the car turn the player on first; stop pauses
     /// </summary>
     private sealed class Commands : MediaSession.Callback
     {
@@ -592,16 +1008,120 @@ public sealed class PlaybackService : Android.App.Service
         {
             this._owner._luxDroidPlayer.ReacquireDac(Enum.GetValues<DacRelease>());
             if (this._owner._feed?.Snapshot is null)
+            {
+                if (this._owner._car)
+                    _ = this._owner.RunFromCarAsync(playerId => this._owner._client.CommandAsync(playerId, new PlayerCommand.Play(), CancellationToken.None));
                 return;
+            }
             if (!this._owner._focus.Held)
                 this._owner._focus.Request();
             this._owner.Send(TransportCommand.Play, new PlayerCommand.Play());
+        }
+
+        /// <summary>
+        /// Plays an item of the car: an album or a playlist whole or from a track, any other item whole
+        /// </summary>
+        /// <param name="mediaId">The id of the item</param>
+        /// <param name="extras">Unused by the app</param>
+        public override void OnPlayFromMediaId(string? mediaId, Bundle? extras)
+        {
+            CarMediaId? id = CarMediaId.Parse(mediaId);
+            ItemPlay play;
+
+            if (id?.Ref is null || id.Node == CarNode.Letter)
+                return;
+            play = new ItemPlay(id.Ref, ItemAction.PlayNow, id.Node == CarNode.Album || id.Node == CarNode.Playlist ? id.Index : null);
+            _ = this._owner.RunFromCarAsync(playerId => this._owner._client.PlayAsync(playerId, play, CancellationToken.None));
+        }
+
+        /// <summary>
+        /// Plays what the user asked for, by voice or from the search of the car: the first match of the group the car
+        /// understood; an empty search goes on with the queue
+        /// </summary>
+        /// <param name="query">The words of the user; empty for any music</param>
+        /// <param name="extras">What the car understood of them</param>
+        public override void OnPlayFromSearch(string? query, Bundle? extras)
+        {
+            if (string.IsNullOrEmpty(query))
+            {
+                _ = this._owner.RunFromCarAsync(playerId => this._owner._client.CommandAsync(playerId, new PlayerCommand.Play(), CancellationToken.None));
+                return;
+            }
+            _ = this._owner.RunFromCarAsync(async playerId =>
+            {
+                string? found = await this._owner._library.FindAsync(playerId, query, extras, this._owner._closing.Token);
+
+                if (found is null)
+                {
+                    this._owner._logger.LogInformation("nothing found for the search of the car");
+                    return;
+                }
+                await this._owner._client.PlayAsync(playerId, new ItemPlay(found, ItemAction.PlayNow), CancellationToken.None);
+            });
         }
 
         /// <inheritdoc />
         public override void OnPause()
         {
             this._owner.Send(TransportCommand.Pause, new PlayerCommand.Pause());
+        }
+
+        /// <summary>
+        /// Stop of the car pauses, as the music server keeps the queue
+        /// </summary>
+        public override void OnStop()
+        {
+            this._owner.Send(TransportCommand.Pause, new PlayerCommand.Pause());
+        }
+
+        /// <summary>
+        /// Moves within the current track
+        /// </summary>
+        /// <param name="pos">The position in milliseconds</param>
+        public override void OnSeekTo(long pos)
+        {
+            this._owner.Send(TransportCommand.Seek, new PlayerCommand.Seek(pos / 1000.0));
+        }
+
+        /// <summary>
+        /// Plays the queue from an item the car shows
+        /// </summary>
+        /// <param name="id">The index of the item in the queue</param>
+        public override void OnSkipToQueueItem(long id)
+        {
+            if (this._owner._queueIds.TryGetValue(id, out string? itemId))
+                this._owner._feed?.Send(new PlayerCommand.PlayFromQueue(itemId));
+        }
+
+        /// <summary>
+        /// Shuffle, repeat and favorite of the car, on the player followed
+        /// </summary>
+        /// <param name="action">The custom action</param>
+        /// <param name="extras">Unused by the app</param>
+        public override void OnCustomAction(string action, Bundle? extras)
+        {
+            NowPlayingFeed? feed = this._owner._feed;
+            Followed? snapshot = feed?.Snapshot;
+
+            if (snapshot is null)
+                return;
+            switch (action)
+            {
+                case SessionPublisher.ACTION_SHUFFLE:
+                    feed!.Send(new PlayerCommand.SetShuffle(!snapshot.Player.Shuffle));
+                    break;
+                case SessionPublisher.ACTION_REPEAT:
+                    feed!.Send(new PlayerCommand.SetRepeat(snapshot.Player.Repeat switch
+                    {
+                        RepeatMode.Off => RepeatMode.All,
+                        RepeatMode.All => RepeatMode.One,
+                        _ => RepeatMode.Off,
+                    }));
+                    break;
+                case SessionPublisher.ACTION_FAVORITE:
+                    feed!.Send(snapshot.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite());
+                    break;
+            }
         }
 
         /// <inheritdoc />
