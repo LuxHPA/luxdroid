@@ -218,6 +218,26 @@ public class CarBrowseTests
     }
 
     /// <summary>
+    /// A player that plays with the link to LuxDSP lost is an error once the window is over, and at once after a command
+    /// of the car that did not run; within the window, and with the link back, it is followed again
+    /// </summary>
+    [Fact]
+    public void APlayerWithLuxDspLostIsAnErrorPastTheWindow()
+    {
+        TimeSpan window = TimeSpan.FromSeconds(CarSession.WINDOW_SECONDS);
+
+        Assert.Equal(CarState.Error, CarSession.Of(CarSession.Seen(PhoneProblem.None, window, false), false, true, false));
+        Assert.Equal(CarState.Error, CarSession.Of(CarSession.Seen(PhoneProblem.None, window, false), false, false, false));
+        Assert.Equal(PhoneProblem.Unreachable, CarSession.Seen(PhoneProblem.None, window, false));
+        Assert.Equal(PhoneProblem.None, CarSession.Seen(PhoneProblem.None, TimeSpan.FromSeconds(5), false));
+        Assert.Equal(CarState.Connecting, CarSession.Of(CarSession.Seen(PhoneProblem.None, TimeSpan.FromSeconds(5), false), false, true, false));
+        Assert.Equal(CarState.Error, CarSession.Of(CarSession.Seen(PhoneProblem.None, TimeSpan.FromSeconds(5), true), false, true, true));
+        Assert.Equal(PhoneProblem.None, CarSession.Seen(PhoneProblem.None, null, true));
+        Assert.Equal(CarState.Connecting, CarSession.Of(CarSession.Seen(PhoneProblem.None, null, true), false, true, true));
+        Assert.Equal(PhoneProblem.SignIn, CarSession.Seen(PhoneProblem.SignIn, window, true));
+    }
+
+    /// <summary>
     /// The car offers to open the app for the problems solved there, and only for them
     /// </summary>
     [Fact]

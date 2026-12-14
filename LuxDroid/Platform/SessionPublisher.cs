@@ -13,7 +13,8 @@ using PlayState = LuxHPA.Api.PlayState;
 namespace LuxDroid.Platform;
 
 /// <summary>
-/// What the media session shows Android Auto while the player of the phone is not followed in the control of LuxDSP
+/// What the media session shows Android Auto while the player of the phone is not followed in the control of LuxDSP,
+/// and the problem that takes the place of the player followed
 /// </summary>
 /// <param name="Problem">Why the car cannot play, as the Home of the app words it; null while nothing stops it, the
 /// player only off</param>
@@ -24,7 +25,8 @@ internal sealed record CarStatus(string? Problem, bool OpenApp, bool Starting);
 /// <summary>
 /// Publishes the player of the playback service to its media session, again only when what the session shows
 /// changed. While Android Auto is connected the session is never shown playing without a player that plays: it shows
-/// the player off, which a command of the car turns on, or why the car cannot play. Main thread.
+/// the player off, which a command of the car turns on, or why the car cannot play, also in place of a player followed.
+/// Main thread.
 /// </summary>
 internal sealed class SessionPublisher
 {
@@ -124,11 +126,12 @@ internal sealed class SessionPublisher
     /// </summary>
     /// <param name="attached">The player of the session; null for none</param>
     /// <param name="feed">The player of the phone in the control of LuxDSP, while followed</param>
-    /// <param name="car">What the session shows Android Auto while it is connected; null without the car</param>
+    /// <param name="car">What the session shows Android Auto while it is connected; null without the car. Its problem
+    /// takes the place of the player followed</param>
     /// <returns>Whether anything was published</returns>
     public bool Publish(RunningPlayer? attached, NowPlayingFeed? feed, CarStatus? car)
     {
-        Followed? snapshot = attached is null ? null : feed?.Snapshot;
+        Followed? snapshot = attached is null || car?.Problem is not null ? null : feed?.Snapshot;
         Bitmap? cover = snapshot is null ? null : feed!.Cover;
         MediaPlaybackState.Builder state;
         SessionMetadata metadata;

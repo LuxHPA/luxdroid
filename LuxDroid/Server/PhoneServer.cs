@@ -156,6 +156,12 @@ public sealed class PhoneServer
     private int _readings;
 
     /// <summary>
+    /// The hub opened again since the player of the phone was last followed: LuxDSP follows a player for each
+    /// connection, so the player is followed again also when it is the same, and its state stays until the answer
+    /// </summary>
+    private bool _followAgain;
+
+    /// <summary>
     /// The latest control plane of the hub not taken yet; of a burst only the last one
     /// </summary>
     private HubControl? _hubControl;
@@ -628,13 +634,16 @@ public sealed class PhoneServer
 
     /// <summary>
     /// Reads the whole state on the hub just opened: the control plane, the control of the music server, its players
-    /// and the player of the phone; a failure waits for the next opening
+    /// and the player of the phone; a failure waits for the next opening. A connection opened again follows the player
+    /// of the phone again, as LuxDSP follows a player for each connection
     /// </summary>
     private void Read()
     {
         int reading = ++this._readings;
         CancellationToken token = this._run.Token;
 
+        if (this.Link != ServerLink.Live)
+            this._followAgain = true;
         this._seenControl = 0;
         this._seenPlayers = 0;
         _ = Task.Run(async () =>
@@ -716,7 +725,8 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Takes the players of the music server when newer than those seen, and follows the one that is the phone
+    /// Takes the players of the music server when newer than those seen, and follows the one that is the phone, also
+    /// when it is the same, as <see cref="_followAgain"/> says
     /// </summary>
     /// <param name="players">The players with their revision</param>
     /// <returns>True when the state changed</returns>
@@ -737,10 +747,11 @@ public sealed class PhoneServer
                 break;
             }
         }
-        if (own == this.MusicServerPlayerId && this.Current is not null)
+        if (own == this.MusicServerPlayerId && this.Current is not null && !this._followAgain)
             return false;
+        if (own != this.MusicServerPlayerId)
+            this.Current = null;
         this.MusicServerPlayerId = own;
-        this.Current = null;
         reading = this._readings;
         token = this._run.Token;
         _ = Task.Run(async () =>
@@ -751,7 +762,10 @@ public sealed class PhoneServer
                 long at = SystemClock.ElapsedRealtime();
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    if (reading == this._readings && own == this.MusicServerPlayerId && this.TakeFollowed(followed.Snapshot, followed.Revision, at))
+                    if (reading != this._readings || own != this.MusicServerPlayerId)
+                        return;
+                    this._followAgain = false;
+                    if (this.TakeFollowed(followed.Snapshot, followed.Revision, at))
                         this.Raise();
                 });
             }

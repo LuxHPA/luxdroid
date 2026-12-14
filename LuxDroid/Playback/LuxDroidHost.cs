@@ -71,6 +71,12 @@ public sealed class LuxDroidHost
     private const int REFRESH_MS = 250;
 
     /// <summary>
+    /// How often the permission of the local network is read while the player waits for it, in milliseconds: Android
+    /// tells no app when it grants a permission
+    /// </summary>
+    private const int LOCAL_NETWORK_WATCH_MS = 2000;
+
+    /// <summary>
     /// The permission of the local network, from Android 17
     /// </summary>
     internal const string LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
@@ -164,6 +170,29 @@ public sealed class LuxDroidHost
     /// The local network was asked for and the user has not answered yet
     /// </summary>
     private bool _localNetworkAsked;
+
+    /// <summary>
+    /// The user refused the local network in this run of the app: it is asked again only when the user turns the
+    /// player on or asks for it from the message that says it is needed
+    /// </summary>
+    private bool _localNetworkRefused;
+
+    /// <summary>
+    /// Android explained the local network before its question last asked: a refusal that then leaves no explanation is
+    /// the one after which Android no longer asks
+    /// </summary>
+    private bool _localNetworkExplained;
+
+    /// <summary>
+    /// The activity left the front while the local network was asked for, as Android showed its question
+    /// </summary>
+    private bool _localNetworkShown;
+
+    /// <summary>
+    /// Reads every <see cref="LOCAL_NETWORK_WATCH_MS"/> whether the local network was granted, as in the settings of
+    /// Android, while the player waits for it
+    /// </summary>
+    private IDispatcherTimer? _localNetworkWatch;
 
     /// <summary>
     /// The activity of the app, while it lives: the player starts on its own only meanwhile
@@ -301,23 +330,52 @@ public sealed class LuxDroidHost
 
     /// <summary>
     /// LuxDSP is on the local network and the app lacks its permission: it is asked for at once with the activity in
-    /// front, otherwise at the next resume; while the user has the question in front nothing more is asked.
-    /// <see cref="PermissionsAnswered"/> takes the answer. Main thread
+    /// front, otherwise at the next resume; while the user has the question in front, and after a refusal in this run of
+    /// the app, nothing more is asked. <see cref="PermissionsAnswered"/> takes the answer, and while the player waits the
+    /// permission is read every <see cref="LOCAL_NETWORK_WATCH_MS"/>, for a grant in the settings of Android. Main thread
     /// </summary>
     public void AskLocalNetwork()
     {
         Activity? activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
 
-        if (this._localNetworkAsked)
+        if (this._localNetworkWatch is null)
+        {
+            this._localNetworkWatch = Dispatcher.GetForCurrentThread()!.CreateTimer();
+            this._localNetworkWatch.Interval = TimeSpan.FromMilliseconds(LOCAL_NETWORK_WATCH_MS);
+            this._localNetworkWatch.Tick += (_, _) => this.WatchLocalNetwork();
+        }
+        if (!this._localNetworkWatch.IsRunning)
+            this._localNetworkWatch.Start();
+        if (this._localNetworkAsked || this._localNetworkRefused)
             return;
         if (!this._inFront || activity is null)
         {
             this._localNetworkDeferred = true;
             return;
         }
-        // Set first: Android answers at once a request it drops
-        this._localNetworkAsked = true;
-        activity.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+        this.ShowLocalNetworkQuestion(activity);
+    }
+
+    /// <summary>
+    /// The user asks for the local network from the message that says it is needed: Android asks again while it can,
+    /// also after a refusal; once it no longer asks, the page of the app in the settings of Android opens, where the
+    /// user grants it. Main thread
+    /// </summary>
+    public void RequestLocalNetwork()
+    {
+        Activity? activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+
+        if (activity is null || this._context.CheckSelfPermission(LOCAL_NETWORK) == Permission.Granted)
+            return;
+        if (this.LocalNetworkFixed)
+        {
+            this._logger.LogInformation("the user opens the settings of Android for the local network");
+            activity.StartActivity(new Intent(Android.Provider.Settings.ActionApplicationDetailsSettings,
+                Android.Net.Uri.FromParts("package", this._context.PackageName, null)));
+            return;
+        }
+        this._localNetworkRefused = false;
+        this.AskLocalNetwork();
     }
 
     /// <summary>
@@ -400,7 +458,21 @@ public sealed class LuxDroidHost
         this._localNetworkAsked = false;
         this._localNetworkDeferred = false;
         if (results[index] != Permission.Granted)
+        {
+            // Android no longer shows its question once a refusal takes away its explanation, as the second one does, or
+            // once it answers without showing it; a question closed without an answer does neither. Only the settings
+            // of Android then grant it
+            this._localNetworkRefused = true;
+            this.LocalNetworkFixed = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.ShouldShowRequestPermissionRationale(LOCAL_NETWORK) != true
+                && (this._localNetworkExplained || !this._localNetworkShown);
+            this._logger.LogInformation(this.LocalNetworkFixed
+                ? "the local network was refused, and Android no longer asks for it"
+                : "the local network was refused");
             return;
+        }
+        this._localNetworkRefused = false;
+        this.LocalNetworkFixed = false;
+        this._localNetworkWatch?.Stop();
         this.LocalNetworkGranted?.Invoke();
         if (this._activity is null || this._player.Running || this.StoppedByUser)
             return;
@@ -428,15 +500,11 @@ public sealed class LuxDroidHost
             // The local network needed with the app in the background is asked for now, unless the question is still
             // open; granted meanwhile in the settings of Android, or no longer needed, the start that waited for it runs
             // again
-            if (this._localNetworkDeferred && !this._localNetworkAsked && activity is not null)
+            if (this._localNetworkDeferred && !this._localNetworkAsked && !this._localNetworkRefused && activity is not null)
             {
                 this._localNetworkDeferred = false;
                 if (this._context.CheckSelfPermission(LOCAL_NETWORK) != Permission.Granted)
-                {
-                    // Set first: Android answers at once a request it drops
-                    this._localNetworkAsked = true;
-                    activity.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
-                }
+                    this.ShowLocalNetworkQuestion(activity);
             }
             this.RecheckLocalNetwork();
             this._player.ReacquireDac(DacRelease.Home, DacRelease.OtherApp);
@@ -463,6 +531,8 @@ public sealed class LuxDroidHost
     /// </summary>
     public void Paused()
     {
+        if (this._localNetworkAsked)
+            this._localNetworkShown = true;
         this._inFront = false;
         this._refresh?.Stop();
     }
@@ -487,6 +557,8 @@ public sealed class LuxDroidHost
 
         this._logger.LogInformation("the user turns the player on");
         this.StoppedByUser = false;
+        // Turning the player on asks again for the local network the user refused
+        this._localNetworkRefused = false;
         if (this._store.Source.Chosen)
             PlaybackService.PlayerOn(this._context);
         setup = PlayerSetup.Of(this._store, this.OutputList);
@@ -772,6 +844,40 @@ public sealed class LuxDroidHost
     }
 
     /// <summary>
+    /// Asks Android for the local network, which shows its question unless the user refused it for good;
+    /// <see cref="PermissionsAnswered"/> takes the answer
+    /// </summary>
+    /// <param name="activity">The activity in front</param>
+    private void ShowLocalNetworkQuestion(Activity activity)
+    {
+        this._localNetworkExplained = activity.ShouldShowRequestPermissionRationale(LOCAL_NETWORK);
+        this._localNetworkShown = false;
+        // Set first: Android answers at once a request it drops
+        this._localNetworkAsked = true;
+        activity.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+    }
+
+    /// <summary>
+    /// Reads the permission of the local network while the player waits for it: once granted, as in the settings of
+    /// Android with the app in the background, <see cref="LocalNetworkGranted"/> is raised, which reaches LuxDSP again
+    /// and runs again the start that waited
+    /// </summary>
+    private void WatchLocalNetwork()
+    {
+        if (this._context.CheckSelfPermission(LOCAL_NETWORK) == Permission.Granted)
+        {
+            this._localNetworkWatch!.Stop();
+            this._localNetworkRefused = false;
+            this.LocalNetworkFixed = false;
+            this._logger.LogInformation("the local network was granted");
+            this.LocalNetworkGranted?.Invoke();
+            return;
+        }
+        if (!this._runner.WaitingForLocalNetwork)
+            this._localNetworkWatch!.Stop();
+    }
+
+    /// <summary>
     /// Reads the state of the player; a player that ended on its own is stopped, which tells why
     /// </summary>
     private void Refresh()
@@ -828,6 +934,11 @@ public sealed class LuxDroidHost
     /// The user stopped the player: it starts again only with <see cref="StartAsync"/>, or with a new run of the app
     /// </summary>
     public bool StoppedByUser { get; private set; }
+
+    /// <summary>
+    /// Android no longer asks the user for the local network, refused for good: only the settings of Android grant it
+    /// </summary>
+    public bool LocalNetworkFixed { get; private set; }
 
     /// <summary>
     /// The raw test files bundled with the app

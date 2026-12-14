@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Localization;
 using Microsoft.Maui.Controls.Shapes;
+using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Platform;
@@ -230,13 +231,18 @@ public sealed class PlayerView : Grid
         foreach (Label label in new Label[] { this._title, this._elapsed, this._duration, this._indicator })
             label.Themed(Label.TextColorProperty, Palette.OnSurface);
         this._artist.Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
-        // Without a server, the cause that asks for the sign-in opens it
+        // Without a server, the cause that asks for the sign-in opens it, and the one that asks for the local network
+        // asks for it, or opens the settings of Android once Android no longer asks
         this._title.GestureRecognizers.Add(new TapGestureRecognizer
         {
             Command = new Command(() =>
             {
-                if (this._serverless && this._server.Link == ServerLink.LoginNeeded)
+                if (!this._serverless)
+                    return;
+                if (this._server.Link == ServerLink.LoginNeeded)
                     SignInSheet.Show(services);
+                else if (this._status.Problem == PhoneProblem.WaitingForLocalNetwork)
+                    this._host.RequestLocalNetwork();
             }),
         });
         this._artist.GestureRecognizers.Add(new TapGestureRecognizer
@@ -462,7 +468,8 @@ public sealed class PlayerView : Grid
         {
             this._cover.Key = null;
             this._title.Text = this._status.Cause;
-            this._title.Themed(Label.TextColorProperty, this._server.Link == ServerLink.LoginNeeded ? Palette.Primary : Palette.OnSurface);
+            this._title.Themed(Label.TextColorProperty,
+                this._server.Link == ServerLink.LoginNeeded || this._status.Problem == PhoneProblem.WaitingForLocalNetwork ? Palette.Primary : Palette.OnSurface);
             this._artist.Text = null;
             this.Background = null;
             return;

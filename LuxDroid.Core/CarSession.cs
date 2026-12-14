@@ -83,7 +83,8 @@ public enum PhoneProblem
 }
 
 /// <summary>
-/// What the media session shows Android Auto while the player of the phone is not followed
+/// What the media session shows Android Auto while the player of the phone is not followed, or a problem keeps the car
+/// from it
 /// </summary>
 public enum CarState
 {
@@ -104,12 +105,40 @@ public enum CarState
 }
 
 /// <summary>
-/// The state the media session shows Android Auto without a player followed. Android Auto drops a command of the car
+/// The state the media session shows Android Auto without a player followed, or in its place while a problem keeps the
+/// car from it. Android Auto drops a command of the car
 /// at the first error after it, so a state that passes on its own is shown connecting, never as an error.
 /// </summary>
 public static class CarSession
 {
+    #region Constants
+
+    /// <summary>
+    /// The seconds a state that passes on its own lasts before the car sees it as a problem: a command of the car waits
+    /// that long for the player it turned on, a player just started is on its way that long, and a link to LuxDSP lost
+    /// for longer is LuxDSP not reachable
+    /// </summary>
+    public const int WINDOW_SECONDS = 20;
+
+    #endregion
+
     #region Public methods
+
+    /// <summary>
+    /// The problem the car sees, also while the player of the phone is followed: the one of the Home, or LuxDSP not
+    /// reachable once the link to it has been lost for <see cref="WINDOW_SECONDS"/>, or at once when the last command of
+    /// the car did not run while it is lost
+    /// </summary>
+    /// <param name="problem">Why the music tabs cannot work, as the Home sees it</param>
+    /// <param name="lost">How long the link to LuxDSP has been lost, while the app reconnects; null while it is not lost</param>
+    /// <param name="failed">The last command of the car did not run, and nothing passed on its own since</param>
+    /// <returns>The problem</returns>
+    public static PhoneProblem Seen(PhoneProblem problem, TimeSpan? lost, bool failed)
+    {
+        if (problem == PhoneProblem.None && lost is not null && (failed || lost >= TimeSpan.FromSeconds(WINDOW_SECONDS)))
+            return PhoneProblem.Unreachable;
+        return problem;
+    }
 
     /// <summary>
     /// The state of the session for <paramref name="problem"/>. After a command of the car that did not play, a problem

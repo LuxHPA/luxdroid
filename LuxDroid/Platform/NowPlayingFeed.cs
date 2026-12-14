@@ -83,21 +83,21 @@ internal sealed class NowPlayingFeed : IDisposable
     /// Sends <paramref name="command"/> to the player of the phone; a failure goes to the log
     /// </summary>
     /// <param name="command">The command</param>
-    public void Send(PlayerCommand command)
+    /// <returns>A task that tells whether LuxDSP took the command</returns>
+    public async Task<bool> SendAsync(PlayerCommand command)
     {
-        _ = Task.Run(async () =>
+        try
         {
-            try
-            {
-                await this._server.SendAsync(command);
-            }
-            catch (Exception error)
-            {
-                if (this._closing.IsCancellationRequested)
-                    throw;
-                this._logger.LogWarning(error, "command {Command} not sent to the player of the phone", command.GetType().Name);
-            }
-        });
+            await Task.Run(() => this._server.SendAsync(command));
+            return true;
+        }
+        catch (Exception error)
+        {
+            if (this._closing.IsCancellationRequested)
+                throw;
+            this._logger.LogWarning(error, "command {Command} not sent to the player of the phone", command.GetType().Name);
+            return false;
+        }
     }
 
     /// <inheritdoc />

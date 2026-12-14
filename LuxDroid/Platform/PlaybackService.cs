@@ -69,11 +69,6 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private const string ANDROID_AUTO = "com.google.android.projection.gearhead";
 
     /// <summary>
-    /// The seconds a command of the car waits for the player it turned on to be listed by the music server
-    /// </summary>
-    private const int CAR_START_SECONDS = 20;
-
-    /// <summary>
     /// The items of the queue the car shows: the session sends the queue in several Binder transactions, which its
     /// size does not limit
     /// </summary>
@@ -245,10 +240,17 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private bool _carFailed;
 
     /// <summary>
-    /// <c>SystemClock.ElapsedRealtime</c> when the session took the player that runs: for <see cref="CAR_START_SECONDS"/>
+    /// <c>SystemClock.ElapsedRealtime</c> when the session took the player that runs: for <see cref="CarSession.WINDOW_SECONDS"/>
     /// after it the car sees the player on its way
     /// </summary>
     private long _attachedAt;
+
+    /// <summary>
+    /// <c>SystemClock.ElapsedRealtime</c> when the link to LuxDSP was lost, while the app reconnects: past
+    /// <see cref="CarSession.WINDOW_SECONDS"/>, or after a command of the car that did not run, the car sees LuxDSP not
+    /// reachable; null while the link is not lost
+    /// </summary>
+    private long? _lostAt;
 
     /// <summary>
     /// The version of the queue the session shows the car; null for none
@@ -730,9 +732,9 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     /// <summary>
     /// Runs a command of the car on the player of the music server that is the phone: a player that does not run is
     /// turned on first, also when the user stopped it, and the command waits for the music server to list it for at most
-    /// <see cref="CAR_START_SECONDS"/>; a player that cannot start, without an output that plays, does not wait. A
-    /// failure goes to the log, and the problem of a player that did not start or was not listed in time stays on the
-    /// car as <see cref="_carFailed"/>. Main thread
+    /// <see cref="CarSession.WINDOW_SECONDS"/>; a player that cannot start, without an output that plays, does not wait. A
+    /// failure goes to the log, and the problem of a player that did not start, was not listed in time or did not take
+    /// the command stays on the car as <see cref="_carFailed"/>. Main thread
     /// </summary>
     /// <param name="command">The command, on the player of the music server</param>
     /// <returns>A task that completes once the command ran</returns>
@@ -770,7 +772,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                 this._server.LinkChanged += listed;
                 try
                 {
-                    await ready.Task.WaitAsync(TimeSpan.FromSeconds(CAR_START_SECONDS), this._closing.Token);
+                    await ready.Task.WaitAsync(TimeSpan.FromSeconds(CarSession.WINDOW_SECONDS), this._closing.Token);
                 }
                 finally
                 {
@@ -784,16 +786,13 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             if (this._closing.IsCancellationRequested)
                 throw;
             this._logger.LogError(error, "command of the car not run");
-            if (error is TimeoutException)
-                this._carFailed = true;
+            this._carFailed = true;
         }
         finally
         {
             if (waiting)
-            {
                 this._carCommands--;
-                this.Update();
-            }
+            this.Update();
         }
     }
 
@@ -831,10 +830,26 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
 
     /// <summary>
     /// The link to LuxDSP changed: the session shows it, while it shows a player or the car, and the car reads again
-    /// the tabs, whose lists depend on the control of the music server and on the player of the phone
+    /// the tabs, whose lists depend on the control of the music server and on the player of the phone. A link lost has
+    /// the session shown again once <see cref="CarSession.WINDOW_SECONDS"/> are over
     /// </summary>
     private void OnLinkChanged()
     {
+        long now = SystemClock.ElapsedRealtime();
+
+        if (this._server.Link != ServerLink.Reconnecting)
+        {
+            this._lostAt = null;
+        }
+        else if (this._lostAt is null)
+        {
+            this._lostAt = now;
+            this._main.PostDelayed(() =>
+            {
+                if (!this._closing.IsCancellationRequested && this._lostAt == now)
+                    this.Update();
+            }, CarSession.WINDOW_SECONDS * 1000L);
+        }
         if (this._attached is not null || this._car)
             this.Update();
         if (!this._car)
@@ -856,28 +871,30 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     /// <summary>
     /// What the session shows Android Auto while it is connected: LuxDSP asking for the sign-in, then, as
     /// <see cref="CarSession"/> decides, the player on its way, the player off, or the problem that keeps a player from
-    /// being followed or kept the last command of the car from playing. A problem is in the words of the Home of the
-    /// app, with the opening of the app when it is solved there.
+    /// being followed or kept the last command of the car from playing, also LuxDSP not reachable in place of a player
+    /// followed whose link to LuxDSP is lost, as <see cref="CarSession.Seen"/> decides. A problem is in the words of the
+    /// Home of the app, with the opening of the app when it is solved there.
     /// </summary>
     /// <returns>What the session shows the car; null without the car</returns>
     private CarStatus? Car()
     {
         PhoneProblem problem;
         bool starting;
+        TimeSpan? lost = this._lostAt is null ? null : TimeSpan.FromMilliseconds(SystemClock.ElapsedRealtime() - this._lostAt.Value);
 
         if (!this._car)
             return null;
         if (this._server.Link == ServerLink.LoginNeeded)
             return new CarStatus(this._texts["signIn.title"], true, false);
-        problem = this._status.Problem;
+        problem = CarSession.Seen(this._status.Problem, lost, this._carFailed);
         if (CarSession.Passes(problem))
             this._carFailed = false;
-        starting = this._carCommands > 0 || (this._attached is not null && SystemClock.ElapsedRealtime() - this._attachedAt < CAR_START_SECONDS * 1000L);
+        starting = this._carCommands > 0 || (this._attached is not null && SystemClock.ElapsedRealtime() - this._attachedAt < CarSession.WINDOW_SECONDS * 1000L);
         return CarSession.Of(problem, starting, this._attached is not null, this._carFailed) switch
         {
             CarState.Stopped => new CarStatus(null, false, false),
             CarState.Connecting => new CarStatus(null, false, true),
-            _ => new CarStatus(this._status.Cause, CarSession.OpensApp(problem), false),
+            _ => new CarStatus(problem == PhoneProblem.Unreachable ? this._texts["server.unreachable"] : this._status.Cause, CarSession.OpensApp(problem), false),
         };
     }
 
@@ -991,7 +1008,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         {
             if (!this._closing.IsCancellationRequested && this._car)
                 this.Update();
-        }, CAR_START_SECONDS * 1000L);
+        }, CarSession.WINDOW_SECONDS * 1000L);
         this._feed = new NowPlayingFeed(Services, this.FeedChanged);
         this.Update();
         this.Refresh();
@@ -1097,7 +1114,27 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private void Send(TransportCommand kind, PlayerCommand command)
     {
         if (this._feed?.Snapshot?.Player.Commands.Contains(kind) == true)
-            this._feed.Send(command);
+            _ = this.SendAsync(this._feed, command);
+    }
+
+    /// <summary>
+    /// Sends <paramref name="command"/> to the player of the phone through <paramref name="feed"/>. With the car, a
+    /// command that LuxDSP did not take keeps its problem on the car as <see cref="_carFailed"/>, as a command that did
+    /// not start the player. Main thread
+    /// </summary>
+    /// <param name="feed">The player of the phone in the control of LuxDSP</param>
+    /// <param name="command">The command</param>
+    /// <returns>A task that completes once the command was sent or failed</returns>
+    private async Task SendAsync(NowPlayingFeed feed, PlayerCommand command)
+    {
+        bool car = this._car;
+
+        if (car)
+            this._carFailed = false;
+        if (await feed.SendAsync(command) || !car || this._closing.IsCancellationRequested)
+            return;
+        this._carFailed = true;
+        this.Update();
     }
 
     #endregion
@@ -1224,8 +1261,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         /// <param name="id">The index of the item in the queue</param>
         public override void OnSkipToQueueItem(long id)
         {
-            if (this._owner._queueIds.TryGetValue(id, out string? itemId))
-                this._owner._feed?.Send(new PlayerCommand.PlayFromQueue(itemId));
+            if (this._owner._feed is not null && this._owner._queueIds.TryGetValue(id, out string? itemId))
+                _ = this._owner.SendAsync(this._owner._feed, new PlayerCommand.PlayFromQueue(itemId));
         }
 
         /// <summary>
@@ -1243,10 +1280,10 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             switch (action)
             {
                 case SessionPublisher.ACTION_SHUFFLE:
-                    feed!.Send(new PlayerCommand.SetShuffle(!snapshot.Player.Shuffle));
+                    _ = this._owner.SendAsync(feed!, new PlayerCommand.SetShuffle(!snapshot.Player.Shuffle));
                     break;
                 case SessionPublisher.ACTION_REPEAT:
-                    feed!.Send(new PlayerCommand.SetRepeat(snapshot.Player.Repeat switch
+                    _ = this._owner.SendAsync(feed!, new PlayerCommand.SetRepeat(snapshot.Player.Repeat switch
                     {
                         RepeatMode.Off => RepeatMode.All,
                         RepeatMode.All => RepeatMode.One,
@@ -1254,7 +1291,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                     }));
                     break;
                 case SessionPublisher.ACTION_FAVORITE:
-                    feed!.Send(snapshot.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite());
+                    _ = this._owner.SendAsync(feed!, snapshot.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite());
                     break;
             }
         }
