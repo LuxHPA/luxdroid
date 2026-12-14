@@ -13,7 +13,7 @@ public readonly record struct MusicScale(int First, List<double?> Levels, bool C
     #region Constants
 
     /// <summary>
-    /// How far from 0 dB the level Android gives the maximum of the music volume can be for its levels to be credible.
+    /// How far below 0 dB the level Android gives the maximum of the music volume can be for its levels to be credible.
     /// Android maps the maximum index to full scale, 0 dB, on the outputs it describes with its volume curves; a phone
     /// that reports the maximum tens of dB below, as the LG V20 does at −40 dB and below, gives levels that do not tell
     /// what the output plays. One dB leaves room for the rounding of the curves, and is far from any such report.
@@ -25,8 +25,9 @@ public readonly record struct MusicScale(int First, List<double?> Levels, bool C
     #region Public methods
 
     /// <summary>
-    /// The scale of the levels Android gives from <paramref name="first"/>: credible when the level of the maximum is
-    /// within <see cref="CREDIBLE_DB"/> of 0 dB, by position otherwise
+    /// The scale of the levels Android gives from <paramref name="first"/>: credible when no level is above 0 dB, which
+    /// the music volume never plays, and the level of the maximum is within <see cref="CREDIBLE_DB"/> below 0 dB; by
+    /// position otherwise
     /// </summary>
     /// <param name="first">The minimum index of the music volume</param>
     /// <param name="levels">The level of each index from the minimum in dB, null for silence; at least one</param>
@@ -35,7 +36,7 @@ public readonly record struct MusicScale(int First, List<double?> Levels, bool C
     {
         double? top = levels[levels.Count - 1];
 
-        if (top.HasValue && Math.Abs(top.Value) <= CREDIBLE_DB)
+        if (top >= -CREDIBLE_DB && levels.All(level => level is null or <= 0.0))
             return new MusicScale(first, levels, true);
         return new MusicScale(first, Positions(levels.Count), false);
     }

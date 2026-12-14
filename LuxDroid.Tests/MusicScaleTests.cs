@@ -24,17 +24,20 @@ public class MusicScaleTests
     }
 
     /// <summary>
-    /// Levels whose maximum is far below 0 dB, or silent, go by position from the same minimum
+    /// Levels whose maximum is far below 0 dB, above 0 dB, or silent, go by position from the same minimum
     /// </summary>
     [Fact]
     public void LevelsWithTheMaximumFarFromZeroGoByPosition()
     {
         MusicScale low = MusicScale.OfLevels(1, [-80.0, -60.0, -40.0]);
+        MusicScale high = MusicScale.OfLevels(0, [null, -30.0, 1.0]);
         MusicScale silent = MusicScale.OfLevels(0, [null, null]);
 
         Assert.False(low.Credible);
         Assert.Equal(1, low.First);
         Assert.Equal([0.0, 1.0, 2.0], low.Levels);
+        Assert.False(high.Credible);
+        Assert.Equal([0.0, 1.0, 2.0], high.Levels);
         Assert.False(silent.Credible);
         Assert.Equal([0.0, 1.0], silent.Levels);
     }
