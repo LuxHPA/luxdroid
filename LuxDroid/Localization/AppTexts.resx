@@ -26,7 +26,6 @@
   <data name="behavior.stopOnTaskRemoval" xml:space="preserve"><value>Stop when removed from recents</value></data>
   <data name="car.favorite" xml:space="preserve"><value>Favorite</value></data>
   <data name="car.openApp" xml:space="preserve"><value>Open LuxDroid</value></data>
-  <data name="car.recents" xml:space="preserve"><value>Recents</value></data>
   <data name="car.repeat" xml:space="preserve"><value>Repeat</value></data>
   <data name="car.servicesAndRadio" xml:space="preserve"><value>Services and Radio</value></data>
   <data name="car.shuffle" xml:space="preserve"><value>Shuffle</value></data>
@@ -274,7 +273,7 @@
   <data name="signIn.submit" xml:space="preserve"><value>Sign in</value></data>
   <data name="signIn.throttled" xml:space="preserve"><value>Too many attempts: try again in a few minutes</value></data>
   <data name="signIn.title" xml:space="preserve"><value>Sign in to LuxDSP</value></data>
-  <data name="signIn.unavailable" xml:space="preserve"><value>Signing in from outside is closed: set the password and the two-step verification of LuxDSP from home</value></data>
+  <data name="signIn.unavailable" xml:space="preserve"><value>Remote sign-in is closed: set the password and the two-step verification of LuxDSP from home</value></data>
   <data name="signIn.wrongCode" xml:space="preserve"><value>Wrong or already used code</value></data>
   <data name="signIn.wrongPassword" xml:space="preserve"><value>Wrong password</value></data>
   <data name="signalPath.align" xml:space="preserve"><value>Channel alignment</value></data>

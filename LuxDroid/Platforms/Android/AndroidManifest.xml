@@ -25,9 +25,5 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <!-- The monochrome icon Android Auto tints beside the media of the app. -->
-        <meta-data
-            android:name="androidx.car.app.TintableAttributionIcon"
-            android:resource="@drawable/ic_luxdroid" />
     </application>
 </manifest>

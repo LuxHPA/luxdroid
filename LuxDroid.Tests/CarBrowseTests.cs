@@ -3,19 +3,20 @@ using LuxDroid.Core;
 namespace LuxDroid.Tests;
 
 /// <summary>
-/// The tree of the car: its tabs, the lists of the library, the ids of its items and the letters of a long list
+/// The car: its tabs, the lists of the library, the ids of its items, the letters of a long list, the size of a list
+/// in its transaction and the state of the session without a player followed
 /// </summary>
 public class CarBrowseTests
 {
     #region Public methods
 
     /// <summary>
-    /// The tabs are the four of the Home of the app, in its order
+    /// The tabs are Home first, then Library, Favorites, and Services and Radio
     /// </summary>
     [Fact]
-    public void TheTabsAreTheFourOfHome()
+    public void TheTabsStartWithHome()
     {
-        Assert.Equal(new CarNode[] { CarNode.Library, CarNode.Favorites, CarNode.Recents, CarNode.ServicesAndRadio }, CarTree.Tabs());
+        Assert.Equal(new CarNode[] { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio }, CarTree.Tabs());
     }
 
     /// <summary>
@@ -107,6 +108,82 @@ public class CarBrowseTests
         Assert.Equal(
             new CarLetter[] { new CarLetter('#', 0, 4), new CarLetter('A', 4, 336), new CarLetter('M', 340, 650), new CarLetter('Z', 990, 11) },
             CarLetter.Split(index, 1001, 500));
+    }
+
+    /// <summary>
+    /// The letters of a list in the order of its names start at the first name with each, without accents, with
+    /// <c>#</c> for what is not a letter, and a name out of order stays with the letter before it
+    /// </summary>
+    [Fact]
+    public void TheLettersOfNamesStartAtTheFirstNameWithEach()
+    {
+        string[] names = { "20th Century", "Acid Jazz", "Afrobeat", "Électronique", "Bebop", "Rock", "rap", "Zydeco", "Ålternative" };
+
+        Assert.Equal(
+            new LetterOffset[] { new LetterOffset('#', 0), new LetterOffset('A', 1), new LetterOffset('E', 3), new LetterOffset('R', 5), new LetterOffset('Z', 7) },
+            CarLetter.IndexOf(names));
+        Assert.Empty(CarLetter.IndexOf(Array.Empty<string>()));
+    }
+
+    /// <summary>
+    /// A list goes whole while its items fit the budget, and is cut at the first item past it
+    /// </summary>
+    [Fact]
+    public void AListIsCutAtTheFirstItemPastTheBudget()
+    {
+        int[] sizes = { 700, 700, 700, 700 };
+
+        Assert.Equal(4, CarTransaction.Fit(sizes, 2800));
+        Assert.Equal(3, CarTransaction.Fit(sizes, 2799));
+        Assert.Equal(0, CarTransaction.Fit(sizes, 699));
+        Assert.Equal(0, CarTransaction.Fit(Array.Empty<int>(), 0));
+    }
+
+    /// <summary>
+    /// While a command of the car waits, the player stopped, starting, connecting or not yet listed is on its way, and
+    /// a problem the user must solve is an error
+    /// </summary>
+    [Fact]
+    public void ACommandOfTheCarWaitsForWhatPassesOnItsOwn()
+    {
+        PhoneProblem[] passing =
+        {
+            PhoneProblem.None, PhoneProblem.Connecting, PhoneProblem.PlayerStopped, PhoneProblem.PlayerStarting, PhoneProblem.ControlUnreachable,
+            PhoneProblem.PhoneMissing,
+        };
+        PhoneProblem[] problems =
+        {
+            PhoneProblem.Unreachable, PhoneProblem.NoSource, PhoneProblem.Rejected, PhoneProblem.NoControl, PhoneProblem.ControlRejected,
+            PhoneProblem.WaitingForOutput, PhoneProblem.WaitingForAccess,
+        };
+
+        foreach (PhoneProblem problem in passing)
+        {
+            Assert.Equal(CarState.Connecting, CarSession.Of(problem, true, false));
+            Assert.Equal(CarState.Connecting, CarSession.Of(problem, true, true));
+        }
+        foreach (PhoneProblem problem in problems)
+            Assert.Equal(CarState.Error, CarSession.Of(problem, true, false));
+    }
+
+    /// <summary>
+    /// Without a command of the car, the player off is stopped unless LuxDSP is not reachable, and a player that runs
+    /// shows connecting as on its way and any other problem as an error
+    /// </summary>
+    [Fact]
+    public void WithoutACommandOnlyConnectingIsOnItsWay()
+    {
+        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.PlayerStopped, false, false));
+        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.Connecting, false, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.Unreachable, false, false));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.None, false, true));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.Connecting, false, true));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.PlayerStarting, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PhoneMissing, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.ControlUnreachable, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.ControlRejected, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PlayerStopped, false, true));
+        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.WaitingForOutput, false, false));
     }
 
     #endregion

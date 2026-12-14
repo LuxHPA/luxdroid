@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace LuxDroid.Core;
 
@@ -14,6 +15,11 @@ public enum CarNode
     Root,
 
     /// <summary>
+    /// The tab Home: the albums added and played of late, in two groups, as the shelves of the Home of the app
+    /// </summary>
+    Home,
+
+    /// <summary>
     /// The tab Library: the lists of the library
     /// </summary>
     Library,
@@ -22,11 +28,6 @@ public enum CarNode
     /// The tab Favorites: the favorites of the music server
     /// </summary>
     Favorites,
-
-    /// <summary>
-    /// The tab Recents: the albums added and played of late, in two groups
-    /// </summary>
-    Recents,
 
     /// <summary>
     /// The tab Services and Radio: the online services and the radio
@@ -204,23 +205,47 @@ public readonly record struct CarLetter(char Letter, int Offset, int Count)
         return letters;
     }
 
+    /// <summary>
+    /// Where each initial letter starts in a list in the order of its names, for a list the server tells no letters
+    /// of: the initial of a name is its first character without accents, <c>#</c> when it is not a letter from A to Z;
+    /// a letter starts at the first name with it that comes after the letters before it, and a name out of that order
+    /// stays with the letter before it
+    /// </summary>
+    /// <param name="names">The names, in the order of the list</param>
+    /// <returns>The letters with items and the index of the first item of each, in the order of the list</returns>
+    public static IReadOnlyList<LetterOffset> IndexOf(IReadOnlyList<string> names)
+    {
+        List<LetterOffset> index = new List<LetterOffset>();
+
+        for (int at = 0; at < names.Count; at++)
+        {
+            string name = names[at].TrimStart();
+            char initial = name.Length == 0 ? '#' : char.ToUpperInvariant(name.Substring(0, 1).Normalize(NormalizationForm.FormD)[0]);
+            char letter = initial >= 'A' && initial <= 'Z' ? initial : '#';
+
+            if (index.Count == 0 || letter > index[index.Count - 1].Letter)
+                index.Add(new LetterOffset(letter, at));
+        }
+        return index;
+    }
+
     #endregion
 }
 
 /// <summary>
-/// The tree of the car, as the Home of the app arranges the library in four tabs
+/// The tree of the car, in four tabs as the app arranges the library
 /// </summary>
 public static class CarTree
 {
     #region Public methods
 
     /// <summary>
-    /// The tabs, in their order: Library, Favorites, Recents, Services and Radio
+    /// The tabs, in their order: Home, Library, Favorites, Services and Radio
     /// </summary>
     /// <returns>The tabs</returns>
     public static IReadOnlyList<CarNode> Tabs()
     {
-        return new CarNode[] { CarNode.Library, CarNode.Favorites, CarNode.Recents, CarNode.ServicesAndRadio };
+        return new CarNode[] { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio };
     }
 
     /// <summary>
@@ -253,6 +278,47 @@ public static class CarTree
             CarNode.Playlists => "playlists",
             _ => throw new ArgumentOutOfRangeException(nameof(list), list, null),
         };
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// The Binder transaction that carries a list to the car. The media browser answers Android Auto through its
+/// Messenger, whose interface is one-way, with the whole list in one message; the one-way transactions to a process
+/// share half of its Binder buffer of 1 MB less two pages, 508 KB, and one that does not fit fails.
+/// </summary>
+public static class CarTransaction
+{
+    #region Constants
+
+    /// <summary>
+    /// The bytes of the items of a list sent at most: three quarters of the one-way space of the car, which leaves
+    /// 124 KB to the rest of the message and to the other one-way transactions to the car on their way
+    /// </summary>
+    public const int BUDGET = 384 * 1024;
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// The items of a list that fit <paramref name="budget"/>, from the first
+    /// </summary>
+    /// <param name="sizes">The bytes of each item in the transaction, in the order of the list</param>
+    /// <param name="budget">The bytes of the items at most</param>
+    /// <returns>The items that fit; all of them when the list fits</returns>
+    public static int Fit(IReadOnlyList<int> sizes, int budget)
+    {
+        long used = 0;
+
+        for (int count = 0; count < sizes.Count; count++)
+        {
+            used += sizes[count];
+            if (used > budget)
+                return count;
+        }
+        return sizes.Count;
     }
 
     #endregion

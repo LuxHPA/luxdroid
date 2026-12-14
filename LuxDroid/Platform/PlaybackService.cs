@@ -72,6 +72,12 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private const int CAR_START_SECONDS = 20;
 
     /// <summary>
+    /// The items of the queue the car shows: the session sends the queue in several Binder transactions, which its
+    /// size does not limit
+    /// </summary>
+    private const int CAR_QUEUE_SIZE = 500;
+
+    /// <summary>
     /// The tag of the wake lock and of the Wi-Fi lock
     /// </summary>
     private const string WAKE_LOCK_TAG = "LuxDroid:playback";
@@ -215,9 +221,9 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private bool _car;
 
     /// <summary>
-    /// A command of the car turned the player on and waits for the music server to list it
+    /// The commands of the car that wait for the player, from before they turn it on until the music server lists it
     /// </summary>
-    private bool _carStarting;
+    private int _carCommands;
 
     /// <summary>
     /// The version of the queue the session shows the car; null for none
@@ -289,8 +295,9 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             new NotificationChannel(PlaybackNotification.CHANNEL_ID, this.GetString(Resource.String.luxdroid_playback_channel), NotificationImportance.Low));
         this._session = new MediaSession(this, SESSION_TAG);
         this._session.SetCallback(new Commands(this), this._main);
-        // Android Auto takes the token of the media session of the framework, through its compat wrapper
-        this.SessionToken = MediaSessionCompat.FromMediaSession(this, this._session)!.SessionToken;
+        // Android Auto takes the bare token of the media session of the framework, whose controllers read the state
+        // and the metadata the session publishes
+        this.SessionToken = MediaSessionCompat.Token.FromToken(this._session.SessionToken)!;
         packages = this.PackageManager!;
         launch = packages.GetLaunchIntentForPackage(this.PackageName!);
         if (launch is not null)
@@ -432,6 +439,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
 
         if (parent is null)
         {
+            this._logger.LogWarning("items for the car in {Parent} not read: not an id of the car", parentId);
             result.SendResult(null);
             return;
         }
@@ -653,8 +661,9 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     }
 
     /// <summary>
-    /// Sends the items read for the car once they come, on the main thread; a failure sends none, which the car shows
-    /// as an error
+    /// Sends the items read for the car once they come, on the main thread, as many as fit
+    /// <see cref="CarTransaction.BUDGET"/>; a failure sends none, which the car shows as an error, and goes to the log
+    /// with its exception
     /// </summary>
     /// <param name="parentId">The id of the item read, for the log</param>
     /// <param name="result">Takes the items</param>
@@ -666,15 +675,40 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
 
         try
         {
-            items = await reading;
-            this._logger.LogInformation("{Count} items for the car in {Parent}", items.Count, parentId);
+            List<CarItem> read = await reading;
+            List<int> sizes = new List<int>(read.Count);
+            Parcel parcel = Parcel.Obtain();
+            int fit;
+
+            // Each item as the list of the transaction writes it, with the name of its class
+            try
+            {
+                foreach (CarItem item in read)
+                {
+                    int start = parcel.DataSize();
+                    parcel.WriteValue(item);
+                    sizes.Add(parcel.DataSize() - start);
+                }
+            }
+            finally
+            {
+                parcel.Recycle();
+            }
+            fit = CarTransaction.Fit(sizes, CarTransaction.BUDGET);
+            if (fit < read.Count)
+            {
+                this._logger.LogWarning("{Count} items for the car in {Parent} past {Budget} bytes: the first {Fit} sent", read.Count, parentId,
+                    CarTransaction.BUDGET, fit);
+                read.RemoveRange(fit, read.Count - fit);
+            }
+            this._logger.LogInformation("{Count} items for the car in {Parent}, {Bytes} bytes", read.Count, parentId, sizes.Take(fit).Sum());
+            items = read;
         }
         catch (Exception error)
         {
-            if (this._closing.IsCancellationRequested
-                || !(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException || error is JsonException))
+            if (this._closing.IsCancellationRequested)
                 throw;
-            this._logger.LogWarning("items for the car in {Parent} not read: {Error}", parentId, error.Message);
+            this._logger.LogError(error, "items for the car in {Parent} not read", parentId);
         }
         finally
         {
@@ -686,7 +720,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     /// <summary>
     /// Runs a command of the car on the player of the music server that is the phone: a player that does not run is
     /// turned on first, also when the user stopped it, and the command waits for the music server to list it for at most
-    /// <see cref="CAR_START_SECONDS"/>. A failure goes to the log. Main thread
+    /// <see cref="CAR_START_SECONDS"/>; a player that cannot start, without an output that plays, does not wait. A
+    /// failure goes to the log. Main thread
     /// </summary>
     /// <param name="command">The command, on the player of the music server</param>
     /// <returns>A task that completes once the command ran</returns>
@@ -694,15 +729,25 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     {
         TaskCompletionSource ready;
         Action listed;
+        bool waiting = !this._server.Ready;
 
         try
         {
+            // The session shows the player on its way from before it starts, also when it was already starting
+            if (waiting)
+            {
+                this._carCommands++;
+                this.Update();
+            }
             if (!this._luxDroidPlayer.Running && this._host.State.Action == PlayerAction.Start)
                 await this._host.StartAsync();
             if (!this._server.Ready)
             {
-                this._carStarting = true;
-                this.Update();
+                if (!this._luxDroidPlayer.Running && this._host.State.State != PlayerState.Starting)
+                {
+                    this._logger.LogWarning("command of the car not run: the player does not start, {State}", this._host.State.State);
+                    return;
+                }
                 ready = new TaskCompletionSource();
                 listed = () =>
                 {
@@ -717,18 +762,23 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                 finally
                 {
                     this._server.LinkChanged -= listed;
-                    this._carStarting = false;
-                    this.Update();
                 }
             }
             await command(this._server.MusicServerPlayerId!);
         }
         catch (Exception error)
         {
-            if (this._closing.IsCancellationRequested
-                || !(error is TimeoutException || error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (this._closing.IsCancellationRequested)
                 throw;
-            this._logger.LogWarning("command of the car not run: {Error}", error.Message);
+            this._logger.LogError(error, "command of the car not run");
+        }
+        finally
+        {
+            if (waiting)
+            {
+                this._carCommands--;
+                this.Update();
+            }
         }
     }
 
@@ -748,9 +798,9 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     }
 
     /// <summary>
-    /// What the session shows Android Auto while it is connected: LuxDSP asking for the sign-in, the player a command
-    /// of the car turned on on its way, the player off, or why a player that runs is not followed, in the words of the
-    /// Home of the app
+    /// What the session shows Android Auto while it is connected: LuxDSP asking for the sign-in, then, as
+    /// <see cref="CarSession"/> decides, the player on its way, the player off, or the problem that keeps a player from
+    /// being followed, in the words of the Home of the app
     /// </summary>
     /// <returns>What the session shows the car; null without the car</returns>
     private CarStatus? Car()
@@ -759,16 +809,17 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             return null;
         if (this._server.Link == ServerLink.LoginNeeded)
             return new CarStatus(this._texts["signIn.title"], true, false);
-        if (this._carStarting)
-            return new CarStatus(null, false, true);
-        if (this._attached is null && this._server.Link != ServerLink.Unreachable)
-            return new CarStatus(null, false, false);
-        return new CarStatus(this._status.Cause ?? this._texts["server.connecting"], false, false);
+        return CarSession.Of(this._status.Problem, this._carCommands > 0, this._attached is not null) switch
+        {
+            CarState.Stopped => new CarStatus(null, false, false),
+            CarState.Connecting => new CarStatus(null, false, true),
+            _ => new CarStatus(this._status.Cause, false, false),
+        };
     }
 
     /// <summary>
     /// Shows the car the queue of the player, when its version changed: the items from the start, or from the current
-    /// one when it is past <see cref="CarLibrary.LIST_LIMIT"/>, up to that many
+    /// one when it is past <see cref="CAR_QUEUE_SIZE"/>, up to that many
     /// </summary>
     /// <param name="snapshot">The player followed</param>
     private void FollowQueue(Followed snapshot)
@@ -776,7 +827,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         string version = snapshot.Queue.Version;
         string? playerId = this._server.MusicServerPlayerId;
         int current = snapshot.Queue.CurrentIndex ?? 0;
-        int offset = current < CarLibrary.LIST_LIMIT ? 0 : current;
+        int offset = current < CAR_QUEUE_SIZE ? 0 : current;
         CancellationToken token = this._closing.Token;
 
         if (!this._car || playerId is null || version == this._queueVersion)
@@ -786,7 +837,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         {
             try
             {
-                QueueEntries page = await this._client.QueueAsync(playerId, offset, CarLibrary.LIST_LIMIT, token);
+                QueueEntries page = await this._client.QueueAsync(playerId, offset, CAR_QUEUE_SIZE, token);
                 List<MediaSession.QueueItem> queue = new List<MediaSession.QueueItem>(page.Items.Count);
                 Dictionary<long, string> ids = new Dictionary<long, string>(page.Items.Count);
 
@@ -1029,7 +1080,11 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             ItemPlay play;
 
             if (id?.Ref is null || id.Node == CarNode.Letter)
+            {
+                this._owner._logger.LogWarning("the car plays {MediaId}: not an item that plays", mediaId);
                 return;
+            }
+            this._owner._logger.LogInformation("the car plays {MediaId}", mediaId);
             play = new ItemPlay(id.Ref, ItemAction.PlayNow, id.Node == CarNode.Album || id.Node == CarNode.Playlist ? id.Index : null);
             _ = this._owner.RunFromCarAsync(playerId => this._owner._client.PlayAsync(playerId, play, CancellationToken.None));
         }

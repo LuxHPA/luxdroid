@@ -226,45 +226,95 @@ public sealed class PhoneStatus
     {
         get
         {
+            RejectedPlayer rejected;
+
+            switch (this.Problem)
+            {
+                case PhoneProblem.None:
+                    return null;
+                case PhoneProblem.Unreachable:
+                    return this._texts["server.unreachable"];
+                case PhoneProblem.SignIn:
+                    return this._texts["signIn.title"];
+                case PhoneProblem.Rejected:
+                    rejected = this._server.Control!.RejectedPlayers.Find(player => player.Id == this._player.PlayerId)!;
+                    return this._texts[rejected.Update == ProtocolUpdate.Server ? "server.updateServer" : "server.updateApp", ProtocolVersion.Current,
+                        rejected.ServerProtocolVersion];
+                case PhoneProblem.NoControl:
+                    return this._texts["server.noControl"];
+                case PhoneProblem.ControlRejected:
+                case PhoneProblem.ControlUnreachable:
+                    return this._texts["control.state." + SnakeCaseEnumConverter<ControlState>.Name(this._server.Control!.Control)];
+                case PhoneProblem.NoSource:
+                    return this._server.Link == ServerLink.NoSource ? this._texts["server.connecting"] : this.State;
+                case PhoneProblem.PlayerStopped:
+                case PhoneProblem.WaitingForOutput:
+                case PhoneProblem.WaitingForAccess:
+                case PhoneProblem.PlayerStarting:
+                    return this.State;
+                case PhoneProblem.PhoneMissing:
+                    return this._texts["server.phoneMissing", this._server.Info!.MusicServerName];
+                default:
+                    return this._texts["server.connecting"];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Why the music tabs cannot work, as <see cref="Cause"/> words it
+    /// </summary>
+    public PhoneProblem Problem
+    {
+        get
+        {
             ControlSnapshot? control;
-            RejectedPlayer? rejected;
             PlayerState state;
-            ControlInfo? info;
 
             if (this._server.Ready)
-                return null;
+                return PhoneProblem.None;
 
             switch (this._server.Link)
             {
                 case ServerLink.Unreachable:
-                    return this._texts["server.unreachable"];
+                    return PhoneProblem.Unreachable;
                 case ServerLink.LoginNeeded:
-                    return this._texts["signIn.title"];
-                case ServerLink.Connecting:
+                    return PhoneProblem.SignIn;
                 case ServerLink.NoSource:
-                    return this._texts["server.connecting"];
+                    return PhoneProblem.NoSource;
+                case ServerLink.Connecting:
+                    return PhoneProblem.Connecting;
             }
 
             control = this._server.Control;
             if (control is null)
-                return this._texts["server.connecting"];
-            rejected = control.RejectedPlayers.Find(player => player.Id == this._player.PlayerId);
-            if (rejected is not null)
-                return this._texts[rejected.Update == ProtocolUpdate.Server ? "server.updateServer" : "server.updateApp", ProtocolVersion.Current, rejected.ServerProtocolVersion];
+                return PhoneProblem.Connecting;
+            if (control.RejectedPlayers.Exists(player => player.Id == this._player.PlayerId))
+                return PhoneProblem.Rejected;
             if (control.Control == ControlState.None)
-                return this._texts["server.noControl"];
+                return PhoneProblem.NoControl;
+            if (control.Control == ControlState.CredentialsRejected)
+                return PhoneProblem.ControlRejected;
             if (control.Control != ControlState.Connected)
-                return this._texts["control.state." + SnakeCaseEnumConverter<ControlState>.Name(control.Control)];
+                return PhoneProblem.ControlUnreachable;
 
             state = this._host.State.State;
-            if (state == PlayerState.Stopped || state == PlayerState.WaitingForOutput || state == PlayerState.WaitingForAccess
-                || state == PlayerState.NoSource || state == PlayerState.Starting)
-                return this.State;
+            switch (state)
+            {
+                case PlayerState.Stopped:
+                    return PhoneProblem.PlayerStopped;
+                case PlayerState.WaitingForOutput:
+                    return PhoneProblem.WaitingForOutput;
+                case PlayerState.WaitingForAccess:
+                    return PhoneProblem.WaitingForAccess;
+                case PlayerState.NoSource:
+                    return PhoneProblem.NoSource;
+                case PlayerState.Starting:
+                    return PhoneProblem.PlayerStarting;
+            }
 
-            info = this._server.Info;
-            if (this._server.MusicServerPlayerId is null && info is not null)
-                return this._texts["server.phoneMissing", info.MusicServerName];
-            return this._texts["server.connecting"];
+            if (this._server.MusicServerPlayerId is null && this._server.Info is not null)
+                return PhoneProblem.PhoneMissing;
+            return PhoneProblem.Connecting;
         }
     }
 

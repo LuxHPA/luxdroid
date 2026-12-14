@@ -525,10 +525,10 @@ public sealed class LuxDroidHost
         this.OutputsChanged?.Invoke();
         this.FollowOutputs(arranged.Media);
 
-        // The activity follows the outputs while it lives
-        if (this._activity is null)
-            return;
-        this.FollowSavedOutput(waiting);
+        // The activity follows the outputs while it lives; the state follows them also without it, as for a command of
+        // the car that starts the player
+        if (this._activity is not null)
+            this.FollowSavedOutput(waiting);
         this.State = this._states.Read();
         this.StateChanged?.Invoke();
     }

@@ -17,7 +17,7 @@ public sealed class LibraryPages
     /// <summary>
     /// The items of a shelf of Home
     /// </summary>
-    private const int SHELF_SIZE = 20;
+    public const int SHELF_SIZE = 20;
 
     #endregion
 

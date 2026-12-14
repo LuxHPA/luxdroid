@@ -18,7 +18,7 @@ namespace LuxDroid.Platform;
 /// <param name="Problem">Why the car cannot play, as the Home of the app words it; null while nothing stops it, the
 /// player only off</param>
 /// <param name="SignIn">LuxDSP asks for the sign-in of the user, which the app takes once the car is parked</param>
-/// <param name="Starting">A command of the car turned the player on, which the music server does not list yet</param>
+/// <param name="Starting">The player is on its way, which the car waits for</param>
 internal sealed record CarStatus(string? Problem, bool SignIn, bool Starting);
 
 /// <summary>
