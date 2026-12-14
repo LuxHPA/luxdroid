@@ -336,6 +336,7 @@ public sealed class LuxDroidPlayer
                 Path = PlayerPaths.Control,
             }.Uri.AbsoluteUri,
             Cookie = this._client.SessionCookieAsync,
+            CertificateCheck = this._client.Trust.Check,
             PlayerId = this.PlayerId,
             EmbedderVolume = volume.Embedder,
             DeviceVolumeChanged = volume.DeviceChanged,

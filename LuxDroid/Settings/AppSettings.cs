@@ -9,7 +9,8 @@ namespace LuxDroid.Settings;
 /// </summary>
 /// <param name="Server">The root of LuxDSP, such as <c>http://192.168.1.10:8790/</c> or
 /// <c>https://luxdsp.example.org/</c>; null until the first run sets it</param>
-public sealed record SourceSettings(Uri? Server)
+/// <param name="AnyCertificate">Over HTTPS, any certificate of LuxDSP is accepted, as a self-signed one</param>
+public sealed record SourceSettings(Uri? Server, bool AnyCertificate = false)
 {
     /// <summary>
     /// The source of an app before its first run

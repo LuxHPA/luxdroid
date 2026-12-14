@@ -150,7 +150,7 @@ public sealed partial class LuxDspAdminPage : AppPage
         this._view.HandlerChanged += (_, _) =>
         {
             if (this._view.Handler is Microsoft.Maui.Handlers.WebViewHandler handler)
-                handler.PlatformView.SetWebViewClient(new LoginWatch(handler, () => MainThread.BeginInvokeOnMainThread(() => _ = this.RenewAsync())));
+                handler.PlatformView.SetWebViewClient(new LoginWatch(handler, this._client.Trust, () => MainThread.BeginInvokeOnMainThread(() => _ = this.RenewAsync())));
         };
         this.Body = new Grid { Children = { loading, this._view } };
     }
@@ -338,13 +338,29 @@ public sealed partial class LuxDspAdminPage : AppPage
         private readonly Action _login;
 
         /// <summary>
+        /// Checks the certificate of LuxDSP
+        /// </summary>
+        private readonly LuxDspTrust _trust;
+
+        /// <summary>
         /// Creates the client
         /// </summary>
         /// <param name="handler">The handler of the WebView</param>
+        /// <param name="trust">Checks the certificate of LuxDSP</param>
         /// <param name="login">Runs when the pages go to their login</param>
-        public LoginWatch(Microsoft.Maui.Handlers.WebViewHandler handler, Action login) : base(handler)
+        public LoginWatch(Microsoft.Maui.Handlers.WebViewHandler handler, LuxDspTrust trust, Action login) : base(handler)
         {
+            this._trust = trust;
             this._login = login;
+        }
+
+        /// <inheritdoc />
+        public override void OnReceivedSslError(Android.Webkit.WebView? view, Android.Webkit.SslErrorHandler? handler, Android.Net.Http.SslError? error)
+        {
+            if (this._trust.Accepts(error?.Url))
+                handler?.Proceed();
+            else
+                base.OnReceivedSslError(view, handler, error);
         }
 
         /// <inheritdoc />

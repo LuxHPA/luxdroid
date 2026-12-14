@@ -18,6 +18,11 @@ public sealed class SourcePage : SettingsFormPage
     /// </summary>
     private readonly TextField _server;
 
+    /// <summary>
+    /// Any certificate of LuxDSP is accepted over HTTPS
+    /// </summary>
+    private readonly SwitchField _anyCertificate;
+
     #endregion
 
     #region Constructor
@@ -33,7 +38,8 @@ public sealed class SourcePage : SettingsFormPage
     {
         this._server = new TextField(texts["source.address"], settings.Source.Server?.AbsoluteUri, Keyboard.Url);
         this._server.Entry.Placeholder = "http://192.168.1.10:8790";
-        this.AddFields(this._server);
+        this._anyCertificate = new SwitchField(texts["source.anyCertificate"], settings.Source.AnyCertificate);
+        this.AddFields(this._server, this._anyCertificate);
     }
 
     #endregion
@@ -58,7 +64,7 @@ public sealed class SourcePage : SettingsFormPage
             this._server.Error = this.Texts["errors.serverUrl"].Value;
             return false;
         }
-        this.Settings.Save(new SourceSettings(server));
+        this.Settings.Save(new SourceSettings(server, this._anyCertificate.On));
         return true;
     }
 

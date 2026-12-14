@@ -222,7 +222,17 @@ public sealed class LiveHub
     {
         Uri hub = new Uri(this._client.Address ?? throw new InvalidOperationException("No LuxDSP address is set"), "hubs/live");
         HubConnection created = new HubConnectionBuilder()
-            .WithUrl(hub, options => options.Cookies = this._cookies.Container)
+            .WithUrl(hub, options =>
+            {
+                options.Cookies = this._cookies.Container;
+                options.HttpMessageHandlerFactory = handler =>
+                {
+                    if (handler is HttpClientHandler http)
+                        http.ServerCertificateCustomValidationCallback = this._client.Trust.Check;
+                    return handler;
+                };
+                options.WebSocketConfiguration = socket => socket.RemoteCertificateValidationCallback = this._client.Trust.Check;
+            })
             .AddJsonProtocol(json => json.PayloadSerializerOptions = ServerJsonContext.Default.Options)
             .WithAutomaticReconnect(new LiveRetryPolicy())
             .Build();

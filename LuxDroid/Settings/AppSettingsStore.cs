@@ -85,6 +85,7 @@ public sealed class AppSettingsStore
     public void Save(SourceSettings value)
     {
         this._preferences.Set(Keys.SERVER_URL, value.Server?.AbsoluteUri ?? string.Empty);
+        this._preferences.Set(Keys.ANY_CERTIFICATE, value.AnyCertificate);
         this.Source = value;
         this.Changed?.Invoke();
     }
@@ -194,7 +195,9 @@ public sealed class AppSettingsStore
     private static SourceSettings ReadSource(IPreferences preferences)
     {
         string server = preferences.Get(Keys.SERVER_URL, string.Empty);
-        return string.IsNullOrEmpty(server) ? SourceSettings.Default : new SourceSettings(new Uri(server));
+        return string.IsNullOrEmpty(server)
+            ? SourceSettings.Default
+            : new SourceSettings(new Uri(server), preferences.Get(Keys.ANY_CERTIFICATE, false));
     }
 
     /// <summary>
@@ -371,6 +374,11 @@ public sealed class AppSettingsStore
         /// The address of LuxDSP
         /// </summary>
         public const string SERVER_URL = "serverUrl";
+
+        /// <summary>
+        /// Any certificate of LuxDSP is accepted over HTTPS
+        /// </summary>
+        public const string ANY_CERTIFICATE = "anyCertificate";
 
         /// <summary>
         /// The host of LuxDSP: read only to convert it into <see cref="SERVER_URL"/>, then deleted

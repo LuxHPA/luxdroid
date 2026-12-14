@@ -349,6 +349,7 @@
   <data name="signalPath.vulkan" xml:space="preserve"><value>Vulkan</value></data>
   <data name="signalPath.write" xml:space="preserve"><value>Scrittura dell'uscita</value></data>
   <data name="source.address" xml:space="preserve"><value>Indirizzo</value></data>
+  <data name="source.anyCertificate" xml:space="preserve"><value>Accetta certificati self-signed</value></data>
   <data name="source.luxdsp" xml:space="preserve"><value>LuxDSP</value></data>
   <data name="status.idle" xml:space="preserve"><value>Inattivo</value></data>
   <data name="status.noSource" xml:space="preserve"><value>Nessuna sorgente</value></data>

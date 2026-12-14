@@ -42,6 +42,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(FileSystem.Current);
         builder.Services.AddSingleton<AppSettingsStore>();
         builder.Services.AddSingleton<LuxDspCookies>();
+        builder.Services.AddSingleton<LuxDspTrust>();
         builder.Services.AddSingleton<DocumentSaver>();
         builder.Services.AddSingleton<LuxDspClient>();
         builder.Services.AddSingleton<LiveHub>();

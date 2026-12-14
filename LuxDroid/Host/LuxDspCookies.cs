@@ -72,10 +72,11 @@ public sealed class LuxDspCookies
     /// <summary>
     /// Creates the handler of the API requests: it sends the cookies and keeps those the server sets
     /// </summary>
+    /// <param name="trust">Checks the certificate of LuxDSP</param>
     /// <returns>The handler</returns>
-    public HttpMessageHandler CreateHandler()
+    public HttpMessageHandler CreateHandler(LuxDspTrust trust)
     {
-        return new SavingHandler(this);
+        return new SavingHandler(this, trust);
     }
 
     #endregion
@@ -136,8 +137,14 @@ public sealed class LuxDspCookies
         /// Creates the handler over the cookies
         /// </summary>
         /// <param name="cookies">The cookies</param>
-        public SavingHandler(LuxDspCookies cookies)
-            : base(new HttpClientHandler { CookieContainer = cookies.Container, UseCookies = true })
+        /// <param name="trust">Checks the certificate of LuxDSP</param>
+        public SavingHandler(LuxDspCookies cookies, LuxDspTrust trust)
+            : base(new HttpClientHandler
+            {
+                CookieContainer = cookies.Container,
+                UseCookies = true,
+                ServerCertificateCustomValidationCallback = trust.Check,
+            })
         {
             this._cookies = cookies;
         }

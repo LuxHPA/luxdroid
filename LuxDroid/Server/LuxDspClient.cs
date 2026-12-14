@@ -168,14 +168,16 @@ public sealed class LuxDspClient
     /// <param name="settings">The settings, with the address of LuxDSP</param>
     /// <param name="secureStorage">The secure storage of the phone, with the refresh token</param>
     /// <param name="cookies">The cookies of LuxDSP, the session among them</param>
+    /// <param name="trust">Checks the certificate of LuxDSP</param>
     /// <param name="logger">The log</param>
-    public LuxDspClient(AppSettingsStore settings, ISecureStorage secureStorage, LuxDspCookies cookies, ILogger<LuxDspClient> logger)
+    public LuxDspClient(AppSettingsStore settings, ISecureStorage secureStorage, LuxDspCookies cookies, LuxDspTrust trust, ILogger<LuxDspClient> logger)
     {
         this._settings = settings;
         this._secureStorage = secureStorage;
         this._cookies = cookies;
+        this.Trust = trust;
         this._logger = logger;
-        this._http = new HttpClient(cookies.CreateHandler()) { BaseAddress = settings.Source.Server };
+        this._http = new HttpClient(cookies.CreateHandler(trust)) { BaseAddress = settings.Source.Server };
     }
 
     #endregion
@@ -190,7 +192,7 @@ public sealed class LuxDspClient
     {
         if (this._settings.Source.Server == this._http.BaseAddress)
             return false;
-        this._http = new HttpClient(this._cookies.CreateHandler()) { BaseAddress = this._settings.Source.Server };
+        this._http = new HttpClient(this._cookies.CreateHandler(this.Trust)) { BaseAddress = this._settings.Source.Server };
         this._csrfToken = null;
         this._secureStorage.Remove(REFRESH_KEY);
         return true;
@@ -586,6 +588,7 @@ public sealed class LuxDspClient
         Java.Net.HttpURLConnection connection = (Java.Net.HttpURLConnection)url.OpenConnection()!;
         Java.Net.HttpStatus status;
 
+        this.Trust.Apply(connection);
         connection.ConnectTimeout = IMAGE_TIMEOUT;
         connection.ReadTimeout = IMAGE_TIMEOUT;
         connection.SetRequestProperty("Cookie", this._cookies.Container.GetCookieHeader(uri));
@@ -713,6 +716,11 @@ public sealed class LuxDspClient
     /// The address of LuxDSP; null before the first run
     /// </summary>
     public Uri? Address => this._http.BaseAddress;
+
+    /// <summary>
+    /// Checks the certificate of LuxDSP, for every connection to it
+    /// </summary>
+    public LuxDspTrust Trust { get; }
 
     #endregion
 }
