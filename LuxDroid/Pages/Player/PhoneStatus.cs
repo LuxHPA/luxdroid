@@ -154,6 +154,7 @@ public sealed class PhoneStatus
         PlayerState.NoSource => this._texts["status.noSource"],
         PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
         PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
+        PlayerState.WaitingForLocalNetwork => this._texts["status.waitingLocalNetwork"],
         PlayerState.Starting => this._texts["status.starting"],
         PlayerState.Stopped => this._texts["status.stopped"],
         PlayerState.NotReaching => this._texts["server.unreachable"],
@@ -246,7 +247,9 @@ public sealed class PhoneStatus
                 case PhoneProblem.ControlUnreachable:
                     return this._texts["control.state." + SnakeCaseEnumConverter<ControlState>.Name(this._server.Control!.Control)];
                 case PhoneProblem.NoSource:
-                    return this._server.Link == ServerLink.NoSource ? this._texts["server.connecting"] : this.State;
+                    return this._texts["status.noSource"];
+                case PhoneProblem.WaitingForLocalNetwork:
+                    return this._texts["status.waitingLocalNetwork"];
                 case PhoneProblem.PlayerStopped:
                 case PhoneProblem.WaitingForOutput:
                 case PhoneProblem.WaitingForAccess:
@@ -272,11 +275,16 @@ public sealed class PhoneStatus
 
             if (this._server.Ready)
                 return PhoneProblem.None;
+            // Without the permission of the local network, where LuxDSP is, the app reaches neither LuxDSP nor its player
+            if (this._host.State.State == PlayerState.WaitingForLocalNetwork)
+                return PhoneProblem.WaitingForLocalNetwork;
 
             switch (this._server.Link)
             {
                 case ServerLink.Unreachable:
                     return PhoneProblem.Unreachable;
+                case ServerLink.LocalNetworkNeeded:
+                    return PhoneProblem.WaitingForLocalNetwork;
                 case ServerLink.LoginNeeded:
                     return PhoneProblem.SignIn;
                 case ServerLink.NoSource:

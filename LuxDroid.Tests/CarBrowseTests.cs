@@ -140,16 +140,16 @@ public class CarBrowseTests
     }
 
     /// <summary>
-    /// While a command of the car waits, the player stopped, starting, connecting or not yet listed is on its way, and
-    /// a problem the user must solve is an error
+    /// While a command of the car waits, or shortly after the player started, the player stopped, starting, connecting,
+    /// waiting for the local network or not yet listed is on its way, and a problem the user must solve is an error
     /// </summary>
     [Fact]
-    public void ACommandOfTheCarWaitsForWhatPassesOnItsOwn()
+    public void AStartWaitsForWhatPassesOnItsOwn()
     {
         PhoneProblem[] passing =
         {
             PhoneProblem.None, PhoneProblem.Connecting, PhoneProblem.PlayerStopped, PhoneProblem.PlayerStarting, PhoneProblem.ControlUnreachable,
-            PhoneProblem.PhoneMissing,
+            PhoneProblem.PhoneMissing, PhoneProblem.WaitingForLocalNetwork,
         };
         PhoneProblem[] problems =
         {
@@ -159,31 +159,62 @@ public class CarBrowseTests
 
         foreach (PhoneProblem problem in passing)
         {
-            Assert.Equal(CarState.Connecting, CarSession.Of(problem, true, false));
-            Assert.Equal(CarState.Connecting, CarSession.Of(problem, true, true));
+            Assert.Equal(CarState.Connecting, CarSession.Of(problem, true, false, false));
+            Assert.Equal(CarState.Connecting, CarSession.Of(problem, true, true, false));
         }
         foreach (PhoneProblem problem in problems)
-            Assert.Equal(CarState.Error, CarSession.Of(problem, true, false));
+            Assert.Equal(CarState.Error, CarSession.Of(problem, true, false, false));
     }
 
     /// <summary>
-    /// Without a command of the car, the player off is stopped unless LuxDSP is not reachable, and a player that runs
-    /// shows connecting as on its way and any other problem as an error
+    /// Past a start, the player off is stopped unless LuxDSP is not reachable or the local network is missing, and a player that runs shows what passes
+    /// on its own as on its way and any other problem as an error
     /// </summary>
     [Fact]
-    public void WithoutACommandOnlyConnectingIsOnItsWay()
+    public void PastAStartOnlyWhatPassesIsOnItsWay()
     {
-        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.PlayerStopped, false, false));
-        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.Connecting, false, false));
-        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.Unreachable, false, false));
-        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.None, false, true));
-        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.Connecting, false, true));
-        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.PlayerStarting, false, true));
-        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PhoneMissing, false, true));
-        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.ControlUnreachable, false, true));
-        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.ControlRejected, false, true));
-        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PlayerStopped, false, true));
-        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.WaitingForOutput, false, false));
+        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.PlayerStopped, false, false, false));
+        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.Connecting, false, false, false));
+        Assert.Equal(CarState.Stopped, CarSession.Of(PhoneProblem.WaitingForOutput, false, false, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.Unreachable, false, false, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.WaitingForLocalNetwork, false, false, false));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.None, false, true, false));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.Connecting, false, true, false));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.PlayerStarting, false, true, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PhoneMissing, false, true, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.ControlUnreachable, false, true, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.ControlRejected, false, true, false));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PlayerStopped, false, true, false));
+    }
+
+    /// <summary>
+    /// After a command of the car that did not play, a problem that does not pass on its own stays an error, with the
+    /// player off too, while what passes on its own does not
+    /// </summary>
+    [Fact]
+    public void AFailedCommandStaysAnError()
+    {
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PlayerStopped, false, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.WaitingForOutput, false, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.WaitingForLocalNetwork, false, false, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PhoneMissing, false, true, true));
+        Assert.Equal(CarState.Error, CarSession.Of(PhoneProblem.PhoneMissing, true, true, true));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.PlayerStarting, false, true, true));
+        Assert.Equal(CarState.Connecting, CarSession.Of(PhoneProblem.None, false, true, true));
+        Assert.True(CarSession.Passes(PhoneProblem.Connecting));
+        Assert.False(CarSession.Passes(PhoneProblem.PlayerStopped));
+    }
+
+    /// <summary>
+    /// The car offers to open the app for the problems solved there, and only for them
+    /// </summary>
+    [Fact]
+    public void TheCarOpensTheAppForWhatIsSolvedThere()
+    {
+        PhoneProblem[] inTheApp = { PhoneProblem.SignIn, PhoneProblem.NoSource, PhoneProblem.WaitingForAccess, PhoneProblem.WaitingForLocalNetwork };
+
+        foreach (PhoneProblem problem in Enum.GetValues<PhoneProblem>())
+            Assert.Equal(inTheApp.Contains(problem), CarSession.OpensApp(problem));
     }
 
     #endregion

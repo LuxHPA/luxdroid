@@ -23,6 +23,11 @@ public enum PlayerState
     WaitingForAccess,
 
     /// <summary>
+    /// The player did not start: LuxDSP is on the local network, which the app may not reach without its permission
+    /// </summary>
+    WaitingForLocalNetwork,
+
+    /// <summary>
     /// A start or a stop is under way
     /// </summary>
     Starting,

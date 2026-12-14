@@ -106,12 +106,20 @@ internal sealed class PlayerRunner
         this.Queued = setup;
         return this.Run(PlayerMessageKind.StartFailed, () =>
         {
-            if (OperatingSystem.IsAndroidVersionAtLeast(37)
+            bool needed = OperatingSystem.IsAndroidVersionAtLeast(37)
                 && this._context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) != Android.Content.PM.Permission.Granted
-                && LocalAddress.Is(setup.Server, System.Net.Dns.GetHostAddresses))
+                && LocalAddress.Is(setup.Server, System.Net.Dns.GetHostAddresses);
+
+            // Set from the thread of the commands, so that the last command queued gives the value
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                this.WaitingForLocalNetwork = needed;
+                if (needed)
+                    this.LocalNetworkNeeded?.Invoke();
+            });
+            if (needed)
             {
                 this._logger.LogInformation("LuxDSP is on the local network: the player waits for its permission");
-                MainThread.BeginInvokeOnMainThread(() => this.LocalNetworkNeeded?.Invoke());
                 return null;
             }
             lock (this._exclusion)
@@ -240,7 +248,11 @@ internal sealed class PlayerRunner
     {
         string? failure;
 
-        MainThread.BeginInvokeOnMainThread(PlaybackService.PlayerStopped);
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            this.WaitingForLocalNetwork = false;
+            PlaybackService.PlayerStopped();
+        });
         failure = this._player.Stop();
         if (failure is not null && this._player.Rejection == RejectCode.ProtocolVersionMismatch)
         {
@@ -265,6 +277,12 @@ internal sealed class PlayerRunner
     /// What the last start queued runs with, until a stop is queued
     /// </summary>
     public PlayerSetup? Queued { get; private set; }
+
+    /// <summary>
+    /// The last command was a start that did not run: LuxDSP is on the local network and the app lacks its permission.
+    /// Main thread
+    /// </summary>
+    public bool WaitingForLocalNetwork { get; private set; }
 
     #endregion
 }

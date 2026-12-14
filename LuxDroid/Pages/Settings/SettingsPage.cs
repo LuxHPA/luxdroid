@@ -207,6 +207,7 @@ public sealed class SettingsPage : AppPage
             PlayerState.NoSource => this._texts["status.noSource"],
             PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
             PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
+            PlayerState.WaitingForLocalNetwork => this._texts["status.waitingLocalNetwork"],
             PlayerState.Starting => this._texts["status.starting"],
             PlayerState.Stopped => this._texts["status.stopped"],
             PlayerState.NotReaching => this._texts["server.unreachable"],

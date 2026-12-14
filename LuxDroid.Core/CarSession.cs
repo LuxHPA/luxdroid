@@ -66,6 +66,12 @@ public enum PhoneProblem
     WaitingForAccess,
 
     /// <summary>
+    /// LuxDSP is on the local network, which the app may not reach without its permission: the app does not reach it,
+    /// or the player of the phone did not start
+    /// </summary>
+    WaitingForLocalNetwork,
+
+    /// <summary>
     /// The player of the phone is starting
     /// </summary>
     PlayerStarting,
@@ -106,24 +112,53 @@ public static class CarSession
     #region Public methods
 
     /// <summary>
-    /// The state of the session for <paramref name="problem"/>: while a command of the car waits, the player stopped,
-    /// starting, connecting, the control not reaching the music server yet or the phone not yet listed by it is on its
-    /// way; without a command, the player off is stopped unless LuxDSP is not reachable, and only connecting is on its
-    /// way
+    /// The state of the session for <paramref name="problem"/>. After a command of the car that did not play, a problem
+    /// that does not pass on its own stays an error. While a command of the car waits, or shortly after the player
+    /// started, the player stopped, starting, connecting, waiting for the local network as a new start asks for it,
+    /// the control not reaching the music server yet or the phone not yet listed by it is on its way. Otherwise the
+    /// player off is stopped unless LuxDSP is not reachable or the local network is missing, and only what passes on
+    /// its own is on its way.
     /// </summary>
     /// <param name="problem">Why the music tabs cannot work; the sign-in is shown before</param>
-    /// <param name="commandWaiting">A command of the car waits for the player</param>
+    /// <param name="starting">A command of the car waits for the player, or the player started shortly before</param>
     /// <param name="playerOn">The player of the phone runs</param>
+    /// <param name="failed">The last command of the car did not play, and nothing passed on its own since</param>
     /// <returns>The state</returns>
-    public static CarState Of(PhoneProblem problem, bool commandWaiting, bool playerOn)
+    public static CarState Of(PhoneProblem problem, bool starting, bool playerOn, bool failed)
     {
-        bool passing = problem == PhoneProblem.None || problem == PhoneProblem.Connecting || problem == PhoneProblem.PlayerStarting;
+        bool passing = Passes(problem);
 
-        if (commandWaiting && (passing || problem == PhoneProblem.PlayerStopped || problem == PhoneProblem.ControlUnreachable || problem == PhoneProblem.PhoneMissing))
+        if (failed && !passing)
+            return CarState.Error;
+        if (starting && (passing || problem == PhoneProblem.PlayerStopped || problem == PhoneProblem.WaitingForLocalNetwork
+                || problem == PhoneProblem.ControlUnreachable || problem == PhoneProblem.PhoneMissing))
             return CarState.Connecting;
-        if (!playerOn && !commandWaiting && problem != PhoneProblem.Unreachable)
+        if (!playerOn && !starting && problem != PhoneProblem.Unreachable && problem != PhoneProblem.WaitingForLocalNetwork)
             return CarState.Stopped;
         return passing ? CarState.Connecting : CarState.Error;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="problem"/> passes on its own: nothing, LuxDSP or the player connecting, the player
+    /// starting
+    /// </summary>
+    /// <param name="problem">The problem</param>
+    /// <returns>True when it passes on its own</returns>
+    public static bool Passes(PhoneProblem problem)
+    {
+        return problem == PhoneProblem.None || problem == PhoneProblem.Connecting || problem == PhoneProblem.PlayerStarting;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="problem"/> is solved in the app: the sign-in, the choice of LuxDSP, the access to the
+    /// DAC, the permission of the local network
+    /// </summary>
+    /// <param name="problem">The problem</param>
+    /// <returns>True when the car offers to open the app for it</returns>
+    public static bool OpensApp(PhoneProblem problem)
+    {
+        return problem == PhoneProblem.SignIn || problem == PhoneProblem.NoSource || problem == PhoneProblem.WaitingForAccess
+            || problem == PhoneProblem.WaitingForLocalNetwork;
     }
 
     #endregion

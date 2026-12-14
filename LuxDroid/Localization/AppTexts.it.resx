@@ -357,6 +357,7 @@
   <data name="status.starting" xml:space="preserve"><value>Avvio</value></data>
   <data name="status.stopped" xml:space="preserve"><value>Fermo</value></data>
   <data name="status.waitingAccess" xml:space="preserve"><value>In attesa dell'accesso al DAC</value></data>
+  <data name="status.waitingLocalNetwork" xml:space="preserve"><value>LuxDroid deve poter accedere alla rete locale</value></data>
   <data name="status.waitingOutput" xml:space="preserve"><value>In attesa dell'uscita</value></data>
   <data name="tabs.dsp" xml:space="preserve"><value>DSP</value></data>
   <data name="tabs.home" xml:space="preserve"><value>Home</value></data>

@@ -17,9 +17,9 @@ namespace LuxDroid.Platform;
 /// </summary>
 /// <param name="Problem">Why the car cannot play, as the Home of the app words it; null while nothing stops it, the
 /// player only off</param>
-/// <param name="SignIn">LuxDSP asks for the sign-in of the user, which the app takes once the car is parked</param>
+/// <param name="OpenApp">The problem is solved in the app, which the car offers to open once it is parked</param>
 /// <param name="Starting">The player is on its way, which the car waits for</param>
-internal sealed record CarStatus(string? Problem, bool SignIn, bool Starting);
+internal sealed record CarStatus(string? Problem, bool OpenApp, bool Starting);
 
 /// <summary>
 /// Publishes the player of the playback service to its media session, again only when what the session shows
@@ -248,7 +248,7 @@ internal sealed class SessionPublisher
 
     /// <summary>
     /// The state of the session for Android Auto without a player followed: why the car cannot play, with the opening
-    /// of the app when LuxDSP asks for the sign-in, or the player off, which play, an item or a search turn on
+    /// of the app for a problem solved there, the player on its way, or the player off, which play, an item or a search turn on
     /// </summary>
     /// <param name="car">What the session shows the car</param>
     /// <returns>The state of the session</returns>
@@ -269,7 +269,7 @@ internal sealed class SessionPublisher
         }
         state.SetState(PlaybackStateCode.Error, MediaPlaybackState.PlaybackPositionUnknown, 0f, SystemClock.ElapsedRealtime())!.SetActions(actions)!
             .SetErrorMessage(car.Problem);
-        if (car.SignIn)
+        if (car.OpenApp)
         {
             Intent? launch = this._context.PackageManager!.GetLaunchIntentForPackage(this._context.PackageName!);
             Bundle extras = new Bundle();

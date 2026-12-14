@@ -226,6 +226,18 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private int _carCommands;
 
     /// <summary>
+    /// The last command of the car did not play: its problem stays an error until it passes on its own or another
+    /// command of the car comes
+    /// </summary>
+    private bool _carFailed;
+
+    /// <summary>
+    /// <c>SystemClock.ElapsedRealtime</c> when the session took the player that runs: for <see cref="CAR_START_SECONDS"/>
+    /// after it the car sees the player on its way
+    /// </summary>
+    private long _attachedAt;
+
+    /// <summary>
     /// The version of the queue the session shows the car; null for none
     /// </summary>
     private string? _queueVersion;
@@ -281,6 +293,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         this._settings.Changed += this.Refresh;
         this._luxDroidPlayer.OutputOpenChanged += this.OnOutputOpenChanged;
         this._server.LinkChanged += this.OnLinkChanged;
+        this._host.StateChanged += this.OnPlayerStateChanged;
         audio = (AudioManager)this.GetSystemService(AudioService)!;
         notifications = (NotificationManager)this.GetSystemService(NotificationService)!;
         this._wakeLock = ((PowerManager)this.GetSystemService(PowerService)!).NewWakeLock(WakeLockFlags.Partial, WAKE_LOCK_TAG)!;
@@ -378,6 +391,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         this._settings.Changed -= this.Refresh;
         this._luxDroidPlayer.OutputOpenChanged -= this.OnOutputOpenChanged;
         this._server.LinkChanged -= this.OnLinkChanged;
+        this._host.StateChanged -= this.OnPlayerStateChanged;
         this._session.Release();
         this.ReleaseLocks();
         this._logger.LogInformation("playback service destroyed");
@@ -721,7 +735,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     /// Runs a command of the car on the player of the music server that is the phone: a player that does not run is
     /// turned on first, also when the user stopped it, and the command waits for the music server to list it for at most
     /// <see cref="CAR_START_SECONDS"/>; a player that cannot start, without an output that plays, does not wait. A
-    /// failure goes to the log. Main thread
+    /// failure goes to the log, and the problem of a player that did not start or was not listed in time stays on the
+    /// car as <see cref="_carFailed"/>. Main thread
     /// </summary>
     /// <param name="command">The command, on the player of the music server</param>
     /// <returns>A task that completes once the command ran</returns>
@@ -731,6 +746,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         Action listed;
         bool waiting = !this._server.Ready;
 
+        this._carFailed = false;
         try
         {
             // The session shows the player on its way from before it starts, also when it was already starting
@@ -746,6 +762,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                 if (!this._luxDroidPlayer.Running && this._host.State.State != PlayerState.Starting)
                 {
                     this._logger.LogWarning("command of the car not run: the player does not start, {State}", this._host.State.State);
+                    this._carFailed = true;
                     return;
                 }
                 ready = new TaskCompletionSource();
@@ -771,6 +788,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             if (this._closing.IsCancellationRequested)
                 throw;
             this._logger.LogError(error, "command of the car not run");
+            if (error is TimeoutException)
+                this._carFailed = true;
         }
         finally
         {
@@ -798,22 +817,39 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     }
 
     /// <summary>
+    /// The state of the player of the phone changed, as its output: the car sees the problem it shows as it is now
+    /// </summary>
+    private void OnPlayerStateChanged()
+    {
+        if (this._car)
+            this.Update();
+    }
+
+    /// <summary>
     /// What the session shows Android Auto while it is connected: LuxDSP asking for the sign-in, then, as
     /// <see cref="CarSession"/> decides, the player on its way, the player off, or the problem that keeps a player from
-    /// being followed, in the words of the Home of the app
+    /// being followed or kept the last command of the car from playing. A problem is in the words of the Home of the
+    /// app, with the opening of the app when it is solved there.
     /// </summary>
     /// <returns>What the session shows the car; null without the car</returns>
     private CarStatus? Car()
     {
+        PhoneProblem problem;
+        bool starting;
+
         if (!this._car)
             return null;
         if (this._server.Link == ServerLink.LoginNeeded)
             return new CarStatus(this._texts["signIn.title"], true, false);
-        return CarSession.Of(this._status.Problem, this._carCommands > 0, this._attached is not null) switch
+        problem = this._status.Problem;
+        if (CarSession.Passes(problem))
+            this._carFailed = false;
+        starting = this._carCommands > 0 || (this._attached is not null && SystemClock.ElapsedRealtime() - this._attachedAt < CAR_START_SECONDS * 1000L);
+        return CarSession.Of(problem, starting, this._attached is not null, this._carFailed) switch
         {
             CarState.Stopped => new CarStatus(null, false, false),
             CarState.Connecting => new CarStatus(null, false, true),
-            _ => new CarStatus(this._status.Cause, false, false),
+            _ => new CarStatus(this._status.Cause, CarSession.OpensApp(problem), false),
         };
     }
 
@@ -912,6 +948,13 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         this._session.Active = true;
         this._focus.Request();
         this._logger.LogInformation("media session of {Name}", target.Name);
+        this._attachedAt = SystemClock.ElapsedRealtime();
+        // Once the player is no longer on its way, the car sees what still keeps it from being followed
+        this._main.PostDelayed(() =>
+        {
+            if (!this._closing.IsCancellationRequested && this._car)
+                this.Update();
+        }, CAR_START_SECONDS * 1000L);
         this._feed = new NowPlayingFeed(Services, this.FeedChanged);
         this.Update();
         this.Refresh();

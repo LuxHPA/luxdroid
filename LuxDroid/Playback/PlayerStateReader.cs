@@ -98,7 +98,7 @@ internal sealed class PlayerStateReader
         if (starting)
             return PlayerState.Starting;
         if (!running)
-            return PlayerState.Stopped;
+            return this._runner.WaitingForLocalNetwork ? PlayerState.WaitingForLocalNetwork : PlayerState.Stopped;
         if (!connected)
             return PlayerState.NotReaching;
         return this._player.Playback switch

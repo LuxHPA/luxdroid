@@ -207,7 +207,7 @@ internal sealed class PlaybackNotification
     private Notification Build(NotificationContent content)
     {
         Notification.Builder builder = new Notification.Builder(this._context, CHANNEL_ID)
-            .SetSmallIcon(Resource.Drawable.ic_luxdroid)!
+            .SetSmallIcon(Resource.Drawable.ic_luxdsp_glyph)!
             .SetOngoing(true)!
             .SetShowWhen(false)!
             .SetVisibility(NotificationVisibility.Public)!

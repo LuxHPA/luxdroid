@@ -156,6 +156,11 @@ public sealed class LuxDroidHost
     private bool _inFront;
 
     /// <summary>
+    /// The local network was needed while the activity was not in front: it is asked for at the next resume
+    /// </summary>
+    private bool _localNetworkDeferred;
+
+    /// <summary>
     /// The activity of the app, while it lives: the player starts on its own only meanwhile
     /// </summary>
     private Activity? _activity;
@@ -188,8 +193,7 @@ public sealed class LuxDroidHost
         this._states = new PlayerStateReader(store, this.OutputList, this._runner, player);
         this._runner.Changed += this.Publish;
         this._runner.Failed += message => this.Message?.Invoke(message);
-        this._runner.LocalNetworkNeeded += () =>
-            Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+        this._runner.LocalNetworkNeeded += this.AskLocalNetwork;
         AndroidLibrary.Configure(new AndroidConfiguration(Usb: this._usb, BuiltInDac: this._builtInDac));
         callbacks.OutputsChanged += this.ShowOutputs;
         store.Changed += this.Saved;
@@ -247,7 +251,8 @@ public sealed class LuxDroidHost
     /// <summary>
     /// The activity shows the pages: it asks for the permissions the player needs that are missing: the notifications
     /// of the player; the recording of audio, which the app never records: with it Android offers to always open the
-    /// app for a DAC that also has an input. The local network is asked for as the player starts, when LuxDSP is on it.
+    /// app for a DAC that also has an input. The local network is asked for by <see cref="AskLocalNetwork"/>, when
+    /// LuxDSP is on it.
     /// <see cref="PermissionsAnswered"/> takes the answer.
     /// </summary>
     /// <param name="activity">The activity</param>
@@ -280,6 +285,65 @@ public sealed class LuxDroidHost
     public void NewIntent()
     {
         this.ShowOutputs();
+    }
+
+    /// <summary>
+    /// LuxDSP is on the local network and the app lacks its permission: it is asked for at once with the activity in
+    /// front, otherwise at the next resume. <see cref="PermissionsAnswered"/> takes the answer. Main thread
+    /// </summary>
+    public void AskLocalNetwork()
+    {
+        if (this._inFront)
+            Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+        else
+            this._localNetworkDeferred = true;
+    }
+
+    /// <summary>
+    /// A start that waited for the local network runs again once the wait no longer holds: the permission was granted,
+    /// or LuxDSP is no longer on the local network, as on the mobile network with a public address. The start runs
+    /// also without the activity, unless the user stopped the player. Main thread
+    /// </summary>
+    public void RecheckLocalNetwork()
+    {
+        PlayerSetup? setup;
+
+        if (!this._runner.WaitingForLocalNetwork || this._runner.Pending > 0 || this.StoppedByUser)
+            return;
+        setup = PlayerSetup.Of(this._store, this.OutputList);
+        if (setup is null)
+            return;
+        if (this._context.CheckSelfPermission(LOCAL_NETWORK) == Permission.Granted)
+        {
+            this._runner.Start(setup);
+            return;
+        }
+        // The name of LuxDSP is resolved off the main thread; a name that does not resolve, as while the network
+        // changes, tells nothing
+        _ = Task.Run(() =>
+        {
+            bool resolved = true;
+            bool local = LocalAddress.Is(setup.Server, name =>
+            {
+                try
+                {
+                    return System.Net.Dns.GetHostAddresses(name);
+                }
+                catch (System.Net.Sockets.SocketException)
+                {
+                    resolved = false;
+                    throw;
+                }
+            });
+
+            if (local || !resolved)
+                return;
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                if (this._runner.WaitingForLocalNetwork && this._runner.Pending == 0 && !this.StoppedByUser)
+                    this._runner.Start(setup);
+            });
+        });
     }
 
     /// <summary>
@@ -318,6 +382,15 @@ public sealed class LuxDroidHost
 
             if (!this.StoppedByUser)
                 PlaybackService.PlayerOn(this._context);
+            // The local network needed with the app in the background is asked for now; granted meanwhile in the
+            // settings of Android, or no longer needed, the start that waited for it runs again
+            if (this._localNetworkDeferred)
+            {
+                this._localNetworkDeferred = false;
+                if (this._context.CheckSelfPermission(LOCAL_NETWORK) != Permission.Granted)
+                    Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+            }
+            this.RecheckLocalNetwork();
             this._player.ReacquireDac(DacRelease.Home, DacRelease.OtherApp);
             foreach (AndroidOutputInfo output in this.OutputList.Outputs())
             {

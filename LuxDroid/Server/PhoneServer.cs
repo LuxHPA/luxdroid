@@ -1,5 +1,6 @@
 using Android.OS;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Core;
 using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Settings;
@@ -28,6 +29,12 @@ public enum ServerLink
     /// LuxDSP does not answer; the app retries
     /// </summary>
     Unreachable,
+
+    /// <summary>
+    /// LuxDSP does not answer and is on the local network, which the app may not reach without its permission; the app
+    /// retries
+    /// </summary>
+    LocalNetworkNeeded,
 
     /// <summary>
     /// LuxDSP asks for the sign-in of the user, through the proxy
@@ -93,7 +100,8 @@ public sealed class PhoneServer
     private readonly LuxDroidPlayer _player;
 
     /// <summary>
-    /// The host of the player, which starts it again after a sign-in
+    /// The host of the player, which starts it again after a sign-in, asks for the local network and checks again the
+    /// start that waited for it
     /// </summary>
     private readonly LuxDroidHost _host;
 
@@ -208,7 +216,8 @@ public sealed class PhoneServer
     /// <param name="client">The HTTP API of LuxDSP</param>
     /// <param name="hub">The live hub of LuxDSP</param>
     /// <param name="player">The LuxDSP player of the phone</param>
-    /// <param name="host">The host, which tells when the local network was granted and starts the player after a sign-in</param>
+    /// <param name="host">The host, which tells when the local network was granted, asks for it, checks again the start
+    /// that waited for it and starts the player after a sign-in</param>
     /// <param name="visibility">Tells when a page of the app is on the screen</param>
     /// <param name="logger">The log</param>
     public PhoneServer(
@@ -225,7 +234,11 @@ public sealed class PhoneServer
         this._source = settings.Source;
         this._takeHub = new Java.Lang.Runnable(this.TakeHub);
         hub.ReadWholeControl(visibility.Visible);
-        hub.Opened += () => MainThread.BeginInvokeOnMainThread(this.Read);
+        hub.Opened += () => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            this.Read();
+            this._host.RecheckLocalNetwork();
+        });
         hub.Interrupted += () => MainThread.BeginInvokeOnMainThread(() =>
         {
             if (this.Link != ServerLink.Live)
@@ -287,7 +300,10 @@ public sealed class PhoneServer
     public void Start()
     {
         if (this._settings.Source.Chosen)
+        {
+            this.Link = ServerLink.Connecting;
             _ = this.RunAsync(this._run.Token);
+        }
     }
 
     /// <summary>
@@ -508,13 +524,17 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// LuxDSP may be reachable now: an unreachable one is tried again at once, an open hub reads the state again
+    /// LuxDSP may be reachable now: an unreachable one, or one that waited for the local network now granted, is tried
+    /// again at once, an open hub reads the state again; the player that waited for the local network checks the wait
+    /// again
     /// </summary>
     private void Wake()
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            if (this.Link == ServerLink.Unreachable)
+            if (this.Link == ServerLink.Unreachable
+                || (this.Link == ServerLink.LocalNetworkNeeded
+                    && Android.App.Application.Context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) == Android.Content.PM.Permission.Granted))
             {
                 this.Restart();
             }
@@ -522,23 +542,34 @@ public sealed class PhoneServer
             {
                 this._hub.Wake();
             }
+            this._host.RecheckLocalNetwork();
         });
     }
 
     /// <summary>
-    /// Opens the session with the delays of the hub until LuxDSP answers, then the hub
+    /// Opens the session with the delays of the hub until LuxDSP answers, then the hub. From Android 17, a LuxDSP that
+    /// does not answer and is on the local network without its permission waits for it, which the host asks for. At each
+    /// attempt the player that waited for the local network checks the wait again
     /// </summary>
     /// <param name="cancellationToken">Stops the attempts</param>
     /// <returns>A task that completes once the hub started, the password was refused or the source changed</returns>
     private async Task RunAsync(CancellationToken cancellationToken)
     {
+        Uri server = this._source.Server!;
+
         for (long attempts = 0; !cancellationToken.IsCancellationRequested; attempts++)
         {
             SessionOutcome outcome = await this._client.OpenSessionAsync(cancellationToken);
+            bool localNetwork = outcome == SessionOutcome.Unreachable && OperatingSystem.IsAndroidVersionAtLeast(37)
+                && Android.App.Application.Context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) != Android.Content.PM.Permission.Granted
+                && await Task.Run(() => LocalAddress.Is(server, System.Net.Dns.GetHostAddresses));
+
             if (cancellationToken.IsCancellationRequested)
                 return;
             MainThread.BeginInvokeOnMainThread(() =>
             {
+                ServerLink previous = this.Link;
+
                 if (cancellationToken.IsCancellationRequested)
                     return;
                 if (outcome == SessionOutcome.Open)
@@ -547,9 +578,16 @@ public sealed class PhoneServer
                 {
                     SessionOutcome.Open => ServerLink.Connecting,
                     SessionOutcome.LoginNeeded => ServerLink.LoginNeeded,
-                    _ => ServerLink.Unreachable,
+                    _ => localNetwork ? ServerLink.LocalNetworkNeeded : ServerLink.Unreachable,
                 };
                 this.Raise();
+                // Asked once as the wait starts: a refusal is not asked again at each attempt
+                if (this.Link == ServerLink.LocalNetworkNeeded && previous != ServerLink.LocalNetworkNeeded)
+                {
+                    this._logger.LogInformation("LuxDSP is on the local network: the app waits for its permission");
+                    this._host.AskLocalNetwork();
+                }
+                this._host.RecheckLocalNetwork();
             });
             if (outcome == SessionOutcome.Open)
             {
