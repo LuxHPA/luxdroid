@@ -147,6 +147,7 @@ public sealed class SignInSheet : ScrollView
                 // LuxDSP does not tell which of the two is wrong: both are typed again
                 this._code.Error = this._texts["signIn.wrongCredentials"];
                 this._password.Entry.Text = string.Empty;
+                this._password.Entry.Focus();
                 break;
             case LoginOutcome.Unavailable:
                 this._code.Error = this._texts["signIn.unavailable"];

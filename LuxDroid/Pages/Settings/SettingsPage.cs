@@ -14,6 +14,15 @@ namespace LuxDroid.Pages.Settings;
 /// </summary>
 public sealed class SettingsPage : AppPage
 {
+    #region Constants
+
+    /// <summary>
+    /// The page that takes the donations for the development of LuxHPA
+    /// </summary>
+    private const string SUPPORT_PAGE = "https://buymeacoffee.com/simonefil";
+
+    #endregion
+
     #region Class fields
 
     /// <summary>
@@ -132,6 +141,7 @@ public sealed class SettingsPage : AppPage
                 {
                     new ContentView { Padding = new Thickness(16, 0), Content = FormLook.Group(texts["settings.phone"]) },
                     this._player, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
+                    new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE)),
                     this.Opens<DiagnosticsPage>(texts["diagnostics.title"], services),
                     new SettingsRow(texts["settings.exit"], () =>
                     {

@@ -197,6 +197,12 @@ public sealed class PhoneServer
     private bool _signInAsked;
 
     /// <summary>
+    /// The sessions in a row LuxDSP refused right after they opened: each one waits the delay of
+    /// <see cref="LiveRetryPolicy"/> before the session opens again
+    /// </summary>
+    private long _refusals;
+
+    /// <summary>
     /// <see cref="NowPlaying"/> as <see cref="NowPlayingChanged"/> last told it
     /// </summary>
     private Followed? _nowPlaying;
@@ -252,7 +258,11 @@ public sealed class PhoneServer
             this.Link = ServerLink.Reconnecting;
             this.Raise();
         });
-        hub.Refused += () => MainThread.BeginInvokeOnMainThread(this.Restart);
+        hub.Refused += () => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            this._refusals++;
+            this.Restart();
+        });
         hub.Changed += this.KeepControl;
         hub.ControlStateSeen += this.KeepControlState;
         hub.PlayersChanged += this.KeepPlayers;
@@ -263,6 +273,7 @@ public sealed class PhoneServer
                 return;
             this._source = this._settings.Source;
             this._client.TakeAddress();
+            this._refusals = 0;
             this.Restart();
         });
         host.LocalNetworkGranted += this.Wake;
@@ -554,7 +565,8 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Opens the session with the delays of the hub until LuxDSP answers, then the hub. From Android 17, a LuxDSP that
+    /// Opens the session with the delays of the hub until LuxDSP answers, then the hub; after <see cref="_refusals"/>
+    /// sessions refused in a row, it first waits the delay of as many attempts. From Android 17, a LuxDSP that
     /// does not answer and is on the local network without its permission waits for it, which the host asks for. At each
     /// attempt the player that waited for the local network checks the wait again
     /// </summary>
@@ -564,6 +576,14 @@ public sealed class PhoneServer
     {
         Uri server = this._source.Server!;
 
+        try
+        {
+            await Task.Delay(LiveRetryPolicy.Delay(this._refusals), cancellationToken);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
         for (long attempts = 0; !cancellationToken.IsCancellationRequested; attempts++)
         {
             SessionOutcome outcome = await this._client.OpenSessionAsync(cancellationToken);
@@ -657,6 +677,7 @@ public sealed class PhoneServer
                     if (reading != this._readings)
                         return;
                     this.Link = ServerLink.Live;
+                    this._refusals = 0;
                     this.TakeControl(snapshot.Snapshot, snapshot.Revision);
                     this.TakePlayers(players);
                     this.Raise();
