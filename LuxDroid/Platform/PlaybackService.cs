@@ -6,6 +6,7 @@ using Android.Media.Session;
 using Android.Net.Wifi;
 using Android.OS;
 using MediaSessionCompat = Android.Support.V4.Media.Session.MediaSessionCompat;
+using AndroidX.Car.App.Connection;
 using AndroidX.Media;
 using AndroidX.Media.Utils;
 using Microsoft.Extensions.Localization;
@@ -51,7 +52,8 @@ public sealed record RunningPlayer(string Name, string Output, int? AndroidDevic
 /// player. The static members run on the main thread; the service stops only after it has entered the foreground, as
 /// Android requires of a service started with <c>startForegroundService</c>; the locks are held only meanwhile.
 /// The service is also the media browser Android Auto binds to, through <see cref="CarLibrary"/>: the token it gives is
-/// the one of the media session. While Android Auto is connected the player plays on the output of the car, the
+/// the one of the media session. While Android Auto projects the phone on a car, as <see cref="CarConnection"/> tells it
+/// while the service lives, whatever the clients bound, the player plays on the output of the car, the
 /// session shows the player also while it is off, and a command of the car, play, an item or a search, turns the
 /// player on, also when the user stopped it; the connection alone starts nothing.
 /// </summary>
@@ -122,7 +124,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private static PlaybackService? s_created;
 
     /// <summary>
-    /// The clients that browse the library besides the car: the system, the voice assistants and the app itself
+    /// The clients that browse the library besides the system, the app itself and the other apps of the system: Android
+    /// Auto and the voice assistants of Google
     /// </summary>
     private static readonly string[] s_callers = { ANDROID_AUTO, "com.google.android.googlequicksearchbox", "com.google.android.apps.bard" };
 
@@ -216,7 +219,17 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private readonly CancellationTokenSource _closing = new CancellationTokenSource();
 
     /// <summary>
-    /// Android Auto is connected, from its root to its unbinding
+    /// The connection of the phone to a car, as Android Auto tells it
+    /// </summary>
+    private AndroidX.Lifecycle.LiveData _carConnection = null!;
+
+    /// <summary>
+    /// Follows <see cref="_carConnection"/> while the service lives
+    /// </summary>
+    private ProjectionWatch _projectionWatch = null!;
+
+    /// <summary>
+    /// Android Auto projects the phone on a car, as <see cref="_carConnection"/> tells it
     /// </summary>
     private bool _car;
 
@@ -226,8 +239,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private int _carCommands;
 
     /// <summary>
-    /// The last command of the car did not play: its problem stays an error until it passes on its own or another
-    /// command of the car comes
+    /// The last command of the car did not play: its problem stays an error until it passes on its own, another
+    /// command of the car comes, or the car connects or goes
     /// </summary>
     private bool _carFailed;
 
@@ -319,6 +332,10 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             audio, this._main, this._luxDroidPlayer, this._settings, this._logger, () => this._feed?.Snapshot?.Player.State == PlayState.Playing);
         this._notification = new PlaybackNotification(this, this._session, notifications);
         this._sessionState = new SessionPublisher(this, this._session, this._texts, this._library);
+        // Told on the main thread, at once with the connection as it is now
+        this._carConnection = new CarConnection(this).Type!;
+        this._projectionWatch = new ProjectionWatch(this.OnCarConnection);
+        this._carConnection.ObserveForever(this._projectionWatch);
         this._logger.LogInformation("playback service created");
     }
 
@@ -382,6 +399,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         if (s_created == this)
             s_created = null;
         this._closing.Cancel();
+        this._carConnection.RemoveObserver(this._projectionWatch);
         if (this._car)
         {
             this._car = false;
@@ -400,7 +418,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
 
     /// <summary>
     /// A client asks for the root of the library: the system, Android Auto, the voice assistants and the app itself
-    /// get it, at once. Android Auto connects the car: the player that runs moves to the output of the car.
+    /// get it, at once
     /// </summary>
     /// <param name="clientPackageName">The package of the client</param>
     /// <param name="clientUid">The user id of the client</param>
@@ -429,27 +447,21 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         }
         if (artPixels > 0)
             this._library.ArtPixels = artPixels;
-        if (clientPackageName == ANDROID_AUTO && !this._car)
-        {
-            this._car = true;
-            this._host.CarConnected(true);
-            this._session.Active = true;
-            this.Update();
-            if (this._feed?.Snapshot is not null)
-                this.FollowQueue(this._feed.Snapshot);
-        }
         extras.PutBoolean(MediaConstants.BrowserServiceExtrasKeySearchSupported, true);
         return new BrowserRoot(new CarMediaId(CarNode.Root).ToString(), extras);
     }
 
     /// <summary>
-    /// The children of an item of the tree, read away from the main thread
+    /// The children of an item of the tree, read and built away from the main thread with the control of the music
+    /// server and the player of the phone as the main thread has them now
     /// </summary>
     /// <param name="parentId">The id of the item</param>
     /// <param name="result">Takes the children</param>
     public override void OnLoadChildren(string parentId, Result result)
     {
         CarMediaId? parent = CarMediaId.Parse(parentId);
+        ControlInfo? info = this._server.Info;
+        string? playerId = this._server.MusicServerPlayerId;
 
         if (parent is null)
         {
@@ -458,38 +470,22 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             return;
         }
         result.Detach();
-        _ = this.SendAsync(parentId, result, this._library.ChildrenAsync(parent, this._closing.Token));
+        _ = Task.Run(() => this.SendAsync(parentId, result, this._library.ChildrenAsync(parent, info, playerId, this._closing.Token)));
     }
 
     /// <summary>
-    /// The matches of a search of the car, away from the main thread
+    /// The matches of a search of the car, read and built away from the main thread with the player of the phone as
+    /// the main thread has it now
     /// </summary>
     /// <param name="query">The text searched</param>
     /// <param name="extras">What the car understood of it</param>
     /// <param name="result">Takes the matches</param>
     public override void OnSearch(string query, Bundle? extras, Result result)
     {
-        result.Detach();
-        _ = this.SendAsync("search", result, this._library.SearchAsync(query, this._closing.Token));
-    }
+        string? playerId = this._server.MusicServerPlayerId;
 
-    /// <summary>
-    /// The last client left: when the car was connected, the player that runs goes back to the saved output
-    /// </summary>
-    /// <param name="intent">The intent the clients bound with</param>
-    /// <returns>True, so that Android tells this again after the next clients</returns>
-    public override bool OnUnbind(Intent? intent)
-    {
-        if (this._car)
-        {
-            this._car = false;
-            this._queueVersion = null;
-            this._host.CarConnected(false);
-            this._session.Active = this._attached is not null;
-            if (this._attached is not null)
-                this.Update();
-        }
-        return true;
+        result.Detach();
+        _ = Task.Run(() => this.SendAsync("search", result, this._library.SearchAsync(query, playerId, this._closing.Token)));
     }
 
     /// <summary>
@@ -675,9 +671,9 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     }
 
     /// <summary>
-    /// Sends the items read for the car once they come, on the main thread, as many as fit
-    /// <see cref="CarTransaction.BUDGET"/>; a failure sends none, which the car shows as an error, and goes to the log
-    /// with its exception
+    /// Sends the items read for the car once they come, as many as fit <see cref="CarTransaction.BUDGET"/>, from the
+    /// thread the reading ends on; a failure sends none, which the car shows as an error, and goes to the log with its
+    /// exception
     /// </summary>
     /// <param name="parentId">The id of the item read, for the log</param>
     /// <param name="result">Takes the items</param>
@@ -727,7 +723,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         finally
         {
             // The car waits for an answer in any case: a failure answers none
-            MainThread.BeginInvokeOnMainThread(() => result.SendResult(items is null ? null : new Android.Runtime.JavaList<CarItem>(items)));
+            result.SendResult(items is null ? null : new Android.Runtime.JavaList<CarItem>(items));
         }
     }
 
@@ -799,6 +795,38 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                 this.Update();
             }
         }
+    }
+
+    /// <summary>
+    /// The connection of the phone to a car changed. With Android Auto projecting the phone the player that runs moves
+    /// to the output of the car, the session shows the player also while it is off and the car sees the queue; once the
+    /// projection ends the player goes back to the saved output, whatever client stays bound, and the session shows the
+    /// player only while it runs. Main thread
+    /// </summary>
+    /// <param name="type">The type of the connection, as <see cref="CarConnection"/> names it</param>
+    private void OnCarConnection(int type)
+    {
+        bool projected = type == CarConnection.ConnectionTypeProjection;
+
+        if (projected == this._car)
+            return;
+        this._car = projected;
+        this._carFailed = false;
+        this._host.CarConnected(projected);
+        if (projected)
+        {
+            this._session.Active = true;
+            this.Update();
+            if (this._feed?.Snapshot is not null)
+                this.FollowQueue(this._feed.Snapshot);
+            return;
+        }
+        this._queueVersion = null;
+        this._queueIds = new Dictionary<long, string>();
+        this._session.SetQueue(null);
+        this._session.Active = this._attached is not null;
+        if (this._attached is not null)
+            this.Update();
     }
 
     /// <summary>
@@ -898,14 +926,19 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             }
             catch (Exception error)
             {
-                if (token.IsCancellationRequested
-                    || !(error is ServerException || error is HttpRequestException || error is TaskCanceledException || error is JsonException))
-                    throw;
-                this._logger.LogWarning("queue for the car not read: {Error}", error.Message);
+                if (token.IsCancellationRequested)
+                    return;
+                if (error is ServerException || error is HttpRequestException || error is TaskCanceledException || error is JsonException)
+                    this._logger.LogWarning("queue for the car not read: {Error}", error.Message);
+                else
+                    this._logger.LogError(error, "queue for the car not read");
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    if (this._queueVersion == version)
-                        this._queueVersion = null;
+                    if (token.IsCancellationRequested || this._queueVersion != version)
+                        return;
+                    this._queueVersion = null;
+                    this._queueIds = new Dictionary<long, string>();
+                    this._session.SetQueue(null);
                 });
             }
         }, token);
@@ -928,6 +961,10 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         this._volume = null;
         this._feed?.Dispose();
         this._feed = null;
+        // The queue belongs to the player followed until now
+        this._queueVersion = null;
+        this._queueIds = new Dictionary<long, string>();
+        this._session.SetQueue(null);
         this._focus.Abandon();
         this._usbStreaming = false;
         this._attached = target;
@@ -1104,7 +1141,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             if (this._owner._feed?.Snapshot is null)
             {
                 if (this._owner._car)
-                    _ = this._owner.RunFromCarAsync(playerId => this._owner._client.CommandAsync(playerId, new PlayerCommand.Play(), CancellationToken.None));
+                    _ = this._owner.RunFromCarAsync(playerId => this._owner._client.CommandAsync(playerId, new PlayerCommand.Play(), this._owner._closing.Token));
                 return;
             }
             if (!this._owner._focus.Held)
@@ -1129,7 +1166,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             }
             this._owner._logger.LogInformation("the car plays {MediaId}", mediaId);
             play = new ItemPlay(id.Ref, ItemAction.PlayNow, id.Node == CarNode.Album || id.Node == CarNode.Playlist ? id.Index : null);
-            _ = this._owner.RunFromCarAsync(playerId => this._owner._client.PlayAsync(playerId, play, CancellationToken.None));
+            _ = this._owner.RunFromCarAsync(playerId => this._owner._client.PlayAsync(playerId, play, this._owner._closing.Token));
         }
 
         /// <summary>
@@ -1142,7 +1179,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         {
             if (string.IsNullOrEmpty(query))
             {
-                _ = this._owner.RunFromCarAsync(playerId => this._owner._client.CommandAsync(playerId, new PlayerCommand.Play(), CancellationToken.None));
+                _ = this._owner.RunFromCarAsync(playerId => this._owner._client.CommandAsync(playerId, new PlayerCommand.Play(), this._owner._closing.Token));
                 return;
             }
             _ = this._owner.RunFromCarAsync(async playerId =>
@@ -1154,7 +1191,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                     this._owner._logger.LogInformation("nothing found for the search of the car");
                     return;
                 }
-                await this._owner._client.PlayAsync(playerId, new ItemPlay(found, ItemAction.PlayNow), CancellationToken.None);
+                await this._owner._client.PlayAsync(playerId, new ItemPlay(found, ItemAction.PlayNow), this._owner._closing.Token);
             });
         }
 
@@ -1232,6 +1269,36 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         public override void OnSkipToPrevious()
         {
             this._owner.Send(TransportCommand.Previous, new PlayerCommand.Previous());
+        }
+    }
+
+    /// <summary>
+    /// Passes on the type of the connection of the phone to a car, each time it changes
+    /// </summary>
+    private sealed class ProjectionWatch : Java.Lang.Object, AndroidX.Lifecycle.IObserver
+    {
+        /// <summary>
+        /// Takes the type of the connection
+        /// </summary>
+        private readonly Action<int> _changed;
+
+        /// <summary>
+        /// Creates the observer
+        /// </summary>
+        /// <param name="changed">Takes the type of the connection</param>
+        public ProjectionWatch(Action<int> changed)
+        {
+            this._changed = changed;
+        }
+
+        /// <summary>
+        /// Passes on the type of the connection
+        /// </summary>
+        /// <param name="value">The type, as a <see cref="Java.Lang.Integer"/></param>
+        public void OnChanged(Java.Lang.Object? value)
+        {
+            if (value is Java.Lang.Integer type)
+                this._changed(type.IntValue());
         }
     }
 

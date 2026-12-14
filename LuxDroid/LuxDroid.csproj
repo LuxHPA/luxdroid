@@ -48,6 +48,9 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <!-- The media browser service Android Auto binds to, over the media session of the framework. -->
     <PackageReference Include="Xamarin.AndroidX.Media" Version="1.7.0.12" />
+    <!-- The connection of the phone to Android Auto, which the car state of the media browser service follows; the
+         version on the same AndroidX packages as Xamarin.AndroidX.Media. -->
+    <PackageReference Include="Xamarin.AndroidX.Car.App.App" Version="1.7.0.1" />
   </ItemGroup>
 
   <PropertyGroup>

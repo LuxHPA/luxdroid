@@ -144,7 +144,6 @@ public sealed class LuxDroidHost
     /// </summary>
     private bool _startOnAttach;
 
-
     /// <summary>
     /// Reads the state while the activity is in front and a player runs, or ended and was not stopped yet
     /// </summary>
@@ -156,9 +155,15 @@ public sealed class LuxDroidHost
     private bool _inFront;
 
     /// <summary>
-    /// The local network was needed while the activity was not in front: it is asked for at the next resume
+    /// The local network was needed while the activity was not in front, or its question ended without an answer: it is
+    /// asked for at the next resume
     /// </summary>
     private bool _localNetworkDeferred;
+
+    /// <summary>
+    /// The local network was asked for and the user has not answered yet
+    /// </summary>
+    private bool _localNetworkAsked;
 
     /// <summary>
     /// The activity of the app, while it lives: the player starts on its own only meanwhile
@@ -269,14 +274,21 @@ public sealed class LuxDroidHost
     }
 
     /// <summary>
-    /// The activity was destroyed: until the next one, the player starts only when asked
+    /// The activity was destroyed: until the next one, the player starts only when asked, and a question on the local
+    /// network it left open is asked again at the next resume
     /// </summary>
     /// <param name="destroyed">The activity</param>
     public void Destroyed(Activity destroyed)
     {
         // A new activity may be created before the previous one is destroyed
-        if (this._activity == destroyed)
-            this._activity = null;
+        if (this._activity != destroyed)
+            return;
+        this._activity = null;
+        if (this._localNetworkAsked)
+        {
+            this._localNetworkAsked = false;
+            this._localNetworkDeferred = true;
+        }
     }
 
     /// <summary>
@@ -289,14 +301,23 @@ public sealed class LuxDroidHost
 
     /// <summary>
     /// LuxDSP is on the local network and the app lacks its permission: it is asked for at once with the activity in
-    /// front, otherwise at the next resume. <see cref="PermissionsAnswered"/> takes the answer. Main thread
+    /// front, otherwise at the next resume; while the user has the question in front nothing more is asked.
+    /// <see cref="PermissionsAnswered"/> takes the answer. Main thread
     /// </summary>
     public void AskLocalNetwork()
     {
-        if (this._inFront)
-            Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
-        else
+        Activity? activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
+
+        if (this._localNetworkAsked)
+            return;
+        if (!this._inFront || activity is null)
+        {
             this._localNetworkDeferred = true;
+            return;
+        }
+        // Set first: Android answers at once a request it drops
+        this._localNetworkAsked = true;
+        activity.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
     }
 
     /// <summary>
@@ -319,23 +340,32 @@ public sealed class LuxDroidHost
             return;
         }
         // The name of LuxDSP is resolved off the main thread; a name that does not resolve, as while the network
-        // changes, tells nothing
+        // changes, tells nothing, and a resolution that fails otherwise goes to the log, the start waiting as it was
         _ = Task.Run(() =>
         {
             bool resolved = true;
-            bool local = LocalAddress.Is(setup.Server, name =>
-            {
-                try
-                {
-                    return System.Net.Dns.GetHostAddresses(name);
-                }
-                catch (System.Net.Sockets.SocketException)
-                {
-                    resolved = false;
-                    throw;
-                }
-            });
+            bool local;
 
+            try
+            {
+                local = LocalAddress.Is(setup.Server, name =>
+                {
+                    try
+                    {
+                        return System.Net.Dns.GetHostAddresses(name);
+                    }
+                    catch (System.Net.Sockets.SocketException)
+                    {
+                        resolved = false;
+                        throw;
+                    }
+                });
+            }
+            catch (Exception error)
+            {
+                this._logger.LogWarning(error, "LuxDSP not checked against the local network");
+                return;
+            }
             if (local || !resolved)
                 return;
             MainThread.BeginInvokeOnMainThread(() =>
@@ -347,17 +377,29 @@ public sealed class LuxDroidHost
     }
 
     /// <summary>
-    /// The user answered the permissions the activity asked for: with the local network
-    /// <see cref="LocalNetworkGranted"/> is raised, and the player starts unless the user stopped it
+    /// The user answered the permissions the activity asked for: an answer on the local network, either one, ends its
+    /// question, and with the permission granted <see cref="LocalNetworkGranted"/> is raised and the player starts
+    /// unless the user stopped it. A request Android dropped without an answer, as one made while another was open,
+    /// names no permission: a question on the local network then waits for the next resume
     /// </summary>
-    /// <param name="permissions">The permissions asked</param>
+    /// <param name="permissions">The permissions asked; none for a request dropped</param>
     /// <param name="results">Whether each was granted</param>
     public void PermissionsAnswered(string[] permissions, Permission[] results)
     {
         int index = Array.IndexOf(permissions, LOCAL_NETWORK);
         PlayerSetup? setup;
 
-        if (index < 0 || results[index] != Permission.Granted)
+        if (permissions.Length == 0 && this._localNetworkAsked)
+        {
+            this._localNetworkAsked = false;
+            this._localNetworkDeferred = true;
+            return;
+        }
+        if (index < 0)
+            return;
+        this._localNetworkAsked = false;
+        this._localNetworkDeferred = false;
+        if (results[index] != Permission.Granted)
             return;
         this.LocalNetworkGranted?.Invoke();
         if (this._activity is null || this._player.Running || this.StoppedByUser)
@@ -379,16 +421,22 @@ public sealed class LuxDroidHost
         {
             OutputSettings saved = this._store.Output;
             AndroidOutputInfo? waiting = null;
+            Activity? activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity;
 
             if (!this.StoppedByUser)
                 PlaybackService.PlayerOn(this._context);
-            // The local network needed with the app in the background is asked for now; granted meanwhile in the
-            // settings of Android, or no longer needed, the start that waited for it runs again
-            if (this._localNetworkDeferred)
+            // The local network needed with the app in the background is asked for now, unless the question is still
+            // open; granted meanwhile in the settings of Android, or no longer needed, the start that waited for it runs
+            // again
+            if (this._localNetworkDeferred && !this._localNetworkAsked && activity is not null)
             {
                 this._localNetworkDeferred = false;
                 if (this._context.CheckSelfPermission(LOCAL_NETWORK) != Permission.Granted)
-                    Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+                {
+                    // Set first: Android answers at once a request it drops
+                    this._localNetworkAsked = true;
+                    activity.RequestPermissions([LOCAL_NETWORK], PERMISSIONS_REQUEST);
+                }
             }
             this.RecheckLocalNetwork();
             this._player.ReacquireDac(DacRelease.Home, DacRelease.OtherApp);

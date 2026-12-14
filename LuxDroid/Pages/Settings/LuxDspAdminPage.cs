@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using LuxDroid.Host;
 using LuxDroid.Localization;
 using LuxDroid.Server;
@@ -90,6 +91,11 @@ public sealed partial class LuxDspAdminPage : AppPage
     private readonly IStringLocalizer<AppTexts> _texts;
 
     /// <summary>
+    /// The log
+    /// </summary>
+    private readonly ILogger<LuxDspAdminPage> _logger;
+
+    /// <summary>
     /// The LuxDSP whose pages are loaded; null before the tab first showed
     /// </summary>
     private Uri? _loaded;
@@ -116,12 +122,14 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// <param name="cookies">The session of the app with LuxDSP</param>
     /// <param name="client">The API of LuxDSP, which checks and renews the session</param>
     /// <param name="texts">The texts of the app</param>
-    public LuxDspAdminPage(AppSettingsStore settings, LuxDspCookies cookies, LuxDspClient client, IStringLocalizer<AppTexts> texts)
+    /// <param name="logger">The log</param>
+    public LuxDspAdminPage(AppSettingsStore settings, LuxDspCookies cookies, LuxDspClient client, IStringLocalizer<AppTexts> texts, ILogger<LuxDspAdminPage> logger)
     {
         this._settings = settings;
         this._cookies = cookies;
         this._client = client;
         this._texts = texts;
+        this._logger = logger;
         // The page ends above the keyboard, as in a browser: the WebView shrinks by its room and scrolls the focused
         // field into view
         ActivityIndicator loading = new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
@@ -193,10 +201,9 @@ public sealed partial class LuxDspAdminPage : AppPage
     protected override async void OnAppearing()
     {
         Uri address = this._settings.Source.Server!;
-        string theme;
 
         base.OnAppearing();
-        // A LuxDSP that does not answer soon gets the pages loaded on the cookies as they are
+        // A LuxDSP that does not answer soon, or a check that fails, gets the pages loaded on the cookies as they are
         using (CancellationTokenSource check = new CancellationTokenSource(s_checkTimeout))
         {
             try
@@ -207,16 +214,16 @@ public sealed partial class LuxDspAdminPage : AppPage
             {
                 // The pages load anyway, and tell what they reach
             }
+            catch (Exception error)
+            {
+                this._logger.LogError(error, "LuxDSP session not checked for the pages");
+            }
         }
         if (address != this._settings.Source.Server)
             return;
         this.CopyCookies(address);
-        if (address == this._loaded)
-            return;
-
-        this._loaded = address;
-        theme = Application.Current!.RequestedTheme == AppTheme.Dark ? "dark" : "light";
-        this._view.Source = new UrlWebViewSource { Url = new Uri(address, $"?embedded={theme}&language={this._texts["luxdsp.language"]}").ToString() };
+        if (address != this._loaded)
+            this.Load(address);
     }
 
     /// <inheritdoc />
@@ -263,16 +270,27 @@ public sealed partial class LuxDspAdminPage : AppPage
     {
         Uri address = this._settings.Source.Server!;
         long now = Environment.TickCount64;
-        string theme;
+        string? session;
+
         if (this._renewedAt is long renewed && now - renewed < RENEWAL_INTERVAL_MS)
             return;
-
         this._renewedAt = now;
-        string? session = await this._client.SessionCookieAsync(CancellationToken.None);
+        session = await this._client.SessionCookieAsync(CancellationToken.None);
         if (address != this._settings.Source.Server || session is null || session == this._given)
             return;
         this.CopyCookies(address);
-        theme = Application.Current!.RequestedTheme == AppTheme.Dark ? "dark" : "light";
+        this.Load(address);
+    }
+
+    /// <summary>
+    /// Loads the pages of the LuxDSP at <paramref name="address"/>, embedded, in the theme and the language of the app
+    /// </summary>
+    /// <param name="address">The address of LuxDSP</param>
+    private void Load(Uri address)
+    {
+        string theme = Application.Current!.RequestedTheme == AppTheme.Dark ? "dark" : "light";
+
+        this._loaded = address;
         this._view.Source = new UrlWebViewSource { Url = new Uri(address, $"?embedded={theme}&language={this._texts["luxdsp.language"]}").ToString() };
     }
 

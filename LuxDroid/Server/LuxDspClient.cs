@@ -41,17 +41,14 @@ public enum LoginOutcome
     Open,
 
     /// <summary>
-    /// LuxDSP refused the password
+    /// LuxDSP refused the password and the code of the second factor together: one of them is wrong, or the code is
+    /// missing or already used
     /// </summary>
-    WrongPassword,
+    WrongCredentials,
 
     /// <summary>
-    /// LuxDSP refused the code of the second factor, missing, wrong or already used
-    /// </summary>
-    WrongCode,
-
-    /// <summary>
-    /// LuxDSP takes no sign-in through the proxy until its password and its second factor are set
+    /// LuxDSP takes no sign-in through the proxy: its password and its second factor are not set, or the sign-in closed
+    /// after too many wrong attempts and is reopened from home
     /// </summary>
     Unavailable,
 
@@ -229,6 +226,8 @@ public sealed class LuxDspClient
     public async Task<LoginOutcome> LoginAsync(string password, string code, CancellationToken cancellationToken)
     {
         Uri? address = this._http.BaseAddress;
+        ErrorEnvelope? envelope;
+
         if (address is null)
             return LoginOutcome.Unreachable;
         await this._opening.WaitAsync(cancellationToken);
@@ -246,8 +245,6 @@ public sealed class LuxDspClient
                 Interlocked.Increment(ref this._sessions);
                 return LoginOutcome.Open;
             }
-
-            ErrorEnvelope? envelope;
             try
             {
                 envelope = await response.Content.ReadFromJsonAsync(ServerJsonContext.Default.ErrorEnvelope, cancellationToken);
@@ -263,11 +260,8 @@ public sealed class LuxDspClient
                 return LoginOutcome.Unreachable;
             switch (envelope?.Error.Code)
             {
-                case "wrong_password":
-                    return LoginOutcome.WrongPassword;
-                case "totp_required":
-                case "wrong_totp":
-                    return LoginOutcome.WrongCode;
+                case "wrong_credentials":
+                    return LoginOutcome.WrongCredentials;
                 case "remote_login_unavailable":
                     return LoginOutcome.Unavailable;
                 default:
@@ -298,11 +292,14 @@ public sealed class LuxDspClient
     public async ValueTask<string?> SessionCookieAsync(CancellationToken cancellationToken)
     {
         Uri? address = this._http.BaseAddress;
+        int session;
+        string header;
+
         if (address is null)
             return null;
         try
         {
-            int session = Volatile.Read(ref this._sessions);
+            session = Volatile.Read(ref this._sessions);
             using HttpResponseMessage check = await this._http.GetAsync("api/auth/session", cancellationToken);
             if (check.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -324,7 +321,7 @@ public sealed class LuxDspClient
                 throw;
             this._logger.LogDebug("LuxDSP session not checked: {Error}", error.Message);
         }
-        string header = this._cookies.Container.GetCookieHeader(address);
+        header = this._cookies.Container.GetCookieHeader(address);
         return string.IsNullOrEmpty(header) ? null : header;
     }
 
@@ -515,16 +512,19 @@ public sealed class LuxDspClient
     private async Task<SessionOutcome> OpenCoreAsync(CancellationToken cancellationToken)
     {
         Uri? address = this._http.BaseAddress;
+        SetupState setup;
+        HttpResponseMessage session;
+        AuthSession opened;
+        string? kept;
+        string prefix;
+
         if (address is null)
             return SessionOutcome.Unreachable;
         try
         {
-            SetupState setup = await ReadAsync(await this._http.GetAsync("api/setup", cancellationToken), ServerJsonContext.Default.SetupState, cancellationToken);
-
-            AuthSession opened;
-
+            setup = await ReadAsync(await this._http.GetAsync("api/setup", cancellationToken), ServerJsonContext.Default.SetupState, cancellationToken);
             // The session in the cookies, when LuxDSP still knows it
-            HttpResponseMessage session = await this._http.GetAsync("api/auth/session", cancellationToken);
+            session = await this._http.GetAsync("api/auth/session", cancellationToken);
             if (session.IsSuccessStatusCode)
             {
                 opened = await ReadAsync(session, ServerJsonContext.Default.AuthSession, cancellationToken);
@@ -540,8 +540,8 @@ public sealed class LuxDspClient
             else
             {
                 session.Dispose();
-                string? kept = await this._secureStorage.GetAsync(REFRESH_KEY);
-                string prefix = address.AbsoluteUri + " ";
+                kept = await this._secureStorage.GetAsync(REFRESH_KEY);
+                prefix = address.AbsoluteUri + " ";
                 if (kept is null || !kept.StartsWith(prefix, StringComparison.Ordinal))
                     return SessionOutcome.LoginNeeded;
                 session = await this._http.PostAsJsonAsync(

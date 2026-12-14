@@ -219,10 +219,15 @@ public readonly record struct CarLetter(char Letter, int Offset, int Count)
 
         for (int at = 0; at < names.Count; at++)
         {
-            string name = names[at].TrimStart();
-            char initial = name.Length == 0 ? '#' : char.ToUpperInvariant(name.Substring(0, 1).Normalize(NormalizationForm.FormD)[0]);
-            char letter = initial >= 'A' && initial <= 'Z' ? initial : '#';
+            Rune first;
+            char initial;
+            char letter;
 
+            // The whole first character, also past the basic plane; an empty name or a broken one gives the
+            // replacement character, which is no letter
+            Rune.DecodeFromUtf16(names[at].TrimStart(), out first, out _);
+            initial = char.ToUpperInvariant(first.ToString().Normalize(NormalizationForm.FormD)[0]);
+            letter = initial >= 'A' && initial <= 'Z' ? initial : '#';
             if (index.Count == 0 || letter > index[index.Count - 1].Letter)
                 index.Add(new LetterOffset(letter, at));
         }

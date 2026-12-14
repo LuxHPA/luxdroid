@@ -1,3 +1,4 @@
+using LuxHPA.Player.Configuration;
 using System.Buffers.Binary;
 using System.Text;
 
@@ -19,11 +20,6 @@ public static class OpusCodecData
     public const int RATE_HZ = 48_000;
 
     /// <summary>
-    /// The channels of the stream: stereo, which channel mapping family 0 covers
-    /// </summary>
-    public const int CHANNELS = 2;
-
-    /// <summary>
     /// The bytes of the identification header with channel mapping family 0
     /// </summary>
     private const int HEADER_BYTES = 19;
@@ -33,8 +29,9 @@ public static class OpusCodecData
     #region Public methods
 
     /// <summary>
-    /// The identification header (<c>OpusHead</c>, RFC 7845 §5.1) of a stereo stream at 48 kHz, version 1, with zero
-    /// pre-skip and output gain and channel mapping family 0
+    /// The identification header (<c>OpusHead</c>, RFC 7845 §5.1) of a stream at 48 kHz with the
+    /// <see cref="IOpusDecoder.CHANNELS"/> of the player, stereo, version 1, with zero pre-skip and output gain and
+    /// channel mapping family 0, which covers stereo
     /// </summary>
     /// <returns>The 19 bytes of the header</returns>
     public static byte[] Header()
@@ -44,7 +41,7 @@ public static class OpusCodecData
         // The pre-skip at 10, the output gain at 16 and the mapping family at 18 stay zero
         Encoding.ASCII.GetBytes("OpusHead", header);
         header[8] = 1;
-        header[9] = CHANNELS;
+        header[9] = IOpusDecoder.CHANNELS;
         BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12), RATE_HZ);
         return header;
     }

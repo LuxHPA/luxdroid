@@ -20,16 +20,19 @@ namespace LuxDroid.Platform;
 /// the Home of the app, Library with its lists, Favorites, and Services and Radio. An artist and a genre open their
 /// albums, an album and a playlist their tracks, and play whole or from a track. A list of the library up to
 /// <see cref="LIST_LIMIT"/> goes whole, where the car shows its A–Z bar; a longer one first shows its letters, which
-/// the server tells, or for the genres their names. The other lists are read whole, page after page, in the order the
-/// app keeps for them; the car receives of each list the items that fit <see cref="CarTransaction.BUDGET"/>. The lists of the player of the music server, the
-/// favorites, the catalogs and the search, are empty while the music server does not list the phone.
+/// the server tells, or for the genres their names. The other lists are read up to <see cref="LIST_LIMIT"/> items, in
+/// the order the app keeps for them; the car receives of each list the items that fit
+/// <see cref="CarTransaction.BUDGET"/>. The lists of the player of the music server, the favorites, the catalogs and the
+/// search, are empty while the music server does not list the phone. The items are read and built on any thread, with
+/// the control of the music server and the player of the phone the main thread gives.
 /// </summary>
 public sealed class CarLibrary
 {
     #region Constants
 
     /// <summary>
-    /// The items of a list of the library that go whole to the car: a longer list opens on its letters. An album with
+    /// The items of a list of the library that go whole to the car: a longer list opens on its letters, a list without
+    /// letters goes up to this many, as any other list. An album with
     /// its artwork takes 716 bytes in the transaction of the car with a title of 25 characters, up to about 940 with a
     /// title of 80 or the address of its artwork in its key, so this many, 376,000 bytes, fit
     /// <see cref="CarTransaction.BUDGET"/>
@@ -49,11 +52,6 @@ public sealed class CarLibrary
     /// The API of LuxDSP
     /// </summary>
     private readonly LuxDspClient _client;
-
-    /// <summary>
-    /// LuxDSP as the phone sees it, with the control of the music server and the player that is the phone
-    /// </summary>
-    private readonly PhoneServer _server;
 
     /// <summary>
     /// The preferences of the app, which keep the order of each list of the library
@@ -81,7 +79,6 @@ public sealed class CarLibrary
     public CarLibrary(IServiceProvider services)
     {
         this._client = services.GetRequiredService<LuxDspClient>();
-        this._server = services.GetRequiredService<PhoneServer>();
         this._preferences = services.GetRequiredService<IPreferences>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this.ArtPixels = Android.App.Application.Context.Px(MusicServerImages.CARD_SIDE);
@@ -92,15 +89,16 @@ public sealed class CarLibrary
     #region Public methods
 
     /// <summary>
-    /// The children of an item of the tree; read on the main thread, where the control of the music server is
+    /// The children of an item of the tree
     /// </summary>
     /// <param name="parent">The item</param>
+    /// <param name="info">The control of the music server, as the main thread has it; null while none is connected</param>
+    /// <param name="playerId">The player of the music server that is the phone, as the main thread has it; null while
+    /// the music server does not list the phone</param>
     /// <param name="cancellationToken">Stops the reading</param>
     /// <returns>The children; none for an item without children</returns>
-    public async Task<List<CarItem>> ChildrenAsync(CarMediaId parent, CancellationToken cancellationToken)
+    public async Task<List<CarItem>> ChildrenAsync(CarMediaId parent, ControlInfo? info, string? playerId, CancellationToken cancellationToken)
     {
-        ControlInfo? info = this._server.Info;
-        string? playerId = this._server.MusicServerPlayerId;
         List<CarItem> items = new List<CarItem>();
 
         switch (parent.Node)
@@ -141,17 +139,17 @@ public sealed class CarLibrary
                 await this.AddLetterAsync(items, parent, info, cancellationToken);
                 break;
             case CarNode.Artist:
-                foreach (Album album in await ReadAllAsync(async (offset, count) =>
+                foreach (Album album in await ReadFirstAsync(async (offset, count) =>
                              (await this._client.LibraryAsync("artists", parent.Ref, offset, count, ServerJsonContext.Default.ArtistDetail, cancellationToken)).Albums))
                     items.Add(this.Item(album));
                 break;
             case CarNode.Genre:
-                foreach (Album album in await ReadAllAsync(async (offset, count) =>
+                foreach (Album album in await ReadFirstAsync(async (offset, count) =>
                              (await this._client.LibraryAsync("genres", parent.Ref, offset, count, ServerJsonContext.Default.GenreDetail, cancellationToken)).Albums))
                     items.Add(this.Item(album));
                 break;
             case CarNode.Album:
-                List<Track> albumTracks = await ReadAllAsync(async (offset, count) =>
+                List<Track> albumTracks = await ReadFirstAsync(async (offset, count) =>
                     (await this._client.LibraryAsync("albums", parent.Ref, offset, count, ServerJsonContext.Default.AlbumDetail, cancellationToken)).Tracks);
                 for (int index = 0; index < albumTracks.Count; index++)
                 {
@@ -161,7 +159,7 @@ public sealed class CarLibrary
                 }
                 break;
             case CarNode.Playlist:
-                List<Track> playlistTracks = await ReadAllAsync(async (offset, count) =>
+                List<Track> playlistTracks = await ReadFirstAsync(async (offset, count) =>
                     (await this._client.LibraryAsync("playlists", parent.Ref, offset, count, ServerJsonContext.Default.PlaylistDetail, cancellationToken)).Tracks);
                 for (int index = 0; index < playlistTracks.Count; index++)
                 {
@@ -179,13 +177,13 @@ public sealed class CarLibrary
                 break;
             case CarNode.Favorites:
                 if (playerId is not null)
-                    this.AddCatalog(items, await ReadAllAsync((offset, count) =>
+                    this.AddCatalog(items, await ReadFirstAsync((offset, count) =>
                         this._client.BrowseAsync(playerId, "favorites", null, offset, count, ServerJsonContext.Default.PageCatalogItem, cancellationToken)));
                 break;
             case CarNode.ServicesAndRadio:
                 if (playerId is not null)
                 {
-                    foreach (Service service in await ReadAllAsync((offset, count) =>
+                    foreach (Service service in await ReadFirstAsync((offset, count) =>
                                  this._client.BrowseAsync(playerId, "services", null, offset, count, ServerJsonContext.Default.PageService, cancellationToken)))
                         items.Add(this.Node(new CarMediaId(CarNode.Service, service.Ref), service.Name, "ic_apps"));
                     items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], "ic_radio"));
@@ -196,14 +194,14 @@ public sealed class CarLibrary
                 if (playerId is not null)
                 {
                     string path = parent.Node == CarNode.Radio ? "radio" : $"services/{Uri.EscapeDataString(parent.Ref!)}";
-                    this.AddCatalog(items, await ReadAllAsync(async (offset, count) =>
+                    this.AddCatalog(items, await ReadFirstAsync(async (offset, count) =>
                         (await this._client.BrowseAsync(playerId, path, null, offset, count, ServerJsonContext.Default.CatalogDetail, cancellationToken)).Items));
                 }
                 break;
             case CarNode.Folder:
                 if (playerId is not null)
                 {
-                    this.AddCatalog(items, await ReadAllAsync(async (offset, count) => (await this._client.BrowseAsync(
+                    this.AddCatalog(items, await ReadFirstAsync(async (offset, count) => (await this._client.BrowseAsync(
                         playerId, $"folders/{Uri.EscapeDataString(parent.Ref!)}", null, offset, count, ServerJsonContext.Default.CatalogFolder, cancellationToken)).Items));
                 }
                 break;
@@ -216,12 +214,17 @@ public sealed class CarLibrary
     /// as the search of the app; none while the music server does not list the phone
     /// </summary>
     /// <param name="text">The text searched</param>
+    /// <param name="playerId">The player of the music server that is the phone, as the main thread has it; null while
+    /// the music server does not list the phone</param>
     /// <param name="cancellationToken">Stops the search</param>
     /// <returns>The matches, with the title of their group</returns>
-    public async Task<List<CarItem>> SearchAsync(string text, CancellationToken cancellationToken)
+    public async Task<List<CarItem>> SearchAsync(string text, string? playerId, CancellationToken cancellationToken)
     {
-        string? playerId = this._server.MusicServerPlayerId;
         List<CarItem> items = new List<CarItem>();
+        string artistsGroup = this._texts["player.library.artists"];
+        string albumsGroup = this._texts["player.library.albums"];
+        string tracksGroup = this._texts["player.library.tracks"];
+        string playlistsGroup = this._texts["player.library.playlists"];
         Task<Page<Artist>> artists;
         Task<Page<Album>> albums;
         Task<Page<Track>> tracks;
@@ -233,11 +236,6 @@ public sealed class CarLibrary
         albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken);
         tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageTrack, cancellationToken);
         playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PagePlaylist, cancellationToken);
-        string artistsGroup = this._texts["player.library.artists"];
-        string albumsGroup = this._texts["player.library.albums"];
-        string tracksGroup = this._texts["player.library.tracks"];
-        string playlistsGroup = this._texts["player.library.playlists"];
-
         items.AddRange((await artists).Items.Select(artist => this.Item(artist, artistsGroup)));
         items.AddRange((await albums).Items.Select(album => this.Item(album, albumsGroup)));
         items.AddRange((await tracks).Items.Select(track => this.Item(track, tracksGroup)));
@@ -279,7 +277,8 @@ public sealed class CarLibrary
 
     /// <summary>
     /// Adds a list of the library: whole up to <see cref="LIST_LIMIT"/>, or as its letters, which the server tells or,
-    /// for the genres of a server that does not, their names
+    /// for the genres of a server that does not, their names; a longer list without letters gives its first
+    /// <see cref="LIST_LIMIT"/> items
     /// </summary>
     /// <param name="items">The children</param>
     /// <param name="list">The list</param>
@@ -310,7 +309,7 @@ public sealed class CarLibrary
         }
         if (letters is null)
         {
-            await this.AddRangeAsync(items, list, sort, 0, int.MaxValue, cancellationToken);
+            await this.AddRangeAsync(items, list, sort, 0, LIST_LIMIT, cancellationToken);
             return;
         }
         // A letter is a row of a list also among the tiles of the albums, and its albums are tiles
@@ -434,20 +433,20 @@ public sealed class CarLibrary
     }
 
     /// <summary>
-    /// Reads a whole list, a page after the other
+    /// Reads a list from its start up to <see cref="LIST_LIMIT"/> items, a page after the other
     /// </summary>
     /// <param name="page">Reads the page of a list from an offset, with the items asked</param>
     /// <typeparam name="T">The items of the list</typeparam>
     /// <returns>The items</returns>
-    private static async Task<List<T>> ReadAllAsync<T>(Func<int, int, Task<Page<T>>> page)
+    private static async Task<List<T>> ReadFirstAsync<T>(Func<int, int, Task<Page<T>>> page)
     {
         List<T> read = new List<T>();
 
         while (true)
         {
-            Page<T> next = await page(read.Count, PAGE_SIZE);
+            Page<T> next = await page(read.Count, Math.Min(PAGE_SIZE, LIST_LIMIT - read.Count));
             read.AddRange(next.Items);
-            if (next.Items.Count == 0 || read.Count >= next.Total)
+            if (next.Items.Count == 0 || read.Count >= next.Total || read.Count >= LIST_LIMIT)
                 return read;
         }
     }

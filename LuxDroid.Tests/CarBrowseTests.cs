@@ -126,6 +126,18 @@ public class CarBrowseTests
     }
 
     /// <summary>
+    /// A name that starts with a character past the basic plane, as an emoji, or with half of one, or with nothing, is
+    /// under <c>#</c>
+    /// </summary>
+    [Fact]
+    public void ANameWithoutALetterFirstIsUnderTheHash()
+    {
+        string[] names = { "🎄 Christmas", "\uD83C", "", "Blues", "𝐀 Bold" };
+
+        Assert.Equal(new LetterOffset[] { new LetterOffset('#', 0), new LetterOffset('B', 3) }, CarLetter.IndexOf(names));
+    }
+
+    /// <summary>
     /// A list goes whole while its items fit the budget, and is cut at the first item past it
     /// </summary>
     [Fact]

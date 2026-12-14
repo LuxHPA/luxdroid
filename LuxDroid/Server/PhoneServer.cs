@@ -316,6 +316,7 @@ public sealed class PhoneServer
     public async Task<LoginOutcome> SignInAsync(string password, string code)
     {
         LoginOutcome outcome = await this._client.LoginAsync(password, code, this._run.Token);
+
         if (outcome == LoginOutcome.Open)
         {
             MainThread.BeginInvokeOnMainThread(() =>
@@ -560,10 +561,19 @@ public sealed class PhoneServer
         for (long attempts = 0; !cancellationToken.IsCancellationRequested; attempts++)
         {
             SessionOutcome outcome = await this._client.OpenSessionAsync(cancellationToken);
-            bool localNetwork = outcome == SessionOutcome.Unreachable && OperatingSystem.IsAndroidVersionAtLeast(37)
-                && Android.App.Application.Context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) != Android.Content.PM.Permission.Granted
-                && await Task.Run(() => LocalAddress.Is(server, System.Net.Dns.GetHostAddresses));
+            bool localNetwork = false;
 
+            try
+            {
+                localNetwork = outcome == SessionOutcome.Unreachable && OperatingSystem.IsAndroidVersionAtLeast(37)
+                    && Android.App.Application.Context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) != Android.Content.PM.Permission.Granted
+                    && await Task.Run(() => LocalAddress.Is(server, System.Net.Dns.GetHostAddresses));
+            }
+            catch (Exception error)
+            {
+                // LuxDSP is then unreachable, and tried again
+                this._logger.LogWarning(error, "LuxDSP not checked against the local network");
+            }
             if (cancellationToken.IsCancellationRequested)
                 return;
             MainThread.BeginInvokeOnMainThread(() =>

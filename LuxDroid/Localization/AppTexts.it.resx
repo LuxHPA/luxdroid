@@ -273,9 +273,8 @@
   <data name="signIn.submit" xml:space="preserve"><value>Accedi</value></data>
   <data name="signIn.throttled" xml:space="preserve"><value>Troppi tentativi: riprova tra qualche minuto</value></data>
   <data name="signIn.title" xml:space="preserve"><value>Accedi a LuxDSP</value></data>
-  <data name="signIn.unavailable" xml:space="preserve"><value>L'accesso remoto è chiuso: imposta la password e la verifica in due passaggi di LuxDSP da casa</value></data>
-  <data name="signIn.wrongCode" xml:space="preserve"><value>Codice sbagliato o già usato</value></data>
-  <data name="signIn.wrongPassword" xml:space="preserve"><value>Password sbagliata</value></data>
+  <data name="signIn.unavailable" xml:space="preserve"><value>L'accesso remoto è chiuso: imposta la password e la verifica in due passaggi, o riaprilo, da casa</value></data>
+  <data name="signIn.wrongCredentials" xml:space="preserve"><value>Password o codice errati</value></data>
   <data name="signalPath.align" xml:space="preserve"><value>Allineamento dei canali</value></data>
   <data name="signalPath.allChannels" xml:space="preserve"><value>tutti</value></data>
   <data name="signalPath.auto" xml:space="preserve"><value>automatico</value></data>

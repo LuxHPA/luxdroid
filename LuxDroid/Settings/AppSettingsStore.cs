@@ -18,7 +18,8 @@ public sealed class AppSettingsStore
     public const string USB_DRIVER_ID = "usb";
 
     /// <summary>
-    /// The web port of an earlier version that never saved one
+    /// The web port that goes into <see cref="Keys.SERVER_URL"/> with a host in <see cref="Keys.SERVER_ADDRESS"/> and no
+    /// port in <see cref="Keys.SERVER_WEB_PORT"/>
     /// </summary>
     private const int OLD_WEB_PORT = 8790;
 
@@ -36,8 +37,8 @@ public sealed class AppSettingsStore
     #region Constructor
 
     /// <summary>
-    /// Reads the saved settings; a value never saved takes its default. The address and the web port that earlier
-    /// versions saved become the address of LuxDSP, and their player port and the password of LuxDSP are deleted
+    /// Reads the saved settings; a value never saved takes its default. A host and a web port of LuxDSP kept apart
+    /// become the address of LuxDSP, unless one is saved, and are deleted, as the player port and the password of LuxDSP
     /// </summary>
     /// <param name="preferences">The preferences of the app</param>
     public AppSettingsStore(IPreferences preferences)
@@ -372,22 +373,23 @@ public sealed class AppSettingsStore
         public const string SERVER_URL = "serverUrl";
 
         /// <summary>
-        /// The host of LuxDSP that earlier versions saved, which becomes the address at start
+        /// The host of LuxDSP: read only to convert it into <see cref="SERVER_URL"/>, then deleted
         /// </summary>
         public const string SERVER_ADDRESS = "serverAddress";
 
         /// <summary>
-        /// The web port of LuxDSP that earlier versions saved, which becomes the address at start
+        /// The web port of LuxDSP: read only to convert it into <see cref="SERVER_URL"/> with
+        /// <see cref="SERVER_ADDRESS"/>, then deleted
         /// </summary>
         public const string SERVER_WEB_PORT = "serverWebPort";
 
         /// <summary>
-        /// The player port of LuxDSP that earlier versions saved, deleted at start
+        /// The player port of LuxDSP: never read, deleted at start
         /// </summary>
         public const string SERVER_PLAYER_PORT = "serverPlayerPort";
 
         /// <summary>
-        /// The password of LuxDSP that earlier versions saved, deleted at start
+        /// The password of LuxDSP: never read, deleted at start
         /// </summary>
         public const string LUXDSP_PASSWORD = "luxdspPassword";
 

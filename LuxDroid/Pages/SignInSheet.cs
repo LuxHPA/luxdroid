@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Settings;
 using LuxDroid.Server;
@@ -6,8 +7,8 @@ using LuxDroid.Server;
 namespace LuxDroid.Pages;
 
 /// <summary>
-/// The sign-in to LuxDSP through the proxy in a sheet: the password and the code of the authenticator. A refusal shows
-/// under its field and the sheet stays open; the sheet closes once LuxDSP takes the sign-in, and one sheet at a time
+/// The sign-in to LuxDSP through the proxy in a sheet: the password and the code of the authenticator, sent together. A
+/// refusal shows under the code and the sheet stays open; the sheet closes once LuxDSP takes the sign-in, and one sheet at a time
 /// is open
 /// </summary>
 public sealed class SignInSheet : ScrollView
@@ -32,6 +33,11 @@ public sealed class SignInSheet : ScrollView
     /// The texts of the app
     /// </summary>
     private readonly IStringLocalizer<AppTexts> _texts;
+
+    /// <summary>
+    /// The log
+    /// </summary>
+    private readonly ILogger<SignInSheet> _logger;
 
     /// <summary>
     /// The password of LuxDSP
@@ -67,6 +73,7 @@ public sealed class SignInSheet : ScrollView
 
         this._server = services.GetRequiredService<PhoneServer>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
+        this._logger = services.GetRequiredService<ILogger<SignInSheet>>();
         this._password = new TextField(this._texts["signIn.password"], null, password: true);
         this._code = new TextField(this._texts["signIn.code"], null, Keyboard.Numeric);
         this._submit = new FilledButton(this._texts["signIn.submit"]) { HeightRequest = 48, Margin = new Thickness(0, 8, 0, 0) };
@@ -90,10 +97,11 @@ public sealed class SignInSheet : ScrollView
     /// <param name="services">The services of the app</param>
     public static void Show(IServiceProvider services)
     {
+        SignInSheet sheet;
+
         if (s_open || Microsoft.Maui.ApplicationModel.Platform.CurrentActivity is null)
             return;
-
-        SignInSheet sheet = new SignInSheet(services);
+        sheet = new SignInSheet(services);
         s_open = true;
         sheet._close = Sheet.Show(sheet, null, () => s_open = false);
     }
@@ -103,29 +111,42 @@ public sealed class SignInSheet : ScrollView
     #region Private methods
 
     /// <summary>
-    /// Signs in with the password and the code typed, and closes the sheet once LuxDSP takes them
+    /// Signs in with the password and the code typed, together, and closes the sheet once LuxDSP takes them; a refusal of
+    /// the two clears both, and any failure clears the code; a sign-in that fails
+    /// without an answer of LuxDSP goes to the log and shows as LuxDSP not answering
     /// </summary>
     /// <returns>A task that completes once LuxDSP answered</returns>
     private async Task SubmitAsync()
     {
+        LoginOutcome outcome;
+
         this._password.Error = string.IsNullOrEmpty(this._password.Entry.Text) ? this._texts["errors.required"].Value : null;
         this._code.Error = string.IsNullOrEmpty(this._code.Text) ? this._texts["errors.required"].Value : null;
         if (this._password.Error is not null || this._code.Error is not null)
             return;
-
         this._submit.IsEnabled = false;
-        LoginOutcome outcome = await this._server.SignInAsync(this._password.Entry.Text!, this._code.Text);
-        this._submit.IsEnabled = true;
+        try
+        {
+            outcome = await this._server.SignInAsync(this._password.Entry.Text!, this._code.Text);
+        }
+        catch (Exception error)
+        {
+            this._logger.LogError(error, "LuxDSP sign-in failed");
+            outcome = LoginOutcome.Unreachable;
+        }
+        finally
+        {
+            this._submit.IsEnabled = true;
+        }
         switch (outcome)
         {
             case LoginOutcome.Open:
                 this._close();
                 return;
-            case LoginOutcome.WrongPassword:
-                this._password.Error = this._texts["signIn.wrongPassword"];
-                break;
-            case LoginOutcome.WrongCode:
-                this._code.Error = this._texts["signIn.wrongCode"];
+            case LoginOutcome.WrongCredentials:
+                // LuxDSP does not tell which of the two is wrong: both are typed again
+                this._code.Error = this._texts["signIn.wrongCredentials"];
+                this._password.Entry.Text = string.Empty;
                 break;
             case LoginOutcome.Unavailable:
                 this._code.Error = this._texts["signIn.unavailable"];

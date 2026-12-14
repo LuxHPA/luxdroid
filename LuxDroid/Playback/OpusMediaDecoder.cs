@@ -124,7 +124,7 @@ internal sealed unsafe class OpusMediaDecoder : IOpusDecoder
                 {
                     using MediaFormat format = this._codec.OutputFormat;
 
-                    if (format.GetInteger(MediaFormat.KeyChannelCount) != OpusCodecData.CHANNELS
+                    if (format.GetInteger(MediaFormat.KeyChannelCount) != IOpusDecoder.CHANNELS
                         || format.GetInteger(MediaFormat.KeySampleRate) != OpusCodecData.RATE_HZ
                         || (format.ContainsKey(MediaFormat.KeyPcmEncoding) && format.GetInteger(MediaFormat.KeyPcmEncoding) != (int)Encoding.Pcm16bit))
                         throw new OpusDecodeException($"{this._name} decodes to {format}, not 16-bit stereo at 48 kHz");
@@ -198,7 +198,7 @@ internal sealed unsafe class OpusMediaDecoder : IOpusDecoder
     /// </summary>
     private void Start()
     {
-        using MediaFormat format = MediaFormat.CreateAudioFormat(MediaFormat.MimetypeAudioOpus, OpusCodecData.RATE_HZ, OpusCodecData.CHANNELS);
+        using MediaFormat format = MediaFormat.CreateAudioFormat(MediaFormat.MimetypeAudioOpus, OpusCodecData.RATE_HZ, IOpusDecoder.CHANNELS);
 
         format.SetByteBuffer("csd-0", ByteBuffer.Wrap(OpusCodecData.Header()));
         format.SetByteBuffer("csd-1", ByteBuffer.Wrap(OpusCodecData.Duration(0)));
