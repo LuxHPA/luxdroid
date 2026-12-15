@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Controls.Shapes;
 using LuxDroid.Core;
 using LuxDroid.Localization;
@@ -283,7 +284,8 @@ public sealed class PlayerView : Grid
         times.Add(this._duration, 1);
         this._timeRow = new VerticalStackLayout { Spacing = 0, Children = { this._position, times } };
         this._volumeRow = new PlayerVolumeRow(
-            services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, this._commands, services.GetRequiredService<Formats>());
+            services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, this._commands, services.GetRequiredService<Formats>(),
+            services.GetRequiredService<ILogger<PhoneVolume>>());
         transport = this.Transport();
         // The buttons shown share the row evenly: a hidden heart or «…» leaves no gap
         bottomRow = new FlexLayout

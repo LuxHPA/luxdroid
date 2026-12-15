@@ -170,7 +170,7 @@ public sealed class SignalPathSheet : ScrollView
         this._server = services.GetRequiredService<PhoneServer>();
         this._host = services.GetRequiredService<LuxDroidHost>();
         this._status = services.GetRequiredService<PhoneStatus>();
-        this._volume = new PhoneVolume(services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server);
+        this._volume = new PhoneVolume(services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, services.GetRequiredService<ILogger<PhoneVolume>>());
         this._formats = services.GetRequiredService<Formats>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._logger = services.GetRequiredService<ILogger<SignalPathSheet>>();

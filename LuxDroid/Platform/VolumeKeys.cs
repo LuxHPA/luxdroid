@@ -1,3 +1,4 @@
+using System.Globalization;
 using Android.Content;
 using Android.Database;
 using Android.Media;
@@ -232,16 +233,21 @@ internal sealed class VolumeKeys
     /// </summary>
     /// <param name="audio">The audio manager</param>
     /// <param name="device">The output; null for the speaker</param>
+    /// <param name="logger">The log, which gets the levels Android gives and whether they are credible</param>
     /// <returns>The scale of the music volume</returns>
-    public static MusicScale ReadMusicScale(AudioManager audio, int? device)
+    public static MusicScale ReadMusicScale(AudioManager audio, int? device, ILogger logger)
     {
         int maximum = audio.GetStreamMaxVolume(Stream.Music);
         AudioDeviceType type = AudioDeviceType.BuiltinSpeaker;
         int first;
         List<double?> levels;
+        MusicScale scale;
 
         if (!OperatingSystem.IsAndroidVersionAtLeast(28))
+        {
+            logger.LogInformation("music volume of Android: indexes 0 to {Maximum}, no levels before Android 9, by position", maximum);
             return MusicScale.ByPosition(maximum + 1);
+        }
         if (device is not null)
         {
             foreach (AudioDeviceInfo output in audio.GetDevices(GetDevicesTargets.Outputs) ?? [])
@@ -260,7 +266,11 @@ internal sealed class VolumeKeys
             float db = audio.GetStreamVolumeDb(Stream.Music, index, (int)type);
             levels.Add(float.IsFinite(db) ? db : null);
         }
-        return MusicScale.OfLevels(first, levels);
+        scale = MusicScale.OfLevels(first, levels);
+        logger.LogInformation("music volume of Android on {Type}: indexes {First} to {Maximum}, levels {Levels}, {Use}",
+            type, first, maximum, string.Join(' ', levels.Select(level => level?.ToString("R", CultureInfo.InvariantCulture) ?? "-inf")),
+            scale.Credible ? "in dB" : "not credible, by position");
+        return scale;
     }
 
     /// <summary>
@@ -392,7 +402,7 @@ internal sealed class VolumeKeys
     /// <returns>The scale of the music volume</returns>
     private MusicScale Scale()
     {
-        this._scale ??= ReadMusicScale(this._audio, this._device);
+        this._scale ??= ReadMusicScale(this._audio, this._device, this._logger);
         return this._scale.Value;
     }
 

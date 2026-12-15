@@ -2,6 +2,7 @@ using LuxDroid.Pages.Music;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using Microsoft.Extensions.Logging;
 using ServerVolume = LuxHPA.Api.PlayerVolume;
 
 namespace LuxDroid.Pages.Player;
@@ -40,6 +41,11 @@ public sealed class PlayerVolumeRow : Grid
     /// The labels of levels
     /// </summary>
     private readonly Formats _formats;
+
+    /// <summary>
+    /// The log of the volume shown
+    /// </summary>
+    private readonly ILogger<PhoneVolume> _logger;
 
     /// <summary>
     /// The mute
@@ -88,13 +94,15 @@ public sealed class PlayerVolumeRow : Grid
     /// <param name="server">LuxDSP as the phone sees it</param>
     /// <param name="commands">What the music tabs do on the music server</param>
     /// <param name="formats">The labels of levels</param>
-    public PlayerVolumeRow(LuxDroidPlayer player, LuxDroidHost host, PhoneServer server, MusicCommands commands, Formats formats)
+    /// <param name="logger">The log of the volume shown</param>
+    public PlayerVolumeRow(LuxDroidPlayer player, LuxDroidHost host, PhoneServer server, MusicCommands commands, Formats formats, ILogger<PhoneVolume> logger)
     {
         this._player = player;
         this._host = host;
         this._server = server;
         this._commands = commands;
         this._formats = formats;
+        this._logger = logger;
         this._level.Themed(Label.TextColorProperty, Palette.OnSurface);
         this._volume.Themed(Slider.MinimumTrackColorProperty, Palette.Primary).Themed(Slider.ThumbColorProperty, Palette.Primary);
         this._volume.DragStarted += (_, _) => this._sliding = true;
@@ -134,7 +142,7 @@ public sealed class PlayerVolumeRow : Grid
         this.Add(this._stepUp, 3);
         this.Add(this._level, 4);
 
-        this._phoneVolume = new PhoneVolume(this._player, this._host, this._server);
+        this._phoneVolume = new PhoneVolume(this._player, this._host, this._server, this._logger);
         this._phoneVolume.Changed += this.Show;
         this.Show();
     }
@@ -150,7 +158,7 @@ public sealed class PlayerVolumeRow : Grid
     {
         if (this._phoneVolume is null)
         {
-            this._phoneVolume = new PhoneVolume(this._player, this._host, this._server);
+            this._phoneVolume = new PhoneVolume(this._player, this._host, this._server, this._logger);
             this._phoneVolume.Changed += this.Show;
         }
         this.Show();

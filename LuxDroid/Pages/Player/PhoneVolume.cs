@@ -7,6 +7,7 @@ using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using Microsoft.Extensions.Logging;
 using AndroidSettings = Android.Provider.Settings;
 using ServerVolume = LuxHPA.Api.PlayerVolume;
 using Stream = Android.Media.Stream;
@@ -57,6 +58,11 @@ public sealed class PhoneVolume : IDisposable
     private readonly MusicObserver _music;
 
     /// <summary>
+    /// The log, which gets the scale of the music volume read
+    /// </summary>
+    private readonly ILogger _logger;
+
+    /// <summary>
     /// The callback of the volume of the route of media
     /// </summary>
     private readonly RouteVolume _route;
@@ -98,13 +104,15 @@ public sealed class PhoneVolume : IDisposable
     /// <param name="player">The player of the phone</param>
     /// <param name="host">The host of the player, which tells when it starts and stops</param>
     /// <param name="server">LuxDSP, with the volume of the player on the music server</param>
-    public PhoneVolume(LuxDroidPlayer player, LuxDroidHost host, PhoneServer server)
+    /// <param name="logger">The log, which gets the scale of the music volume read</param>
+    public PhoneVolume(LuxDroidPlayer player, LuxDroidHost host, PhoneServer server, ILogger<PhoneVolume> logger)
     {
         Context context = Android.App.Application.Context;
 
         this._player = player;
         this._host = host;
         this._server = server;
+        this._logger = logger;
         this._audio = (AudioManager)context.GetSystemService(Context.AudioService)!;
         this._music = new MusicObserver(this.Refresh, this._main);
         this._route = new RouteVolume(this.Refresh);
@@ -304,7 +312,7 @@ public sealed class PhoneVolume : IDisposable
 
         if (this._scale is null || this._scaleDevice != device)
         {
-            this._scale = VolumeKeys.ReadMusicScale(this._audio, device);
+            this._scale = VolumeKeys.ReadMusicScale(this._audio, device, this._logger);
             this._scaleDevice = device;
         }
         scale = this._scale.Value;
