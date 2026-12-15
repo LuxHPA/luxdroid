@@ -52,8 +52,10 @@ public enum DsdMode
 /// limit</param>
 /// <param name="WarmUpMs">Milliseconds of silence a USB stream plays before the audio, while the DAC locks on
 /// it</param>
+/// <param name="IdleSeconds">Seconds of idle playback before the output closes; 0 keeps it open while the player
+/// runs</param>
 public sealed record OutputSettings(
-    string? OutputId, string? DriverId, DsdMode DsdMode, int RateDelayMs, int DsdDelayMs, int? MaxRate, int WarmUpMs)
+    string? OutputId, string? DriverId, DsdMode DsdMode, int RateDelayMs, int DsdDelayMs, int? MaxRate, int WarmUpMs, int IdleSeconds)
 {
     /// <summary>
     /// The output where Android plays media, whatever device that is: the drivers of Android play there
@@ -62,9 +64,9 @@ public sealed record OutputSettings(
     public const string ANDROID_OUTPUT = PhoneOutputs.ANDROID_OUTPUT;
 
     /// <summary>
-    /// Nothing chosen, no delays, no limit
+    /// Nothing chosen, no delays, no limit, the output open while the player runs
     /// </summary>
-    public static OutputSettings Default { get; } = new OutputSettings(null, null, DsdMode.Dop, 0, 0, null, 0);
+    public static OutputSettings Default { get; } = new OutputSettings(null, null, DsdMode.Dop, 0, 0, null, 0, 0);
 
     /// <summary>
     /// The limits of the sample rate the settings offer

@@ -77,6 +77,11 @@ public sealed class OutputPage : SettingsFormPage
     private readonly ChoiceField<int> _warmUp;
 
     /// <summary>
+    /// The idle seconds before the output closes; 0 keeps it open
+    /// </summary>
+    private readonly TextField _idleSeconds;
+
+    /// <summary>
     /// The outputs of the phone, as the player read them last
     /// </summary>
     private IReadOnlyList<AndroidOutputInfo> _outputs;
@@ -133,7 +138,10 @@ public sealed class OutputPage : SettingsFormPage
         this._dsdDelay = new ChoiceField<int>(texts["output.dsdDelay"], delays, OutputSettings.DelaysMs.MinBy(ms => Math.Abs(ms - saved.DsdDelayMs)));
         this._maxRate = new ChoiceField<int?>(texts["output.maxRate"], rates, saved.MaxRate);
         this._warmUp = new ChoiceField<int>(texts["output.warmUp"], warmUps, saved.WarmUpMs);
-        this.AddFields(this._output, this._automatic, this._driver, this._access, this._dsd, this._rateDelay, this._dsdDelay, this._maxRate, this._warmUp);
+        this._idleSeconds = new TextField(texts["output.idleSeconds"], saved.IdleSeconds.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
+        this.AddFields(
+            this._output, this._automatic, this._driver, this._access, this._dsd, this._rateDelay, this._dsdDelay, this._maxRate, this._warmUp,
+            this._idleSeconds);
         this._output.Changed += this.PickOutput;
         this._driver.Changed += () =>
         {
@@ -172,9 +180,13 @@ public sealed class OutputPage : SettingsFormPage
         // The DSD delay shows only for a driver that plays DSD
         AndroidDriverInfo? driver = this.Listed.Driver;
         int dsdMs = driver is not null && driver.DsdFormats.Count > 0 ? this._dsdDelay.Value : this.Settings.Output.DsdDelayMs;
+        int? idleSeconds = this.Integer(this._idleSeconds, 0, int.MaxValue, "errors.idleSeconds");
+
+        if (idleSeconds is null)
+            return false;
         this.Settings.Save(new OutputSettings(
             this._outputId, this._driverId, this._dsd.Picked ? this._dsd.Value : this.Settings.Output.DsdMode, this._rateDelay.Value, dsdMs,
-            this._maxRate.Value, this._warmUp.Value));
+            this._maxRate.Value, this._warmUp.Value, idleSeconds.Value));
         return true;
     }
 

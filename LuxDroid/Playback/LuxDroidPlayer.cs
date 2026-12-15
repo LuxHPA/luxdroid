@@ -51,11 +51,6 @@ public sealed class LuxDroidPlayer
     private const uint PAUSE_BUTTON = 0x7689_20df;
 
     /// <summary>
-    /// The output closes after playback has been idle this long
-    /// </summary>
-    private const ulong IDLE_SECONDS = 2;
-
-    /// <summary>
     /// The preferences that keep the identity of the player
     /// </summary>
     private const string IDENTITY_PREFERENCES = "luxdroid-player";
@@ -342,7 +337,7 @@ public sealed class LuxDroidPlayer
             Access = LuxHPA.Output.Access.Shared,
             RateDelayMs = setup.RateDelayMs,
             OutputBytes = setup.OutputBufferBytes,
-            IdleSeconds = IDLE_SECONDS,
+            IdleSeconds = setup.IdleSeconds,
             Name = setup.Name,
             // The lanes go to the host and the port of LuxDSP, over TLS when its address is https
             Middleware = new UriBuilder(setup.Server)

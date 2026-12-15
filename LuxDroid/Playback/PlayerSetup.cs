@@ -24,6 +24,7 @@ namespace LuxDroid.Playback;
 /// <param name="DsdDelayMs">Pause before playing after a switch between PCM and DSD</param>
 /// <param name="MaxRate">The highest PCM rate the player offers, the server resampling above it; null for no
 /// limit</param>
+/// <param name="IdleSeconds">Seconds of idle playback before the output closes; 0 keeps it open</param>
 public sealed record PlayerSetup(
     Uri Server,
     string Name,
@@ -38,7 +39,8 @@ public sealed record PlayerSetup(
     ulong OutputBufferBytes,
     DsdFormat? Dsd,
     uint DsdDelayMs,
-    uint? MaxRate)
+    uint? MaxRate,
+    ulong IdleSeconds)
 {
     #region Public methods
 
@@ -79,7 +81,8 @@ public sealed record PlayerSetup(
             (ulong)(advanced.OutputBufferKb * AdvancedSettings.KB),
             DsdChoice.Pick(driver.DsdFormats, store.Output.DsdMode == DsdMode.Dop),
             (uint)store.Output.DsdDelayMs,
-            (uint?)store.Output.MaxRate);
+            (uint?)store.Output.MaxRate,
+            (ulong)store.Output.IdleSeconds);
     }
 
     /// <summary>

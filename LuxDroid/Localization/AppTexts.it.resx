@@ -105,6 +105,7 @@
   <data name="elements.shapes.notch" xml:space="preserve"><value>Notch</value></data>
   <data name="elements.shapes.peak" xml:space="preserve"><value>Campana</value></data>
   <data name="errors.denied" xml:space="preserve"><value>LuxDSP ha negato l'accesso</value></data>
+  <data name="errors.idleSeconds" xml:space="preserve"><value>0 o più</value></data>
   <data name="errors.name" xml:space="preserve"><value>Troppo lungo, o con caratteri di controllo</value></data>
   <data name="errors.notAvailable" xml:space="preserve"><value>Non disponibile</value></data>
   <data name="errors.notFound" xml:space="preserve"><value>Non più sul server</value></data>
@@ -175,6 +176,7 @@
   <data name="output.dsdDelay" xml:space="preserve"><value>Ritardo al passaggio PCM/DSD</value></data>
   <data name="output.dsdDop" xml:space="preserve"><value>DoP</value></data>
   <data name="output.dsdNative" xml:space="preserve"><value>Nativo</value></data>
+  <data name="output.idleSeconds" xml:space="preserve"><value>Secondi di inattività prima di chiudere l'uscita (0: mai)</value></data>
   <data name="output.maxRate" xml:space="preserve"><value>Sample rate massimo</value></data>
   <data name="output.modulators.sdm_vulkan" xml:space="preserve"><value>SDM Vulkan, MASH-2 (GPU)</value></data>
   <data name="output.noLimit" xml:space="preserve"><value>Nessun limite</value></data>

@@ -102,6 +102,7 @@ public sealed class AppSettingsStore
         this._preferences.Set(Keys.DSD_DELAY_MS, value.DsdDelayMs);
         this._preferences.Set(Keys.MAX_RATE, value.MaxRate ?? 0);
         this._preferences.Set(Keys.WARM_UP_MS, value.WarmUpMs);
+        this._preferences.Set(Keys.IDLE_SECONDS, value.IdleSeconds);
         this.Output = value;
         this.Changed?.Invoke();
     }
@@ -215,7 +216,8 @@ public sealed class AppSettingsStore
             preferences.Get(Keys.RATE_DELAY_MS, output.RateDelayMs),
             preferences.Get(Keys.DSD_DELAY_MS, output.DsdDelayMs),
             maxRate > 0 ? maxRate : null,
-            preferences.Get(Keys.WARM_UP_MS, output.WarmUpMs));
+            preferences.Get(Keys.WARM_UP_MS, output.WarmUpMs),
+            preferences.Get(Keys.IDLE_SECONDS, output.IdleSeconds));
     }
 
     /// <summary>
@@ -432,6 +434,11 @@ public sealed class AppSettingsStore
         /// The warm-up of a USB DAC
         /// </summary>
         public const string WARM_UP_MS = "warmUpMs";
+
+        /// <summary>
+        /// The idle seconds before the output closes
+        /// </summary>
+        public const string IDLE_SECONDS = "idleSeconds";
 
         /// <summary>
         /// Whether the steps align to the volume of the music server
