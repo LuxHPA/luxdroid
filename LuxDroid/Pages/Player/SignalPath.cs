@@ -320,7 +320,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                 string.Empty,
                 chips,
                 details,
-                "sox " + string.Join(' ', path.Steps[end - 1].Args),
+                CommandLine.Posix(path.Steps[end - 1].Command),
                 false,
                 steps);
         }
@@ -397,7 +397,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                 chips = this.LiveChips(step, index, live);
             }
 
-            code = step.Kind == StepKind.Decode ? "sox " + string.Join(' ', step.Args) : string.Empty;
+            code = step.Kind == StepKind.Decode ? CommandLine.Posix(step.Command) : string.Empty;
             return new SignalPathRow(index.ToString(CultureInfo.InvariantCulture), face.Icon, face.Title, face.Fact, chips, face.Details, code, chips.Exists(chip => chip.Danger), Array.Empty<SignalPathRow>());
         }
 

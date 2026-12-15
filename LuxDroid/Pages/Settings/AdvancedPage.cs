@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Settings;
 using LuxDroid.Theme;
@@ -8,7 +7,7 @@ using System.Text;
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
-/// The name of the player, its audio buffer, its log and the theme of the app
+/// The name of the player, its audio buffer and the theme of the app
 /// </summary>
 public sealed class AdvancedPage : SettingsFormPage
 {
@@ -23,11 +22,6 @@ public sealed class AdvancedPage : SettingsFormPage
     /// The audio buffer of the player, in MB
     /// </summary>
     private readonly ChoiceField<long> _outputBuffer;
-
-    /// <summary>
-    /// The level of the log
-    /// </summary>
-    private readonly ChoiceField<LogLevel> _logLevel;
 
     /// <summary>
     /// The theme of the app
@@ -55,9 +49,8 @@ public sealed class AdvancedPage : SettingsFormPage
         this._outputBuffer = new ChoiceField<long>(
             texts["advanced.outputBuffer"], buffers,
             AdvancedSettings.OutputBuffersMb.MinBy(mb => Math.Abs(mb * AdvancedSettings.KB - advanced.OutputBufferKb)));
-        this._logLevel = new ChoiceField<LogLevel>(texts["advanced.logLevel"], this.Choices(AdvancedSettings.LogLevels, "advanced.log."), advanced.LogLevel);
         this._theme = new ChoiceField<ThemeSetting>(texts["advanced.theme"], this.Choices(Enum.GetValues<ThemeSetting>(), "advanced.theme."), advanced.Theme);
-        this.AddFields(this._playerName, this._outputBuffer, this._logLevel, this._theme);
+        this.AddFields(this._playerName, this._outputBuffer, this._theme);
     }
 
     #endregion
@@ -83,7 +76,7 @@ public sealed class AdvancedPage : SettingsFormPage
             return false;
 
         ThemeSetting previous = this.Settings.Advanced.Theme;
-        this.Settings.Save(new AdvancedSettings(name, this._outputBuffer.Value * AdvancedSettings.KB, this._logLevel.Value, this._theme.Value));
+        this.Settings.Save(new AdvancedSettings(name, this._outputBuffer.Value * AdvancedSettings.KB, this._theme.Value));
         // Android creates the activity again in the new theme
         if (this._theme.Value != previous)
             NightMode.Apply(this._theme.Value);

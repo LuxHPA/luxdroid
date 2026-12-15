@@ -276,7 +276,8 @@ public sealed unsafe class OutputCallbacks
 
     /// <summary>
     /// Runs the body of a callback with a reply: 0 with the text of <paramref name="body"/>, when it has one, in the
-    /// reply; 1 with why it failed. Every exception ends here, since the library calls the callback from native code
+    /// reply; 1 with why it failed, which also goes to the log with the stack. Every exception ends here, since the
+    /// library calls the callback from native code
     /// </summary>
     /// <param name="context">The context of the table</param>
     /// <param name="reply">Receives the text</param>
@@ -285,23 +286,26 @@ public sealed unsafe class OutputCallbacks
     /// <returns>0 on success, 1 on failure</returns>
     private static int Run(void* context, delegate* unmanaged[Cdecl]<void*, byte*, void> reply, void* replyContext, Func<OutputCallbacks, string?> body)
     {
+        OutputCallbacks self = Of(context);
         int status;
         string? text;
 
         try
         {
-            text = body(Of(context));
+            text = body(self);
             status = 0;
         }
         catch (Java.Lang.Throwable exception)
         {
             text = $"{exception.Class?.Name}: {exception.Message}";
             status = 1;
+            self._logger.LogWarning(exception, "callback of the output library failed");
         }
         catch (Exception exception)
         {
             text = exception.Message;
             status = 1;
+            self._logger.LogWarning(exception, "callback of the output library failed");
         }
         if (text is not null)
         {

@@ -4,7 +4,7 @@ using Android.Content;
 namespace LuxDroid.Host;
 
 /// <summary>
-/// Saves the export of the diagnostic log where the user chooses, with the file picker of Android
+/// Saves the dump of the output library where the user chooses, with the file picker of Android
 /// (<see cref="Intent.ActionCreateDocument"/>). The activity hands the choice back through
 /// <see cref="Picked"/>, which the app registers as the handler of the activity results.
 /// </summary>
@@ -20,7 +20,7 @@ public sealed class DocumentSaver
     /// <summary>
     /// The name the picker proposes
     /// </summary>
-    private const string FILE_NAME = "luxdroid-diagnostics.txt";
+    private const string FILE_NAME = "luxdroid-dump.txt";
 
     /// <summary>
     /// The type of the content
@@ -41,11 +41,11 @@ public sealed class DocumentSaver
     #region Public methods
 
     /// <summary>
-    /// Asks the user where to save the export of the diagnostic log, then writes it there
+    /// Asks the user where to save the dump, then writes it there
     /// </summary>
     /// <param name="write">Writes the content to the file chosen</param>
     /// <returns>True when the file was written, false when the user chose no file</returns>
-    /// <exception cref="IOException">The file chosen does not take the content</exception>
+    /// <exception cref="IOException">Android has no file picker, or the file chosen does not take the content</exception>
     public async Task<bool> SaveAsync(Func<Stream, Task> write)
     {
         Activity activity = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity ?? throw new InvalidOperationException("The app has no activity");
@@ -68,7 +68,7 @@ public sealed class DocumentSaver
         catch (ActivityNotFoundException)
         {
             this._picking = null;
-            return false;
+            throw new IOException("Android has no file picker");
         }
 
         uri = await chosen.Task;

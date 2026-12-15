@@ -243,7 +243,7 @@ public sealed class SettingsPage : AppPage
         this._dac.IsVisible = listed.Output?.BuiltInDac == true;
         this._dac.Value = this._texts["common.pair", this._texts["dac.format." + this._settings.BuiltInDac.AudioFormat], this._texts["dac.buffer." + this._settings.BuiltInDac.Buffer]];
         this._behavior.Value = this.BehaviorValue();
-        this._advanced.Value = this._texts["common.pair", this._settings.Advanced.PlayerName, this._texts["advanced.log." + this._settings.Advanced.LogLevel]];
+        this._advanced.Value = this._settings.Advanced.PlayerName;
     }
 
     /// <summary>

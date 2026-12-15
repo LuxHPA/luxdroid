@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
 
 namespace LuxDroid.Settings;
@@ -344,14 +343,12 @@ public enum ThemeSetting
 }
 
 /// <summary>
-/// The name of the player, its audio buffer, its log and the theme of the app
+/// The name of the player, its audio buffer and the theme of the app
 /// </summary>
 /// <param name="PlayerName">The name LuxDSP and the music server show</param>
 /// <param name="OutputBufferKb">The decoded audio the player holds before the output, in KB of 1024 bytes</param>
-/// <param name="LogLevel">The log level of the player: <see cref="LogLevel.Warning"/>,
-/// <see cref="LogLevel.Information"/> or <see cref="LogLevel.Debug"/></param>
 /// <param name="Theme">The theme of the app</param>
-public sealed record AdvancedSettings(string PlayerName, long OutputBufferKb, LogLevel LogLevel, ThemeSetting Theme)
+public sealed record AdvancedSettings(string PlayerName, long OutputBufferKb, ThemeSetting Theme)
 {
     /// <summary>
     /// The buffers are in KB of 1024 bytes, as the <c>-b</c> option of LuxPlayer
@@ -374,12 +371,7 @@ public sealed record AdvancedSettings(string PlayerName, long OutputBufferKb, Lo
     public static IReadOnlyList<long> OutputBuffersMb { get; } = [1, 2, 4, 8, 16, 32, 64];
 
     /// <summary>
-    /// The log levels the settings offer
+    /// The phone model as the name, the default buffer, the theme of Android
     /// </summary>
-    public static IReadOnlyList<LogLevel> LogLevels { get; } = [LogLevel.Warning, LogLevel.Information, LogLevel.Debug];
-
-    /// <summary>
-    /// The phone model as the name, the default buffer, the info log, the theme of Android
-    /// </summary>
-    public static AdvancedSettings Default { get; } = new AdvancedSettings(DeviceInfo.Current.Model, DEFAULT_OUTPUT_BUFFER_KB, LogLevel.Information, ThemeSetting.System);
+    public static AdvancedSettings Default { get; } = new AdvancedSettings(DeviceInfo.Current.Model, DEFAULT_OUTPUT_BUFFER_KB, ThemeSetting.System);
 }

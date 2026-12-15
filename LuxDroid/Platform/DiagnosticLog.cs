@@ -1,8 +1,9 @@
 using Microsoft.Extensions.Logging;
-using LuxDroid.Core;
 using LuxHPA.Output;
+using LuxHPA.Player.App;
+using LuxHPA.Player.Diagnostics;
 using System.Collections.Concurrent;
-using System.Text;
+using System.Diagnostics;
 using AndroidLog = Android.Util.Log;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 using LogPriority = Android.Util.LogPriority;
@@ -10,11 +11,12 @@ using LogPriority = Android.Util.LogPriority;
 namespace LuxDroid.Platform;
 
 /// <summary>
-/// The log of the app: every line of the app, of the player and of the output library goes to logcat with the tag
-/// <c>LuxDroid</c> and, while the diagnostic log is recorded, to a file the user can export to report how the phone
-/// behaves. A thread of its own writes the lines, so that logging never waits for logcat or the file. The file takes
-/// at most 10 MB: past half of it, the file becomes the previous part, replacing the one before, and a new file starts,
-/// so the oldest lines go.
+/// The log of the app: every line of the app and of the player goes to logcat with the tag <c>LuxDroid</c>, and every
+/// line of the app and of the output library goes to the player, which sends it to LuxDSP with its own lines under the
+/// component <c>droid</c>. While no player runs, the last 512 of these lines wait in memory and reach the next player
+/// first, with the time they were written. The lines of the app are written down to debug until the player connects,
+/// then down to the level LuxDSP sets. A thread of its own writes the lines, so that logging never waits for logcat or
+/// the player.
 /// </summary>
 public sealed class DiagnosticLog : ILoggerProvider
 {
@@ -26,37 +28,28 @@ public sealed class DiagnosticLog : ILoggerProvider
     private const string TAG = "LuxDroid";
 
     /// <summary>
-    /// The name of the file of the diagnostic log in the private storage of the app
+    /// The component of the lines of the app in the log of the player
     /// </summary>
-    private const string FILE_NAME = "luxdroid-diagnostics.log";
+    public const string COMPONENT = "droid";
 
     /// <summary>
-    /// The most the diagnostic log takes on the phone, its previous part included
+    /// The file an earlier version of the app recorded the log in, deleted at the start with its previous part
     /// </summary>
-    private const long MAX_BYTES = 10 * 1024 * 1024;
+    private const string OLD_FILE_NAME = "luxdroid-diagnostics.log";
 
     /// <summary>
     /// Lines waiting for the writer; past them the newest lines are dropped and counted
     /// </summary>
     private const int QUEUE_LINES = 4096;
 
-    #endregion
-
-    #region Static fields
-
     /// <summary>
-    /// The longest a stop or an export waits for the lines logged before it
+    /// Lines kept for the next player while none runs; past them the oldest go
     /// </summary>
-    private static readonly TimeSpan s_flushTimeout = TimeSpan.FromSeconds(2);
+    private const int BACKLOG_LINES = 512;
 
     #endregion
 
     #region Class fields
-
-    /// <summary>
-    /// The file of the diagnostic log; its previous part has the suffix <c>.1</c>
-    /// </summary>
-    private readonly string _path = Path.Combine(Android.App.Application.Context.FilesDir!.AbsolutePath, FILE_NAME);
 
     /// <summary>
     /// The lines waiting for the writer
@@ -64,24 +57,19 @@ public sealed class DiagnosticLog : ILoggerProvider
     private readonly BlockingCollection<Entry> _queue = new BlockingCollection<Entry>(QUEUE_LINES);
 
     /// <summary>
-    /// Guards <see cref="_file"/> and <see cref="_fileBytes"/>
+    /// The lines for the player that no player took yet, the oldest first; the writer thread only
     /// </summary>
-    private readonly Lock _fileGate = new Lock();
+    private readonly Queue<LogRecord> _backlog = new Queue<LogRecord>(BACKLOG_LINES);
 
     /// <summary>
-    /// The file, while recording
+    /// The player that runs, which takes the lines
     /// </summary>
-    private StreamWriter? _file;
+    private volatile EmbeddedPlayer? _player;
 
     /// <summary>
-    /// The bytes written to <see cref="_file"/>
+    /// The least important level of the lines of the app, as the integer of its <see cref="LogLevel"/>
     /// </summary>
-    private long _fileBytes;
-
-    /// <summary>
-    /// The lines logged now go to the file
-    /// </summary>
-    private volatile bool _recording;
+    private volatile int _level = (int)LogLevel.Debug;
 
     /// <summary>
     /// The lines dropped since the writer last reported them
@@ -97,6 +85,10 @@ public sealed class DiagnosticLog : ILoggerProvider
     /// </summary>
     public DiagnosticLog()
     {
+        string old = Path.Combine(Android.App.Application.Context.FilesDir!.AbsolutePath, OLD_FILE_NAME);
+
+        File.Delete(old);
+        File.Delete(old + ".1");
         new Thread(this.RunWriter) { IsBackground = true, Name = "luxdroid-log" }.Start();
         this.FollowOutputLibrary();
     }
@@ -106,132 +98,66 @@ public sealed class DiagnosticLog : ILoggerProvider
     #region Public methods
 
     /// <summary>
-    /// Starts a new diagnostic log, replacing the previous one and its previous part, and writes to it the whole state
-    /// of the output library: the device, every output with its specifications and the drivers that reach it, and the
-    /// audio policy
-    /// </summary>
-    /// <exception cref="IOException">The file could not be created</exception>
-    public void Start()
-    {
-        lock (this._fileGate)
-        {
-            File.Delete(this._path + ".1");
-            this._file = new StreamWriter(this._path, false, new UTF8Encoding(false));
-            this._fileBytes = 0;
-            this._recording = true;
-        }
-        this.Write("luxdroid", LogLevel.Information, $"diagnostic log started: {AndroidLibrary.Version()}");
-        AndroidLibrary.Dump();
-    }
-
-    /// <summary>
-    /// Stops recording, after every line logged so far has reached the file, which stays available for export
-    /// </summary>
-    public void Stop()
-    {
-        this.Write("luxdroid", LogLevel.Information, "diagnostic log stopped");
-        this.Flush();
-        this._recording = false;
-        lock (this._fileGate)
-        {
-            this._file?.Dispose();
-            this._file = null;
-        }
-    }
-
-    /// <summary>
-    /// Copies the diagnostic log, with every line logged so far, to <paramref name="output"/>: the previous part, then
-    /// the file
-    /// </summary>
-    /// <param name="output">Where the log goes</param>
-    public void Export(Stream output)
-    {
-        string[] parts = new string[] { this._path + ".1", this._path };
-        FileStream?[] inputs = new FileStream?[parts.Length];
-        long[] lengths = new long[parts.Length];
-        byte[] buffer = new byte[81920];
-
-        this.Flush();
-        try
-        {
-            // The parts are opened and measured together, so that they are the same log: an open part keeps its lines
-            // also when the writer replaces it, and the copy leaves the writer free
-            lock (this._fileGate)
-            {
-                this._file?.Flush();
-                for (int index = 0; index < parts.Length; index++)
-                {
-                    if (!File.Exists(parts[index]))
-                        continue;
-                    inputs[index] = File.OpenRead(parts[index]);
-                    lengths[index] = inputs[index]!.Length;
-                }
-            }
-            for (int index = 0; index < parts.Length; index++)
-            {
-                long left = lengths[index];
-                int read = 1;
-                while (left > 0 && read > 0)
-                {
-                    read = inputs[index]!.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
-                    output.Write(buffer, 0, read);
-                    left -= read;
-                }
-            }
-        }
-        finally
-        {
-            foreach (FileStream? input in inputs)
-                input?.Dispose();
-        }
-    }
-
-    /// <summary>
-    /// Logs <paramref name="text"/> of <paramref name="target"/> at <paramref name="level"/>. Any thread; it never
-    /// waits
+    /// Logs <paramref name="text"/> of <paramref name="target"/> at <paramref name="level"/>, to logcat and to the
+    /// player, when the level is written. Any thread; it never waits
     /// </summary>
     /// <param name="target">Who wrote the line</param>
     /// <param name="level">How important the line is</param>
     /// <param name="text">The line</param>
     public void Write(string target, LogLevel level, string text)
     {
-        if (!this._queue.TryAdd(new Entry(DateTimeOffset.UtcNow, level, target, text, true, this._recording, null)))
-            Interlocked.Increment(ref this._dropped);
+        if (this.Enabled(level))
+            this.Queue(new Entry(DateTimeOffset.UtcNow, Stopwatch.GetTimestamp(), level, target, text, true, true));
     }
 
     /// <summary>
-    /// Logs a line of the output library, <paramref name="text"/> of <paramref name="target"/> at
-    /// <paramref name="level"/>, to the file only, while recording: the library writes its lines to logcat itself,
-    /// with the same tag. Any thread; it never waits
+    /// Logs a line of the player to logcat only: the player keeps its lines itself. Any thread; it never waits
     /// </summary>
     /// <param name="target">Who wrote the line</param>
     /// <param name="level">How important the line is</param>
     /// <param name="text">The line</param>
-    public void WriteOutputLibrary(string target, LogLevel level, string text)
+    public void WriteLogcat(string target, LogLevel level, string text)
     {
-        if (!this._recording)
-            return;
-        if (!this._queue.TryAdd(new Entry(DateTimeOffset.UtcNow, level, target, text, false, true, null)))
-            Interlocked.Increment(ref this._dropped);
+        this.Queue(new Entry(DateTimeOffset.UtcNow, Stopwatch.GetTimestamp(), level, target, text, true, false));
     }
 
     /// <summary>
-    /// Takes the lines of the output library up to debug. The library has one handler for the process, which a running
-    /// player takes for itself: once it stops, the app takes it back with this call
+    /// Makes <paramref name="player"/> the player that takes the lines, or none with null
+    /// </summary>
+    /// <param name="player">The player that runs; null once it stops</param>
+    public void Attach(EmbeddedPlayer? player)
+    {
+        this._player = player;
+    }
+
+    /// <summary>
+    /// Writes the lines of the app down to <paramref name="level"/>, the level LuxDSP set for the player. Any thread;
+    /// it never waits
+    /// </summary>
+    /// <param name="level">The level of the player</param>
+    public void SetLevel(LuxHPA.Output.LogLevel level)
+    {
+        this._level = (int)Level(level);
+    }
+
+    /// <summary>
+    /// Takes the lines of the output library up to debug, for the player. The library writes its lines to logcat
+    /// itself, with the same tag. The library has one handler for the process, which a running player takes for
+    /// itself: once it stops, the app takes it back with this call
     /// </summary>
     public void FollowOutputLibrary()
     {
         NativeOutput.SetEventHandler(
             outputEvent =>
             {
-                string prefix;
-
-                if (!this._recording || outputEvent is not LogLine line)
+                if (outputEvent is not LogLine line)
                     return;
-                // The line names its module, as the target of the line: the file shows it once
-                prefix = line.Function + ": ";
-                this.WriteOutputLibrary(
-                    line.Function, Level(line.Level), line.Message.StartsWith(prefix, StringComparison.Ordinal) ? line.Message.Substring(prefix.Length) : line.Message);
+                // The line names its module, as the target of the line: the log shows it once
+                string prefix = line.Function + ": ";
+                this.Queue(new Entry(
+                    line.Time, Stopwatch.GetTimestamp(), Level(line.Level), line.Function,
+                    line.Message.StartsWith(prefix, StringComparison.Ordinal) ? line.Message.Substring(prefix.Length) : line.Message,
+                    false, true));
             },
             LuxHPA.Output.LogLevel.Debug);
     }
@@ -245,10 +171,10 @@ public sealed class DiagnosticLog : ILoggerProvider
     {
         return level switch
         {
+            LuxHPA.Output.LogLevel.Error => LogLevel.Error,
             LuxHPA.Output.LogLevel.Warn => LogLevel.Warning,
             LuxHPA.Output.LogLevel.Info => LogLevel.Information,
-            LuxHPA.Output.LogLevel.Debug => LogLevel.Debug,
-            _ => LogLevel.Trace,
+            _ => LogLevel.Debug,
         };
     }
 
@@ -271,15 +197,23 @@ public sealed class DiagnosticLog : ILoggerProvider
     #region Private methods
 
     /// <summary>
-    /// Waits until the writer has handled every line logged so far, for at most <see cref="s_flushTimeout"/>: the
-    /// callers run on the main thread
+    /// Whether lines of the app at <paramref name="level"/> are written
     /// </summary>
-    private void Flush()
+    /// <param name="level">How important the line is</param>
+    /// <returns>True when the line is written</returns>
+    private bool Enabled(LogLevel level)
     {
-        // Left undisposed: the writer sets it also after a wait that timed out
-        ManualResetEventSlim handled = new ManualResetEventSlim();
-        if (this._queue.TryAdd(new Entry(default, LogLevel.None, "", "", false, false, handled), s_flushTimeout))
-            handled.Wait(s_flushTimeout);
+        return level != LogLevel.None && (int)level >= this._level;
+    }
+
+    /// <summary>
+    /// Hands <paramref name="entry"/> to the writer, or counts it when the queue is full
+    /// </summary>
+    /// <param name="entry">The line</param>
+    private void Queue(Entry entry)
+    {
+        if (!this._queue.TryAdd(entry))
+            Interlocked.Increment(ref this._dropped);
     }
 
     /// <summary>
@@ -289,137 +223,77 @@ public sealed class DiagnosticLog : ILoggerProvider
     {
         foreach (Entry entry in this._queue.GetConsumingEnumerable())
         {
-            long lost;
+            long lost = Interlocked.Exchange(ref this._dropped, 0);
 
-            if (entry.Handled is not null)
-            {
-                entry.Handled.Set();
-                continue;
-            }
-            lost = Interlocked.Exchange(ref this._dropped, 0);
             if (lost > 0)
-                this.Emit(new Entry(entry.Time, LogLevel.Warning, "luxdroid", $"{lost} log lines dropped", true, entry.ToFile, null));
+                this.Emit(entry with { Level = LogLevel.Warning, Target = "luxdroid", Text = $"{lost} log lines dropped", ToLogcat = true, ToPlayer = true });
             this.Emit(entry);
         }
     }
 
     /// <summary>
-    /// Writes <paramref name="entry"/> to logcat and, when it was logged while recording, to the file
+    /// Writes <paramref name="entry"/> to logcat and hands it to the player, or keeps it for the next player
     /// </summary>
     /// <param name="entry">The line</param>
     private void Emit(Entry entry)
     {
-        LogPriority priority;
-        string name;
-        string text = $"{entry.Target}: {entry.Text}";
-
-        switch (entry.Level)
-        {
-            case LogLevel.Trace:
-                priority = LogPriority.Verbose;
-                name = "TRACE";
-                break;
-            case LogLevel.Debug:
-                priority = LogPriority.Debug;
-                name = "DEBUG";
-                break;
-            case LogLevel.Information:
-                priority = LogPriority.Info;
-                name = "INFO";
-                break;
-            case LogLevel.Warning:
-                priority = LogPriority.Warn;
-                name = "WARN";
-                break;
-            default:
-                priority = LogPriority.Error;
-                name = "ERROR";
-                break;
-        }
         if (entry.ToLogcat)
-            AndroidLog.WriteLine(priority, TAG, text);
-        if (entry.ToFile)
-            this.Append($"{entry.Time.ToUnixTimeSeconds()}.{entry.Time.Millisecond:000} {name,-5} {text}\n");
-    }
-
-    /// <summary>
-    /// Appends <paramref name="line"/> to the file, while recording: past half of <see cref="MAX_BYTES"/> the file
-    /// becomes the previous part and a new file starts. A write that fails stops the recording, and the lines go on to
-    /// logcat only.
-    /// </summary>
-    /// <param name="line">The line, with its end</param>
-    private void Append(string line)
-    {
-        lock (this._fileGate)
         {
-            if (this._file is null)
-                return;
-            try
+            LogPriority priority = entry.Level switch
             {
-                if (this._fileBytes >= MAX_BYTES / 2)
-                {
-                    // The file becomes the previous part and a new file starts
-                    this._file.Dispose();
-                    File.Move(this._path, this._path + ".1", true);
-                    this._file = new StreamWriter(this._path, false, new UTF8Encoding(false));
-                    this._fileBytes = 0;
-                }
-                this._fileBytes += Encoding.UTF8.GetByteCount(line);
-                this._file.Write(line);
-            }
-            catch (Exception error)
-            {
-                StreamWriter? failed;
-
-                if (error is not IOException && error is not UnauthorizedAccessException)
-                    throw;
-                // A file that missed a line is not complete: the recording stops, and the writer goes on with logcat
-                AndroidLog.WriteLine(LogPriority.Error, TAG, $"luxdroid: diagnostic log stopped: {error.Message}");
-                this._recording = false;
-                failed = this._file;
-                this._file = null;
-                try
-                {
-                    failed?.Dispose();
-                }
-                catch (IOException)
-                {
-                    // The file is given up: the lines it still buffered fail as the one before did
-                }
-            }
+                LogLevel.Trace => LogPriority.Verbose,
+                LogLevel.Debug => LogPriority.Debug,
+                LogLevel.Information => LogPriority.Info,
+                LogLevel.Warning => LogPriority.Warn,
+                _ => LogPriority.Error,
+            };
+            AndroidLog.WriteLine(priority, TAG, $"{entry.Target}: {entry.Text}");
         }
+        if (!entry.ToPlayer)
+            return;
+
+        LogRecord record = new LogRecord(
+            entry.Time.LocalDateTime,
+            entry.Timestamp,
+            COMPONENT,
+            entry.Level switch
+            {
+                LogLevel.Trace or LogLevel.Debug => LuxHPA.Output.LogLevel.Debug,
+                LogLevel.Information => LuxHPA.Output.LogLevel.Info,
+                LogLevel.Warning => LuxHPA.Output.LogLevel.Warn,
+                _ => LuxHPA.Output.LogLevel.Error,
+            },
+            string.Empty,
+            0,
+            $"{entry.Target}: {entry.Text}");
+        EmbeddedPlayer? player = this._player;
+
+        // The lines kept go first, in order; the player waits while its log is full, which only this thread can bear
+        while (player is not null && this._backlog.Count > 0 && player.Write(this._backlog.Peek()))
+            this._backlog.Dequeue();
+        if (player is not null && this._backlog.Count == 0 && player.Write(record))
+            return;
+        if (this._backlog.Count == BACKLOG_LINES)
+            this._backlog.Dequeue();
+        this._backlog.Enqueue(record);
     }
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// Whether the diagnostic log is being recorded
-    /// </summary>
-    public bool IsRecording => this._recording;
-
-    /// <summary>
-    /// Whether there is a diagnostic log to export
-    /// </summary>
-    public bool HasLog => File.Exists(this._path);
 
     #endregion
 
     #region Nested classes
 
     /// <summary>
-    /// A line waiting for the writer, or with <paramref name="Handled"/> a mark that the writer sets once it reaches it
+    /// A line waiting for the writer
     /// </summary>
     /// <param name="Time">When the line was logged</param>
+    /// <param name="Timestamp">The same moment as a <see cref="Stopwatch"/> timestamp, from which the player times it</param>
     /// <param name="Level">How important the line is</param>
     /// <param name="Target">Who wrote the line</param>
     /// <param name="Text">The line</param>
     /// <param name="ToLogcat">The line goes to logcat</param>
-    /// <param name="ToFile">The line was logged while recording</param>
-    /// <param name="Handled">The mark of a flush; null for a line</param>
+    /// <param name="ToPlayer">The line goes to the player</param>
     private readonly record struct Entry(
-        DateTimeOffset Time, LogLevel Level, string Target, string Text, bool ToLogcat, bool ToFile, ManualResetEventSlim? Handled);
+        DateTimeOffset Time, long Timestamp, LogLevel Level, string Target, string Text, bool ToLogcat, bool ToPlayer);
 
     /// <summary>
     /// The logger of a category of the app, named by the last part of the category
@@ -456,7 +330,7 @@ public sealed class DiagnosticLog : ILoggerProvider
         /// <inheritdoc />
         public bool IsEnabled(LogLevel logLevel)
         {
-            return logLevel != LogLevel.None;
+            return this._log.Enabled(logLevel);
         }
 
         /// <inheritdoc />

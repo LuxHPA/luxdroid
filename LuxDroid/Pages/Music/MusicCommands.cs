@@ -74,6 +74,7 @@ public sealed class MusicCommands
     /// <returns>A task that completes once the music server answered</returns>
     public Task PlayAsync(string itemRef, ItemAction action, int? from = null)
     {
+        this._logger.LogDebug("command {Action} of {Item} from {From}", action, itemRef, from);
         // The action is confirmed, or refused, in the words of the app; what the music server says stays in the log of LuxDSP
         return this.RunAsync("music.playFailed." + action, async () =>
         {
@@ -181,6 +182,7 @@ public sealed class MusicCommands
     /// <returns>A task that completes with the edit</returns>
     public Task EditPlaylistAsync(string playlistRef, PlaylistEdit edit, Action done)
     {
+        this._logger.LogDebug("command edit of playlist {Playlist}: {Edit}", playlistRef, edit);
         return this.RunAsync("player.playlistFailed", async () =>
         {
             await this._client.EditPlaylistAsync(playlistRef, edit, CancellationToken.None);
@@ -201,6 +203,7 @@ public sealed class MusicCommands
         if (string.IsNullOrWhiteSpace(name))
             return;
 
+        this._logger.LogDebug("command new playlist {Name}", name.Trim());
         await this.RunAsync("player.playlistFailed", async () =>
         {
             await this._client.CreatePlaylistAsync(name.Trim(), CancellationToken.None);

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.Logging;
 using LuxDroid.Host;
 using LuxHPA.Api;
 
@@ -24,6 +25,11 @@ public sealed class LiveHub
     /// The cookies of LuxDSP, the session among them
     /// </summary>
     private readonly LuxDspCookies _cookies;
+
+    /// <summary>
+    /// The log
+    /// </summary>
+    private readonly ILogger<LiveHub> _logger;
 
     /// <summary>
     /// Keeps the reading of the control plane and the current connection in step
@@ -54,10 +60,12 @@ public sealed class LiveHub
     /// </summary>
     /// <param name="client">The client with the address of LuxDSP</param>
     /// <param name="cookies">The cookies of LuxDSP, the session among them</param>
-    public LiveHub(LuxDspClient client, LuxDspCookies cookies)
+    /// <param name="logger">The log</param>
+    public LiveHub(LuxDspClient client, LuxDspCookies cookies, ILogger<LiveHub> logger)
     {
         this._client = client;
         this._cookies = cookies;
+        this._logger = logger;
     }
 
     #endregion
@@ -126,7 +134,10 @@ public sealed class LiveHub
             await previous.DisposeAsync();
 
         if (await this.OpenAsync(started, cancellationToken) && this._connection == started)
+        {
+            this._logger.LogInformation("live connection to LuxDSP open");
             this.Opened?.Invoke();
+        }
     }
 
     /// <summary>
@@ -247,16 +258,22 @@ public sealed class LiveHub
             if (this._connection == created)
                 this.PlayersChanged?.Invoke(new MusicServerPlayersLive(players, revision));
         });
-        created.Reconnecting += _ =>
+        created.Reconnecting += error =>
         {
             if (this._connection == created)
+            {
+                this._logger.LogInformation("live connection to LuxDSP interrupted, reconnecting: {Error}", error?.Message ?? "closed");
                 this.Interrupted?.Invoke();
+            }
             return Task.CompletedTask;
         };
         created.Reconnected += _ =>
         {
             if (this._connection == created)
+            {
+                this._logger.LogInformation("live connection to LuxDSP open again");
                 this.Opened?.Invoke();
+            }
             return Task.CompletedTask;
         };
         created.Closed += error =>
@@ -265,10 +282,12 @@ public sealed class LiveHub
                 return Task.CompletedTask;
             if (LiveRetryPolicy.IsRefusal(error))
             {
+                this._logger.LogWarning("live connection to LuxDSP refused: {Error}", error!.Message);
                 this.Refused?.Invoke();
             }
             else if (!cancellationToken.IsCancellationRequested)
             {
+                this._logger.LogInformation("live connection to LuxDSP closed, opening it again: {Error}", error?.Message ?? "closed");
                 this.Interrupted?.Invoke();
                 _ = this.StartAsync(cancellationToken);
             }
@@ -299,12 +318,16 @@ public sealed class LiveHub
             {
                 if (LiveRetryPolicy.IsRefusal(error))
                 {
+                    this._logger.LogWarning("live connection to LuxDSP refused: {Error}", error.Message);
                     if (this._connection == connection)
                         this.Refused?.Invoke();
                     return false;
                 }
                 if (cancellationToken.IsCancellationRequested)
                     throw;
+                // The retries go on while LuxDSP is unreachable: the first failure says why
+                if (attempts == 0)
+                    this._logger.LogInformation("live connection to LuxDSP not open, retrying: {Error}", error.Message);
                 await Task.Delay(LiveRetryPolicy.Delay(attempts), cancellationToken);
             }
         }

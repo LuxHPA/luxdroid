@@ -5,7 +5,7 @@ namespace LuxDroid.Core;
 
 /// <summary>
 /// The Android drivers of the output library, once the app has started them with <see cref="AndroidNative.Init"/>:
-/// the outputs and their specifications, the configuration, the USB permission, the dump to the log and the version.
+/// the outputs and their specifications, the configuration, the USB permission, the dump and the version.
 /// Each call fails with an <see cref="OutputException"/> carrying the status and the reason the library gives
 /// </summary>
 public static class AndroidLibrary
@@ -61,11 +61,12 @@ public static class AndroidLibrary
     }
 
     /// <summary>
-    /// Writes the whole state of the drivers to the log
+    /// The whole state of the drivers as text, a line each
     /// </summary>
-    public static void Dump()
+    /// <returns>The text</returns>
+    public static string Dump()
     {
-        AndroidNative.Dump();
+        return AndroidNative.Dump();
     }
 
     #endregion

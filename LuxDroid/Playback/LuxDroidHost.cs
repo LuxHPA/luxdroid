@@ -632,6 +632,7 @@ public sealed class LuxDroidHost
         }
         catch (OutputException error)
         {
+            this._logger.LogWarning("access to the DAC of {Output} not asked: {Error}", outputId, error.Message);
             this.Message?.Invoke(new PlayerMessage(PlayerMessageKind.Refused, error.Message));
         }
     }

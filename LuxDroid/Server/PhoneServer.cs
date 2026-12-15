@@ -353,6 +353,7 @@ public sealed class PhoneServer
     public Task SendAsync(PlayerCommand command)
     {
         string playerId = this.MusicServerPlayerId ?? throw new InvalidOperationException("The music server does not list the phone");
+        this._logger.LogDebug("command {Command}", command);
         return this._client.CommandAsync(playerId, command, this._run.Token);
     }
 

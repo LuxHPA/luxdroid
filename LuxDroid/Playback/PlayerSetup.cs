@@ -1,7 +1,6 @@
 using LuxDroid.Core;
 using LuxDroid.Settings;
 using LuxHPA.Output;
-using AppLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace LuxDroid.Playback;
 
@@ -23,7 +22,6 @@ namespace LuxDroid.Playback;
 /// <param name="OutputBufferBytes">Decoded audio the player holds before the output</param>
 /// <param name="Dsd">The DSD format the player sends, when the driver carries DSD; null plays PCM only</param>
 /// <param name="DsdDelayMs">Pause before playing after a switch between PCM and DSD</param>
-/// <param name="LogLevel">The level of the log of the player</param>
 /// <param name="MaxRate">The highest PCM rate the player offers, the server resampling above it; null for no
 /// limit</param>
 public sealed record PlayerSetup(
@@ -40,7 +38,6 @@ public sealed record PlayerSetup(
     ulong OutputBufferBytes,
     DsdFormat? Dsd,
     uint DsdDelayMs,
-    LogLevel LogLevel,
     uint? MaxRate)
 {
     #region Public methods
@@ -52,9 +49,6 @@ public sealed record PlayerSetup(
     /// <param name="store">The settings of the app</param>
     /// <param name="outputs">The outputs of the phone</param>
     /// <returns>The setup of the player, or null</returns>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// The log level is not one of <see cref="AdvancedSettings.LogLevels"/>
-    /// </exception>
     public static PlayerSetup? Of(AppSettingsStore store, PhoneOutputList outputs)
     {
         SourceSettings source = store.Source;
@@ -85,13 +79,6 @@ public sealed record PlayerSetup(
             (ulong)(advanced.OutputBufferKb * AdvancedSettings.KB),
             DsdChoice.Pick(driver.DsdFormats, store.Output.DsdMode == DsdMode.Dop),
             (uint)store.Output.DsdDelayMs,
-            advanced.LogLevel switch
-            {
-                AppLogLevel.Warning => LogLevel.Warn,
-                AppLogLevel.Information => LogLevel.Info,
-                AppLogLevel.Debug => LogLevel.Debug,
-                _ => throw new ArgumentOutOfRangeException(nameof(store), advanced.LogLevel, null),
-            },
             (uint?)store.Output.MaxRate);
     }
 

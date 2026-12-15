@@ -52,6 +52,11 @@ internal sealed class NowPlayingFeed : IDisposable
     private string? _coverKey;
 
     /// <summary>
+    /// The track of the last snapshot, as its reference or else its title
+    /// </summary>
+    private string? _track;
+
+    /// <summary>
     /// The cover of <see cref="_coverKey"/>, once it came
     /// </summary>
     private Bitmap? _cover;
@@ -112,11 +117,17 @@ internal sealed class NowPlayingFeed : IDisposable
     #region Private methods
 
     /// <summary>
-    /// Asks for the cover of a new track, then tells the change
+    /// Logs a new track and asks for its cover, then tells the change
     /// </summary>
     private void OnChanged()
     {
-        string? key = this.Snapshot?.NowPlaying?.ImageKey;
+        CurrentTrack? playing = this.Snapshot?.NowPlaying;
+        string? key = playing?.ImageKey;
+        string? track = playing?.Ref ?? playing?.Line1;
+
+        if (track is not null && track != this._track)
+            this._logger.LogInformation("track: {Title} {Artist}", playing!.Line1, playing.Line2);
+        this._track = track;
 
         if (key is not null && key != this._coverKey)
         {

@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
 using LuxDroid.Host;
 using LuxDroid.Localization;
-using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Output;
@@ -12,9 +11,9 @@ using System.Text;
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
-/// The diagnostics: the diagnostic log with its export, and the play test of the raw test files on the output and
-/// driver chosen in the settings, with what Android granted, the hardware volume of a USB DAC, the specifications of
-/// the output and the version of the output library. The play test is read four times a second while the page is
+/// The diagnostics: the play test of the raw test files on the output and driver chosen in the settings, with what
+/// Android granted, the hardware volume of a USB DAC, the specifications of the output, the version of the output
+/// library and the export of its dump. The play test is read four times a second while the page is
 /// shown. The specifications and the verification are rows of a name and a value, under the title of their section.
 /// </summary>
 public sealed class DiagnosticsPage : AppPage
@@ -144,18 +143,16 @@ public sealed class DiagnosticsPage : AppPage
     /// </summary>
     /// <param name="texts">The texts of the app</param>
     /// <param name="host">The player of the phone</param>
-    /// <param name="log">The diagnostic log</param>
-    /// <param name="saver">Saves the export of the log where the user picks</param>
+    /// <param name="saver">Saves the dump where the user picks</param>
     /// <param name="settings">The settings</param>
     /// <param name="formats">The wording of the values the page shows</param>
     /// <param name="logger">The log</param>
     public DiagnosticsPage(
-        IStringLocalizer<AppTexts> texts, LuxDroidHost host, DiagnosticLog log, DocumentSaver saver, AppSettingsStore settings, Formats formats,
+        IStringLocalizer<AppTexts> texts, LuxDroidHost host, DocumentSaver saver, AppSettingsStore settings, Formats formats,
         ILogger<DiagnosticsPage> logger)
         : base(texts, texts["diagnostics.title"])
     {
-        SwitchField record = new SwitchField(texts["diagnostics.record"], log.IsRecording);
-        FilledButton export = new FilledButton(texts["diagnostics.export"]) { IsEnabled = log.HasLog, HorizontalOptions = LayoutOptions.Start };
+        FilledButton export = new FilledButton(texts["diagnostics.export"]) { HorizontalOptions = LayoutOptions.Start };
         TestFile? testFile = host.TestFiles.FirstOrDefault(item => item.Id == host.TestState.FileId) ?? host.TestFiles.FirstOrDefault();
         List<Choice<string>> files = new List<Choice<string>>(host.TestFiles.Count);
         FilledButton stop = new FilledButton(texts["diagnostics.stop"]);
@@ -166,8 +163,7 @@ public sealed class DiagnosticsPage : AppPage
         this._host = host;
         this._settings = settings;
         this._formats = formats;
-        record.Switch.Toggled += (_, change) => this.Record(log, change.Value, export);
-        export.Clicked += async (_, _) => await this.ExportAsync(log, saver);
+        export.Clicked += async (_, _) => await this.ExportAsync(saver);
 
         foreach (TestFile item in host.TestFiles)
             files.Add(new Choice<string>(item.Id, item.Name));
@@ -209,9 +205,6 @@ public sealed class DiagnosticsPage : AppPage
                 Spacing = 12,
                 Children =
                 {
-                    FormLook.Group(texts["diagnostics.log"]),
-                    record,
-                    export,
                     FormLook.Group(texts["diagnostics.playTest"]),
                     this._chosenOutput,
                     this._file,
@@ -224,6 +217,7 @@ public sealed class DiagnosticsPage : AppPage
                     FormLook.Group(texts["diagnostics.specifications"]),
                     this._specs,
                     FormLook.Secondary(AndroidLibrary.Version()),
+                    export,
                 },
             },
         };
@@ -262,53 +256,28 @@ public sealed class DiagnosticsPage : AppPage
     #region Private methods
 
     /// <summary>
-    /// Starts or stops the recording of the diagnostic log; a failure comes as a Snackbar
+    /// Saves the dump of the output library where the user picks, read once the user has picked; the outcome comes as
+    /// a Snackbar
     /// </summary>
-    /// <param name="log">The diagnostic log</param>
-    /// <param name="on">Whether the log records</param>
-    /// <param name="export">The export, enabled while there is a log</param>
-    private void Record(DiagnosticLog log, bool on, Button export)
+    /// <param name="saver">Saves the dump where the user picks</param>
+    /// <returns>A task that completes once the dump is saved or failed</returns>
+    private async Task ExportAsync(DocumentSaver saver)
     {
         try
         {
-            if (on)
+            bool saved = await saver.SaveAsync(async output =>
             {
-                log.Start();
-            }
-            else
-            {
-                log.Stop();
-            }
-            export.IsEnabled = log.HasLog;
-        }
-        catch (IOException error)
-        {
-            this._logger.LogWarning(error, "diagnostic log not recorded");
-            Snackbars.Show(this._texts["diagnostics.recordFailed"], error: true);
-        }
-    }
-
-    /// <summary>
-    /// Saves the export of the diagnostic log where the user picks; the outcome comes as a Snackbar
-    /// </summary>
-    /// <param name="log">The diagnostic log</param>
-    /// <param name="saver">Saves the export where the user picks</param>
-    /// <returns>A task that completes once the export is saved or failed</returns>
-    private async Task ExportAsync(DiagnosticLog log, DocumentSaver saver)
-    {
-        try
-        {
-            bool saved = await saver.SaveAsync(output =>
-            {
-                log.Export(output);
-                return Task.CompletedTask;
+                // The library reads every output and the audio policy: off the main thread
+                string dump = await Task.Run(AndroidLibrary.Dump);
+                await using StreamWriter writer = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true);
+                await writer.WriteAsync(dump);
             });
             if (saved)
                 Snackbars.Show(this._texts["diagnostics.exported"]);
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or OutputException)
         {
-            this._logger.LogWarning(error, "diagnostic log not exported");
+            this._logger.LogWarning(error, "dump not exported");
             Snackbars.Show(this._texts["diagnostics.exportFailed"], error: true);
         }
     }
@@ -389,9 +358,10 @@ public sealed class DiagnosticsPage : AppPage
                         this._specs.Add(SpecRow(item.Key, item.Value));
                 }
             }
-            catch (OutputException)
+            catch (OutputException error)
             {
                 // The output left with its device since the list was read: it shows again with the next list
+                this._logger.LogDebug("specifications of {Output} not read: {Error}", this._chosen.Value.Output.Id, error.Message);
                 this._specs.Clear();
             }
         }

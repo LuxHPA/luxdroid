@@ -230,6 +230,7 @@ public sealed class LuxDroidPlayer
                 this.OutputOpenChanged?.Invoke();
             };
             this._player = started;
+            this._log.Attach(started);
             this._remote = config.EmbedderRemote;
             this._release = config.OutputRelease;
             this.Volume = volume;
@@ -351,8 +352,11 @@ public sealed class LuxDroidPlayer
         config.Android.Name = $"LuxDroid · {setup.Driver.Name}";
         config.Android.MaxRate = setup.MaxRate;
         plan.Configure(config, setup.Dsd, setup.DsdDelayMs);
+        // The player and the app log at debug until LuxDSP sets the level of the player
         foreach (LogComponent component in Enum.GetValues<LogComponent>())
-            config.Logs[component] = setup.LogLevel;
+            config.Logs[component] = LuxHPA.Output.LogLevel.Debug;
+        this._log.SetLevel(LuxHPA.Output.LogLevel.Debug);
+        config.LogLevelChanged = this._log.SetLevel;
         this._logger.LogInformation(
             "player {Id} ({Name}) on {Output} with {Driver}, LuxDSP {Address}, audio buffer {Bytes} bytes", this.PlayerId,
             setup.Name, setup.Output.Name, setup.Driver.Name, config.Middleware, setup.OutputBufferBytes);
@@ -403,28 +407,20 @@ public sealed class LuxDroidPlayer
     }
 
     /// <summary>
-    /// Writes a line of the player to the log of the app. The player forwards the lines of the output library, which
-    /// the library already wrote to logcat: they go to the file only, while it records.
+    /// Writes a line of the player to logcat. The lines of the app and of the output library come back from the
+    /// player too: the app and the library wrote them to logcat already.
     /// </summary>
     /// <param name="record">The line</param>
     private void Forward(LogRecord record)
     {
-        bool outputLibrary = record.Component == LogRecord.OutputLibrary;
-        string text;
-
-        if (outputLibrary && !this._log.IsRecording)
+        if (record.Component == LogRecord.OutputLibrary || record.Component == DiagnosticLog.COMPONENT)
             return;
-        text = string.IsNullOrEmpty(record.Function)
-            ? $"{record.Component}: {record.Message}"
-            : $"{record.Component}: {record.Function}:{record.Line} {record.Message}";
-        if (outputLibrary)
-        {
-            this._log.WriteOutputLibrary("luxplayer", DiagnosticLog.Level(record.Level), text);
-        }
-        else
-        {
-            this._log.Write("luxplayer", DiagnosticLog.Level(record.Level), text);
-        }
+        this._log.WriteLogcat(
+            "luxplayer",
+            DiagnosticLog.Level(record.Level),
+            string.IsNullOrEmpty(record.Function)
+                ? $"{record.Component}: {record.Message}"
+                : $"{record.Component}: {record.Function}:{record.Line} {record.Message}");
     }
 
     /// <summary>
@@ -457,6 +453,8 @@ public sealed class LuxDroidPlayer
 
         this.Rejection = this._player.Rejection;
         this._player = null;
+        this._log.Attach(null);
+        this._log.SetLevel(LuxHPA.Output.LogLevel.Debug);
         this._remote = null;
         this._release = null;
         this.Volume = null;

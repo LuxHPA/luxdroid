@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
 using System.Globalization;
 
@@ -170,14 +169,13 @@ public sealed class AppSettingsStore
     }
 
     /// <summary>
-    /// Saves name, buffer, log and theme
+    /// Saves name, buffer and theme
     /// </summary>
     /// <param name="value">The advanced settings</param>
     public void Save(AdvancedSettings value)
     {
         this._preferences.Set(Keys.PLAYER_NAME, value.PlayerName);
         this._preferences.Set(Keys.OUTPUT_BUFFER_KB, value.OutputBufferKb);
-        this._preferences.Set(Keys.LOG_LEVEL, value.LogLevel.ToString());
         this._preferences.Set(Keys.THEME, value.Theme.ToString());
         this.Advanced = value;
         this.Changed?.Invoke();
@@ -292,7 +290,7 @@ public sealed class AppSettingsStore
     }
 
     /// <summary>
-    /// Reads the saved name, buffer, log and theme
+    /// Reads the saved name, buffer and theme
     /// </summary>
     /// <param name="preferences">The preferences of the app</param>
     /// <returns>The advanced settings</returns>
@@ -303,7 +301,6 @@ public sealed class AppSettingsStore
         return new AdvancedSettings(
             preferences.Get(Keys.PLAYER_NAME, advanced.PlayerName),
             preferences.Get(Keys.OUTPUT_BUFFER_KB, advanced.OutputBufferKb),
-            Enum.Parse<LogLevel>(preferences.Get(Keys.LOG_LEVEL, advanced.LogLevel.ToString())),
             Enum.Parse<ThemeSetting>(preferences.Get(Keys.THEME, advanced.Theme.ToString())));
     }
 
@@ -555,11 +552,6 @@ public sealed class AppSettingsStore
         /// The audio buffer of the player, in KB
         /// </summary>
         public const string OUTPUT_BUFFER_KB = "outputBufferKb";
-
-        /// <summary>
-        /// The log level of the player
-        /// </summary>
-        public const string LOG_LEVEL = "logLevel";
 
         /// <summary>
         /// The theme of the app
