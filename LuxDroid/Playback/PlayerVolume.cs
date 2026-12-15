@@ -324,7 +324,7 @@ public sealed class PlayerVolume
                 this._held = null;
                 this._muted = true;
                 this.Embedder.Set(0, 0);
-                this._logger.LogInformation("music server gain 0: muted at step {Step} of {Count}", current.Value, this._steps.Count);
+                this._logger.LogDebug("music server gain 0: muted at step {Step} of {Count}", current.Value, this._steps.Count);
                 followed = current;
             }
             else if (current is not null)
@@ -338,13 +338,13 @@ public sealed class PlayerVolume
                 // The music server shows what plays: LuxDSP marks the volume reported back, which does not return here
                 if (held != volume)
                     this.Embedder.Report(held);
-                this._logger.LogInformation("music server volume {Volume}: volume {Held}, {Db:F2} dB, at step {Step} of {Count}", volume, held, this._steps.Db(held), this._step, this._steps.Count);
+                this._logger.LogDebug("music server volume {Volume}: volume {Held}, {Db:F2} dB, at step {Step} of {Count}", volume, held, this._steps.Db(held), this._step, this._steps.Count);
                 followed = this._step;
             }
         }
         if (followed is null)
         {
-            this._logger.LogInformation("music server volume {Volume}, gain {Gain}: to the music volume of Android", volume, silent ? "0" : "above 0");
+            this._logger.LogDebug("music server volume {Volume}, gain {Gain}: to the music volume of Android", volume, silent ? "0" : "above 0");
             this.MusicAsked?.Invoke(silent ? null : volume);
             return;
         }
@@ -367,7 +367,7 @@ public sealed class PlayerVolume
         this._held = null;
         this._muted = false;
         this.Embedder.Set(gain, gain);
-        this._logger.LogInformation("{Cause}: step {Step} of {Count}, volume {Volume}, {Db:F2} dB", cause, target, this._steps.Count, volume, this._steps.Db(volume));
+        this._logger.LogDebug("{Cause}: step {Step} of {Count}, volume {Volume}, {Db:F2} dB", cause, target, this._steps.Count, volume, this._steps.Db(volume));
     }
 
     /// <summary>

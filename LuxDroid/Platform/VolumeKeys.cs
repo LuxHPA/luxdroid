@@ -217,7 +217,7 @@ internal sealed class VolumeKeys
         if (!this._alignedIndex.HasValue)
             return;
         index = this.Scale().IndexOf(volume);
-        this._logger.LogInformation("music server volume {Volume}: music volume of Android at index {Index}", volume?.ToString() ?? "muted", index);
+        this._logger.LogDebug("music server volume {Volume}: music volume of Android at index {Index}", volume?.ToString() ?? "muted", index);
         if (index == this._alignedIndex.Value)
             return;
         this._askedIndex = index;
