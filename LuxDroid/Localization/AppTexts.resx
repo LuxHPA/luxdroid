@@ -26,9 +26,12 @@
   <data name="behavior.stopOnTaskRemoval" xml:space="preserve"><value>Stop when removed from recents</value></data>
   <data name="car.favorite" xml:space="preserve"><value>Favorite</value></data>
   <data name="car.openApp" xml:space="preserve"><value>Open LuxDroid</value></data>
-  <data name="car.repeat" xml:space="preserve"><value>Repeat</value></data>
+  <data name="car.repeatAll" xml:space="preserve"><value>Repeat all</value></data>
+  <data name="car.repeatOff" xml:space="preserve"><value>Repeat off</value></data>
+  <data name="car.repeatOne" xml:space="preserve"><value>Repeat one</value></data>
   <data name="car.servicesAndRadio" xml:space="preserve"><value>Services and Radio</value></data>
-  <data name="car.shuffle" xml:space="preserve"><value>Shuffle</value></data>
+  <data name="car.shuffleOff" xml:space="preserve"><value>Shuffle off</value></data>
+  <data name="car.shuffleOn" xml:space="preserve"><value>Shuffle on</value></data>
   <data name="common.back" xml:space="preserve"><value>Back</value></data>
   <data name="common.cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="common.continue" xml:space="preserve"><value>Continue</value></data>

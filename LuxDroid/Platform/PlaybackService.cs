@@ -1279,10 +1279,10 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                 return;
             switch (action)
             {
-                case SessionPublisher.ACTION_SHUFFLE:
+                case SessionPublisher.ACTION_SHUFFLE_OFF or SessionPublisher.ACTION_SHUFFLE_ON:
                     _ = this._owner.SendAsync(feed!, new PlayerCommand.SetShuffle(!snapshot.Player.Shuffle));
                     break;
-                case SessionPublisher.ACTION_REPEAT:
+                case SessionPublisher.ACTION_REPEAT_OFF or SessionPublisher.ACTION_REPEAT_ALL or SessionPublisher.ACTION_REPEAT_ONE:
                     _ = this._owner.SendAsync(feed!, new PlayerCommand.SetRepeat(snapshot.Player.Repeat switch
                     {
                         RepeatMode.Off => RepeatMode.All,

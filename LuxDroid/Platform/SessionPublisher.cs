@@ -33,14 +33,31 @@ internal sealed class SessionPublisher
     #region Constants
 
     /// <summary>
-    /// The custom action that turns shuffle on or off
+    /// The custom action that turns shuffle on, shown while it is off. Every state has its own action, so the car
+    /// draws the icon of the state again
     /// </summary>
-    internal const string ACTION_SHUFFLE = "io.github.luxhpa.luxdroid.SHUFFLE";
+    internal const string ACTION_SHUFFLE_OFF = "io.github.luxhpa.luxdroid.SHUFFLE_OFF";
 
     /// <summary>
-    /// The custom action that moves to the next repeat mode
+    /// The custom action that turns shuffle off, shown while it is on
     /// </summary>
-    internal const string ACTION_REPEAT = "io.github.luxhpa.luxdroid.REPEAT";
+    internal const string ACTION_SHUFFLE_ON = "io.github.luxhpa.luxdroid.SHUFFLE_ON";
+
+    /// <summary>
+    /// The custom action that moves to the next repeat mode, shown while repeat is off. Every mode has its own action,
+    /// so the car draws the icon of the mode again
+    /// </summary>
+    internal const string ACTION_REPEAT_OFF = "io.github.luxhpa.luxdroid.REPEAT_OFF";
+
+    /// <summary>
+    /// The custom action that moves to the next repeat mode, shown while the whole queue repeats
+    /// </summary>
+    internal const string ACTION_REPEAT_ALL = "io.github.luxhpa.luxdroid.REPEAT_ALL";
+
+    /// <summary>
+    /// The custom action that moves to the next repeat mode, shown while the track repeats
+    /// </summary>
+    internal const string ACTION_REPEAT_ONE = "io.github.luxhpa.luxdroid.REPEAT_ONE";
 
     /// <summary>
     /// The custom action that adds the current track to the favorites, or removes it
@@ -232,14 +249,16 @@ internal sealed class SessionPublisher
         state.SetState(code, (long)((track?.Position ?? 0) * 1000), speed, feed.ReceivedAt)!.SetActions(actions);
         if (snapshot.Queue.CurrentIndex.HasValue)
             state.SetActiveQueueItemId(snapshot.Queue.CurrentIndex.Value);
-        state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(
-            ACTION_SHUFFLE, this._texts["car.shuffle"], snapshot.Player.Shuffle ? Resource.Drawable.ic_shuffle_on : Resource.Drawable.ic_shuffle).Build());
-        state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT, this._texts["car.repeat"], snapshot.Player.Repeat switch
+        // The car draws the icons in one color: the icons of the off states carry their own transparency
+        state.AddCustomAction(snapshot.Player.Shuffle
+            ? new MediaPlaybackState.CustomAction.Builder(ACTION_SHUFFLE_ON, this._texts["car.shuffleOn"], Resource.Drawable.ic_car_shuffle_on).Build()
+            : new MediaPlaybackState.CustomAction.Builder(ACTION_SHUFFLE_OFF, this._texts["car.shuffleOff"], Resource.Drawable.ic_car_shuffle_off).Build());
+        state.AddCustomAction(snapshot.Player.Repeat switch
         {
-            RepeatMode.One => Resource.Drawable.ic_repeat_one_on,
-            RepeatMode.All => Resource.Drawable.ic_repeat_on,
-            _ => Resource.Drawable.ic_repeat,
-        }).Build());
+            RepeatMode.One => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_ONE, this._texts["car.repeatOne"], Resource.Drawable.ic_car_repeat_one).Build(),
+            RepeatMode.All => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_ALL, this._texts["car.repeatAll"], Resource.Drawable.ic_car_repeat_all).Build(),
+            _ => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_OFF, this._texts["car.repeatOff"], Resource.Drawable.ic_car_repeat_off).Build(),
+        });
         // The favorite, as the player of the app offers it: with the control of the music server, for a track that can be one
         if (snapshot.NowPlaying?.Favorite is not null && feed.Favorites)
         {
