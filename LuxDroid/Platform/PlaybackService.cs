@@ -3,6 +3,7 @@ using Android.Content;
 using Android.Content.PM;
 using Android.Media;
 using Android.Media.Session;
+using Android.Net;
 using Android.Net.Wifi;
 using Android.OS;
 using MediaSessionCompat = Android.Support.V4.Media.Session.MediaSessionCompat;
@@ -224,6 +225,11 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     private ProjectionWatch _projectionWatch = null!;
 
     /// <summary>
+    /// Follows the default network of the phone for the whole life of the service
+    /// </summary>
+    private NetworkWatch _networkWatch = null!;
+
+    /// <summary>
     /// Android Auto projects the phone on a car, as <see cref="_carConnection"/> tells it
     /// </summary>
     private bool _car;
@@ -338,6 +344,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         this._carConnection = new CarConnection(this).Type!;
         this._projectionWatch = new ProjectionWatch(this.OnCarConnection);
         this._carConnection.ObserveForever(this._projectionWatch);
+        this._networkWatch = new NetworkWatch(this._luxDroidPlayer.Reconnect);
+        ((ConnectivityManager)this.GetSystemService(ConnectivityService)!).RegisterDefaultNetworkCallback(this._networkWatch);
         this._logger.LogInformation("playback service created");
     }
 
@@ -402,6 +410,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             s_created = null;
         this._closing.Cancel();
         this._carConnection.RemoveObserver(this._projectionWatch);
+        ((ConnectivityManager)this.GetSystemService(ConnectivityService)!).UnregisterNetworkCallback(this._networkWatch);
         if (this._car)
         {
             this._car = false;
@@ -1306,6 +1315,48 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         public override void OnSkipToPrevious()
         {
             this._owner.Send(TransportCommand.Previous, new PlayerCommand.Previous());
+        }
+    }
+
+    /// <summary>
+    /// Asks for a reconnection when the default network becomes another one: the connection to LuxDSP went with the
+    /// network that was lost. The network known at the registration, and the same network back after a loss, ask for
+    /// none. With a VPN the default network is the tunnel, which stays across Wi-Fi and mobile data.
+    /// </summary>
+    private sealed class NetworkWatch : ConnectivityManager.NetworkCallback
+    {
+        /// <summary>
+        /// Asks the player to reconnect
+        /// </summary>
+        private readonly Action _reconnect;
+
+        /// <summary>
+        /// The handle of the last default network, null before the first
+        /// </summary>
+        private long? _network;
+
+        /// <summary>
+        /// Creates the callback
+        /// </summary>
+        /// <param name="reconnect">Asks the player to reconnect</param>
+        public NetworkWatch(Action reconnect)
+        {
+            this._reconnect = reconnect;
+        }
+
+        /// <summary>
+        /// Takes the new default network, asking for a reconnection when it is another one
+        /// </summary>
+        /// <param name="network">The default network</param>
+        public override void OnAvailable(Network network)
+        {
+            long handle = network.NetworkHandle;
+            long? previous = this._network;
+
+            // The callbacks of a registration come one at a time
+            this._network = handle;
+            if (previous is not null && previous != handle)
+                this._reconnect();
         }
     }
 

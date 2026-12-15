@@ -261,6 +261,20 @@ public sealed class LuxDroidPlayer
     }
 
     /// <summary>
+    /// Has the running player give its connection to LuxDSP up and resume its session on a new one at once, as after
+    /// a change of network
+    /// </summary>
+    public void Reconnect()
+    {
+        EmbeddedPlayer? player = this._player;
+
+        if (player is null || player.Finished)
+            return;
+        this._logger.LogInformation("the network changed: the player reconnects");
+        player.Reconnect();
+    }
+
+    /// <summary>
     /// Presses the pause button of the remote of the player, which LMS takes without its web interface: it pauses LMS
     /// while it plays and resumes it while it is paused
     /// </summary>
