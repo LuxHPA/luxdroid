@@ -4,46 +4,29 @@ namespace LuxDroid.Core;
 
 /// <summary>
 /// The neutral volume, 0 to <see cref="ProtocolLimits.MaxVolume"/>, of each position of the music volume of Android,
-/// from its minimum: linear in dB between the lowest and the highest level where Android gives credible levels, in
-/// proportion to the positions otherwise. Each position takes the neutral volume its level reaches, rounded up, and a
-/// neutral volume takes back the highest position not above it, so that a position goes to its neutral volume and back
-/// to itself whenever the next position has a higher one
+/// from its minimum, in proportion to the positions. Each position takes its neutral volume rounded up, and a neutral
+/// volume takes back the highest position not above it, so that a position goes to its neutral volume and back to
+/// itself whenever the next position has a higher one
 /// </summary>
 public static class MusicVolumes
 {
     #region Public methods
 
     /// <summary>
-    /// The neutral volume of each position of the scale of <paramref name="levels"/>. With <paramref name="credible"/>
-    /// levels in dB, silence at null, a position goes from 0 at the lowest level to the top at the highest one, silence
-    /// at 0; levels that are not credible, or that span no range, go by position
+    /// The neutral volume of each position of a scale with <paramref name="positions"/> positions above its minimum:
+    /// position p of N takes ⌈p·100/N⌉, the minimum 0 and the maximum 100; a scale without positions above its minimum
+    /// takes 0
     /// </summary>
-    /// <param name="levels">The level of each position in dB, null for silence; or its position, from 0</param>
-    /// <param name="credible">Whether the levels are levels in dB</param>
-    /// <returns>The neutral volume of each position</returns>
-    public static int[] Of(IReadOnlyList<double?> levels, bool credible)
+    /// <param name="positions">How many positions the scale has above its minimum</param>
+    /// <returns>The neutral volume of each position, from the minimum</returns>
+    public static int[] Of(int positions)
     {
-        int[] volumes = new int[levels.Count];
-        double lowest = levels.Min() ?? 0.0;
-        double highest = levels[levels.Count - 1] ?? 0.0;
-        int last = Math.Max(levels.Count - 1, 1);
-        bool byLevel = credible && highest > lowest;
+        int[] volumes = new int[positions + 1];
+        int last = Math.Max(positions, 1);
 
-        for (int position = 0; position < levels.Count; position++)
-        {
-            if (byLevel)
-            {
-                double? level = levels[position];
-                volumes[position] = level.HasValue
-                    ? (int)Math.Clamp(Math.Ceiling((level.Value - lowest) / (highest - lowest) * ProtocolLimits.MaxVolume), 0, ProtocolLimits.MaxVolume)
-                    : 0;
-            }
-            else
-            {
-                // Integer arithmetic: 3 of 15 positions is exactly 20
-                volumes[position] = (position * ProtocolLimits.MaxVolume + last - 1) / last;
-            }
-        }
+        // Integer arithmetic: 3 of 15 positions is exactly 20
+        for (int position = 0; position <= positions; position++)
+            volumes[position] = (position * ProtocolLimits.MaxVolume + last - 1) / last;
         return volumes;
     }
 

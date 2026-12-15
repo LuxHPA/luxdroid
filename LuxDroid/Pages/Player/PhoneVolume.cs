@@ -16,12 +16,12 @@ namespace LuxDroid.Pages.Player;
 
 /// <summary>
 /// The volume of the player page. While the player of the phone runs on a driver of Android it is the music volume
-/// of Android, with the volume aligned to the music server or not: in dB where Android gives credible levels, by position
-/// otherwise, as before Android 9, which gives no level. While it runs on the USB driver without the volume aligned
-/// to the music server it is the steps of the player in dB, as the volume keys move them. The page sets the music volume at
-/// most one index below its maximum, and shows it muted only when the app muted it. Otherwise it is the volume of the
-/// player on the music server. A USB DAC with a fixed volume has a fixed volume, with no bar. Neighbouring positions with
-/// the same level are one position of the scale. Everything runs on the main thread.
+/// of Android, with the volume aligned to the music server or not, by position from its minimum, as the volume bar of
+/// the system shows it. While it runs on the USB driver without the volume aligned to the music server it is the steps
+/// of the player in dB, as the volume keys move them, where neighbouring steps with the same level are one position of
+/// the scale. The page sets the music volume at most one index below its maximum, and shows it muted only when the app
+/// muted it. Otherwise it is the volume of the player on the music server. A USB DAC with a fixed volume has a fixed
+/// volume, with no bar. Everything runs on the main thread.
 /// </summary>
 public sealed class PhoneVolume : IDisposable
 {
@@ -78,21 +78,15 @@ public sealed class PhoneVolume : IDisposable
     private Phone? _phone;
 
     /// <summary>
-    /// How many positions the music volume of Android has above its minimum, when the levels of <see cref="Volume"/>
-    /// are its positions; null while they are levels in dB
+    /// How many positions the music volume of Android has above its minimum, while the levels of <see cref="Volume"/>
+    /// are its positions; null otherwise
     /// </summary>
     private int? _positions;
 
     /// <summary>
-    /// The scale of the music volume on <see cref="_scaleDevice"/>, once read for the volume followed: it stays the same
-    /// while the player plays there
+    /// The scale of the music volume, once read for the volume followed
     /// </summary>
     private MusicScale? _scale;
-
-    /// <summary>
-    /// The output of the Android driver <see cref="_scale"/> was read on; null for the speaker
-    /// </summary>
-    private int? _scaleDevice;
 
     #endregion
 
@@ -138,7 +132,7 @@ public sealed class PhoneVolume : IDisposable
 
     /// <summary>
     /// The text of <paramref name="value"/>, a level of <see cref="Volume"/>: «7/15» for a position of the music
-    /// volume of Android, a level in dB otherwise
+    /// volume of Android, a level in dB for a step of the player or the volume of the music server
     /// </summary>
     /// <param name="value">The level</param>
     /// <param name="formats">The labels of numbers</param>
@@ -251,8 +245,7 @@ public sealed class PhoneVolume : IDisposable
 
     /// <summary>
     /// Reads the volume shown: a fixed volume; the steps of the player, each at its level; the music volume of
-    /// Android, each index at the level Android gives it on the output the player plays on, silence for minus
-    /// infinity, or at its position; or the volume of the player on the music server
+    /// Android, each index at its position from the minimum; or the volume of the player on the music server
     /// </summary>
     private void Refresh()
     {
@@ -272,53 +265,57 @@ public sealed class PhoneVolume : IDisposable
         else
         {
             uint? step = volume.Step;
-            ControlLevels control = step is not null ? StepLevels(volume, step.Value) : this.MusicLevels(volume);
-            VolumeBar bar = VolumeBar.Of(control.Levels, control.First, control.Current);
+            Control control = step is not null ? StepLevels(volume, step.Value) : this.MusicLevels(volume);
 
-            this._phone = new Phone(volume, control.Steps, bar.Indices);
-            this.Volume = new ServerVolume(VolumeKind.Absolute, bar.Level, bar.Scale, control.Muted);
+            this._phone = new Phone(volume, control.Steps, control.Indices);
+            this.Volume = new ServerVolume(VolumeKind.Absolute, control.Level, control.Scale, control.Muted);
         }
         this.Changed?.Invoke();
     }
 
     /// <summary>
-    /// The steps of the player, each at its level in dB
+    /// The steps of the player, each at its level in dB, neighbouring steps with the same level one position of the bar
     /// </summary>
     /// <param name="volume">The volume of the running player</param>
     /// <param name="step">The step set</param>
-    /// <returns>The positions of the control</returns>
-    private static ControlLevels StepLevels(Playback.PlayerVolume volume, uint step)
+    /// <returns>The control</returns>
+    private static Control StepLevels(Playback.PlayerVolume volume, uint step)
     {
         List<double?> levels = new List<double?>((int)volume.Count + 1);
+        VolumeBar bar;
 
         for (int index = 0; index <= (int)volume.Count; index++)
             levels.Add(volume.Db((uint)index));
-        return new ControlLevels(levels, 0, (int)step, volume.Muted, true);
+        bar = VolumeBar.Of(levels, 0, (int)step);
+        return new Control(bar.Indices, bar.Scale, bar.Level, volume.Muted, true);
     }
 
     /// <summary>
-    /// The music volume of Android on the output the player plays on, its scale read once for the volume followed;
-    /// a scale by position sets <see cref="_positions"/>. The mute of the app holds while the music volume is still
-    /// muted: an unmute given outside the app ends it.
+    /// The music volume of Android, each index at its position from the minimum, its scale read once for the volume
+    /// followed; it sets <see cref="_positions"/>. The mute of the app holds while the music volume is still muted: an
+    /// unmute given outside the app ends it.
     /// </summary>
     /// <param name="volume">The volume of the running player</param>
-    /// <returns>The positions of the control</returns>
-    private ControlLevels MusicLevels(Playback.PlayerVolume volume)
+    /// <returns>The control</returns>
+    private Control MusicLevels(Playback.PlayerVolume volume)
     {
-        int? device = this._player.Setup?.Driver.AndroidDevice;
         MusicScale scale;
+        int[] indices;
+        List<double?> positions;
         int current;
         bool muted = false;
 
-        if (this._scale is null || this._scaleDevice != device)
-        {
-            this._scale = VolumeKeys.ReadMusicScale(this._audio, device, this._logger);
-            this._scaleDevice = device;
-        }
+        this._scale ??= VolumeKeys.ReadMusicScale(this._audio, this._player.Setup?.Driver.AndroidDevice, this._logger);
         scale = this._scale.Value;
-        if (!scale.Credible)
-            this._positions = scale.Levels.Count - 1;
-        current = this._audio.GetStreamVolume(Stream.Music);
+        this._positions = scale.Positions;
+        indices = new int[scale.Positions + 1];
+        positions = new List<double?>(scale.Positions + 1);
+        for (int position = 0; position <= scale.Positions; position++)
+        {
+            indices[position] = scale.First + position;
+            positions.Add(position);
+        }
+        current = Math.Clamp(this._audio.GetStreamVolume(Stream.Music) - scale.First, 0, scale.Positions);
         if (this._audio.IsStreamMute(Stream.Music))
         {
             muted = volume.Muted;
@@ -327,7 +324,7 @@ public sealed class PhoneVolume : IDisposable
         {
             volume.Mute(false);
         }
-        return new ControlLevels(scale.Levels, scale.First, current, muted, false);
+        return new Control(indices, positions, current, muted, false);
     }
 
     #endregion
@@ -357,14 +354,14 @@ public sealed class PhoneVolume : IDisposable
     private sealed record Phone(Playback.PlayerVolume Player, bool Steps, int[] Indices);
 
     /// <summary>
-    /// The positions of the control of the volume of the phone
+    /// The control of the volume of the phone
     /// </summary>
-    /// <param name="Levels">The level of each position from the first one</param>
-    /// <param name="First">The first position</param>
-    /// <param name="Current">The position set</param>
+    /// <param name="Indices">The step, or the index of the music volume of Android, of each position of the bar</param>
+    /// <param name="Scale">The level of each position of the bar</param>
+    /// <param name="Level">The level of the position set</param>
     /// <param name="Muted">Whether the app muted the volume</param>
     /// <param name="Steps">Whether the positions are the steps of the player; otherwise they are the music volume of Android</param>
-    private sealed record ControlLevels(List<double?> Levels, int First, int Current, bool Muted, bool Steps);
+    private sealed record Control(int[] Indices, List<double?> Scale, double? Level, bool Muted, bool Steps);
 
     /// <summary>
     /// The volume of the route of media changed: Android tells it as soon as the music volume changes on the

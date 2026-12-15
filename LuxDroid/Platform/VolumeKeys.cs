@@ -1,4 +1,3 @@
-using System.Globalization;
 using Android.Content;
 using Android.Database;
 using Android.Media;
@@ -23,9 +22,8 @@ namespace LuxDroid.Platform;
 /// each change of the music volume, which the keys move on the phones that keep them from the session.
 /// Aligned to the music server, on the USB driver the session shows the step the player follows and the keys go on
 /// from it; on a driver of Android the music volume goes both ways as a neutral volume, through
-/// <see cref="MusicScale"/>: linear in dB where Android gives credible levels, otherwise in proportion to the
-/// positions, as before Android 9, which gives no level; never above the volume the music server asks for and never to
-/// the maximum. Main thread.
+/// <see cref="MusicScale"/>: in proportion to its positions, as the volume bar of the system shows them; never above
+/// the volume the music server asks for and never to the maximum. Main thread.
 /// </summary>
 internal sealed class VolumeKeys
 {
@@ -123,8 +121,7 @@ internal sealed class VolumeKeys
     private int? _askedIndex;
 
     /// <summary>
-    /// The scale of the music volume on <see cref="_device"/>, once read: it stays the same while the player plays
-    /// there
+    /// The scale of the music volume, once read
     /// </summary>
     private MusicScale? _scale;
 
@@ -228,49 +225,20 @@ internal sealed class VolumeKeys
     }
 
     /// <summary>
-    /// The music volume of Android on the output <paramref name="device"/>, the speaker when none, with the levels
-    /// Android gives; by position before Android 9, which gives neither levels nor a minimum other than 0
+    /// The music volume of Android, by position from its minimum to its maximum; its minimum is 0 before Android 9,
+    /// which gives none
     /// </summary>
     /// <param name="audio">The audio manager</param>
-    /// <param name="device">The output; null for the speaker</param>
-    /// <param name="logger">The log, which gets the levels Android gives and whether they are credible</param>
+    /// <param name="device">The output of the Android driver the player plays on, for the log</param>
+    /// <param name="logger">The log, which gets the output and the indexes</param>
     /// <returns>The scale of the music volume</returns>
     public static MusicScale ReadMusicScale(AudioManager audio, int? device, ILogger logger)
     {
         int maximum = audio.GetStreamMaxVolume(Stream.Music);
-        AudioDeviceType type = AudioDeviceType.BuiltinSpeaker;
-        int first;
-        List<double?> levels;
-        MusicScale scale;
+        int first = OperatingSystem.IsAndroidVersionAtLeast(28) ? audio.GetStreamMinVolume(Stream.Music) : 0;
 
-        if (!OperatingSystem.IsAndroidVersionAtLeast(28))
-        {
-            logger.LogInformation("music volume of Android: indexes 0 to {Maximum}, no levels before Android 9, by position", maximum);
-            return MusicScale.ByPosition(maximum + 1);
-        }
-        if (device is not null)
-        {
-            foreach (AudioDeviceInfo output in audio.GetDevices(GetDevicesTargets.Outputs) ?? [])
-            {
-                if (output.Id == device.Value)
-                {
-                    type = output.Type;
-                    break;
-                }
-            }
-        }
-        first = audio.GetStreamMinVolume(Stream.Music);
-        levels = new List<double?>(maximum - first + 1);
-        for (int index = first; index <= maximum; index++)
-        {
-            float db = audio.GetStreamVolumeDb(Stream.Music, index, (int)type);
-            levels.Add(float.IsFinite(db) ? db : null);
-        }
-        scale = MusicScale.OfLevels(first, levels);
-        logger.LogInformation("music volume of Android on {Type}: indexes {First} to {Maximum}, levels {Levels}, {Use}",
-            type, first, maximum, string.Join(' ', levels.Select(level => level?.ToString("R", CultureInfo.InvariantCulture) ?? "-inf")),
-            scale.Credible ? "in dB" : "not credible, by position");
-        return scale;
+        logger.LogInformation("music volume of Android on output {Device}: indexes {First} to {Maximum}, by position", device, first, maximum);
+        return new MusicScale(first, maximum - first);
     }
 
     /// <summary>
@@ -397,7 +365,7 @@ internal sealed class VolumeKeys
     }
 
     /// <summary>
-    /// The scale of the music volume on the output of the player, read once
+    /// The scale of the music volume, read once
     /// </summary>
     /// <returns>The scale of the music volume</returns>
     private MusicScale Scale()
