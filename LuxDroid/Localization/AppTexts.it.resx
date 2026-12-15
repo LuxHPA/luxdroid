@@ -4,10 +4,6 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
-  <data name="advanced.log.Debug" xml:space="preserve"><value>Debug</value></data>
-  <data name="advanced.log.Information" xml:space="preserve"><value>Info</value></data>
-  <data name="advanced.log.Warning" xml:space="preserve"><value>Avviso</value></data>
-  <data name="advanced.logLevel" xml:space="preserve"><value>Livello di log</value></data>
   <data name="advanced.outputBuffer" xml:space="preserve"><value>Buffer audio</value></data>
   <data name="advanced.playerName" xml:space="preserve"><value>Nome</value></data>
   <data name="advanced.theme" xml:space="preserve"><value>Tema</value></data>
@@ -65,22 +61,19 @@
   <data name="dac.format.PcmFloat" xml:space="preserve"><value>32-bit float</value></data>
   <data name="dac.nativeDsd" xml:space="preserve"><value>DSD nativo (HiBy, Cayin)</value></data>
   <data name="diagnostics.error" xml:space="preserve"><value>Errore: {0}</value></data>
-  <data name="diagnostics.export" xml:space="preserve"><value>Esporta il log diagnostico</value></data>
-  <data name="diagnostics.exported" xml:space="preserve"><value>Log diagnostico esportato</value></data>
+  <data name="diagnostics.export" xml:space="preserve"><value>Esporta il dump</value></data>
+  <data name="diagnostics.exported" xml:space="preserve"><value>Dump esportato</value></data>
   <data name="diagnostics.exportFailed" xml:space="preserve"><value>Esportazione non riuscita</value></data>
   <data name="diagnostics.hardwareVolume" xml:space="preserve"><value>Volume hardware: {0}</value></data>
   <data name="diagnostics.hardwareVolumeAbsent" xml:space="preserve"><value>solo muto</value></data>
   <data name="diagnostics.hardwareVolumeDb" xml:space="preserve"><value>{0:F2} dB</value></data>
   <data name="diagnostics.hardwareVolumeUnreadable" xml:space="preserve"><value>non leggibile</value></data>
-  <data name="diagnostics.log" xml:space="preserve"><value>Log diagnostico</value></data>
   <data name="diagnostics.mute" xml:space="preserve"><value>Muto</value></data>
   <data name="diagnostics.noOutputChosen" xml:space="preserve"><value>Nessuna uscita scelta</value></data>
   <data name="diagnostics.play" xml:space="preserve"><value>Riproduci</value></data>
   <data name="diagnostics.playerRunning" xml:space="preserve"><value>Ferma il player del telefono per la prova</value></data>
   <data name="diagnostics.playTest" xml:space="preserve"><value>Prova di riproduzione</value></data>
   <data name="diagnostics.position" xml:space="preserve"><value>{0} · {1:F1} / {2:F1} s</value></data>
-  <data name="diagnostics.record" xml:space="preserve"><value>Registra il log diagnostico</value></data>
-  <data name="diagnostics.recordFailed" xml:space="preserve"><value>Registrazione non avviata</value></data>
   <data name="diagnostics.repeat" xml:space="preserve"><value>Ripeti fino all'arresto</value></data>
   <data name="diagnostics.specifications" xml:space="preserve"><value>Specifiche</value></data>
   <data name="diagnostics.status.Failed" xml:space="preserve"><value>Non riuscita</value></data>
