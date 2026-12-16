@@ -63,6 +63,7 @@
     <ProjectReference Include="..\..\luxoutput\LuxHPA.Output\LuxHPA.Output.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
     <ProjectReference Include="..\..\luxplayer\LuxHPA.Player\LuxHPA.Player.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
     <ProjectReference Include="..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
+    <ProjectReference Include="..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
     <ProjectReference Include="..\LuxDroid.Core\LuxDroid.Core.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
   </ItemGroup>
 
@@ -109,6 +110,45 @@
       <_LuxTestFile Include="$(LuxTestFilesDirectory)*" />
       <AndroidAsset Include="@(_LuxTestFile)" LogicalName="testfiles/%(_LuxTestFile.Filename)%(_LuxTestFile.Extension)" />
       <FileWrites Include="@(_LuxTestFile)" />
+    </ItemGroup>
+  </Target>
+
+  <PropertyGroup>
+    <!-- The design library of the luxdesign repository, cloned next to this one. -->
+    <LuxDesignDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..', 'luxdesign', 'LuxHPA.Design'))</LuxDesignDirectory>
+    <!-- Where the Android resources of the design library are written. -->
+    <LuxDesignResourcesDirectory>$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), luxdesign))</LuxDesignResourcesDirectory>
+  </PropertyGroup>
+
+  <!-- The fonts of the design library, with their license and the one of the Lucide icons next to them. -->
+  <ItemGroup>
+    <MauiFont Include="$(LuxDesignDirectory)Fonts\*.ttf" />
+    <AndroidAsset Include="$(LuxDesignDirectory)Fonts\OFL.txt" LogicalName="OFL.txt" />
+    <AndroidAsset Include="$(LuxDesignDirectory)Icons\lucide\LICENSE" LogicalName="LICENSE-lucide.txt" />
+  </ItemGroup>
+
+  <!-- The generator of the Android resources of the design library runs on the host, like the one of the test files. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\luxdesign\LuxHPA.Design.Generator\LuxHPA.Design.Generator.csproj" ReferenceOutputAssembly="false" OutputItemType="LuxDesignGenerator"
+                      SetTargetFramework="TargetFramework=net10.0" AdditionalProperties="Configuration=Release"
+                      GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;Platform;PublishTrimmed;PublishAot" />
+  </ItemGroup>
+
+  <!-- Writes the colours and the drawables of the design system; they depend on the generator and on the design
+       library next to it, so they come out again when either changes. -->
+  <Target Name="GenerateLuxDesignResources" DependsOnTargets="ResolveProjectReferences"
+          Inputs="@(LuxDesignGenerator);@(LuxDesignGenerator->'%(RootDir)%(Directory)LuxHPA.Design.dll')"
+          Outputs="$(LuxDesignResourcesDirectory)values/lux_colors.xml">
+    <RemoveDir Directories="$(LuxDesignResourcesDirectory)" />
+    <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; &quot;@(LuxDesignGenerator)&quot; &quot;$(LuxDesignResourcesDirectory)&quot;" />
+  </Target>
+
+  <!-- Adds them as resources, before Android computes the paths of the resources and their ids. -->
+  <Target Name="AddLuxDesignResources" BeforeTargets="_ComputeAndroidResourcePaths" DependsOnTargets="GenerateLuxDesignResources">
+    <ItemGroup>
+      <_LuxDesignResource Include="$(LuxDesignResourcesDirectory)**\*.xml" />
+      <AndroidResource Include="@(_LuxDesignResource)" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+      <FileWrites Include="@(_LuxDesignResource)" />
     </ItemGroup>
   </Target>
 

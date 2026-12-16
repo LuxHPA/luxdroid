@@ -2,7 +2,7 @@
 # Builds the release APK of LuxDroid, signed with the release key, as <artifacts>/luxdroid.apk. <work> holds the
 # build. The version name is <version>, the version code major × 10000 + minor × 100 + patch.
 #
-# <sources> holds the clones of luxdroid, luxoutput, luxplayer, luxapi and luxprotocol side by side;
+# <sources> holds the clones of luxdroid, luxoutput, luxplayer, luxapi, luxprotocol and luxdesign side by side;
 # luxdroid/Directory.Build.local.props names the JDK, the Android SDK and NDK, and the Rust toolchain.
 #
 # Usage: deploy/package.sh <sources> <work> <artifacts> <version>
@@ -23,7 +23,7 @@ command -v dotnet >/dev/null || { echo "missing: dotnet" >&2; exit 1; }
 
 sources=$(cd "$1" && pwd)
 for library in luxdroid/LuxDroid.slnx luxoutput/LuxOutput.slnx luxplayer/LuxPlayer.slnx luxapi/LuxApi.slnx \
-  luxprotocol/LuxProtocol.slnx; do
+  luxprotocol/LuxProtocol.slnx luxdesign/LuxDesign.slnx; do
   [ -f "$sources/$library" ] || { echo "missing repository in $sources: $(dirname "$library")" >&2; exit 1; }
 done
 repo="$sources/luxdroid"
