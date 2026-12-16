@@ -5,9 +5,10 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The common states of an element without a background of its own: pressed, a veil of <c>text.1</c> at 9% that
-/// fades in and out in <c>motion.press</c>; focused from the keyboard, a ring of <c>accent</c> 2 dp wide.
-/// The ring stands at the edge of the element and the veil inside it, so neither needs room outside the bounds. The
-/// ripple of a background that Android or MAUI gives the element turns transparent, its fill kept.
+/// fades in and out in <c>motion.press</c>; focused from the keyboard, a ring of <c>accent</c> 2 dp wide, 3 dp out from
+/// the veil. Both stay within the bounds: a control keeps the room of the ring around its veil, and a row, whose veil
+/// fills it, has its ring at its edge. The ripple of a background that Android or MAUI gives the element turns
+/// transparent, its fill kept.
 /// </summary>
 public static class LuxStates
 {
@@ -19,9 +20,14 @@ public static class LuxStates
     private const float VEIL_ALPHA = 0.09f;
 
     /// <summary>
-    /// The gap between the ring and the veil of a control, as the offset of the ring from the drawing
+    /// The inset of the veil of a control from its bounds, the room of its focus ring
     /// </summary>
     private const double CONTROL_INSET = 4;
+
+    /// <summary>
+    /// The distance of the focus ring from the veil, in dp
+    /// </summary>
+    private const double FOCUS_OFFSET = 3;
 
     #endregion
 
@@ -89,7 +95,7 @@ public static class LuxStates
         ring.SetStroke(context.Px(LuxShape.StrokeLight), Natives.Native(Palette.Accent));
         ring.SetCornerRadius(context.Px(LuxShape.RadiusControl));
         states.AddState([Android.Resource.Attribute.StatePressed], new InsetDrawable(veil, pixels));
-        states.AddState([Android.Resource.Attribute.StateFocused], ring);
+        states.AddState([Android.Resource.Attribute.StateFocused], new InsetDrawable(ring, context.Px(Math.Max(0, inset - FOCUS_OFFSET))));
         states.SetEnterFadeDuration(duration);
         states.SetExitFadeDuration(duration);
         view.Foreground = states;

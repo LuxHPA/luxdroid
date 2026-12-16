@@ -471,7 +471,7 @@ public sealed class SignalPathSheet : ScrollView
         if (row.Key != PHONE_KEY)
         {
             rail.Add(new BoxView { WidthRequest = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Fill }
-                .Themed(BoxView.ColorProperty, Palette.Line));
+                .Themed(BoxView.ColorProperty, Palette.Rule));
         }
         rail.Add(node);
         return rail;
