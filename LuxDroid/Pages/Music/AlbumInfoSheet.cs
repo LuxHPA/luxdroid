@@ -24,11 +24,9 @@ public sealed class AlbumInfoSheet : ScrollView
     /// <param name="rows">The facts</param>
     private AlbumInfoSheet(string title, IEnumerable<AlbumFact> rows)
     {
-        VerticalStackLayout body = new VerticalStackLayout { Padding = new Thickness(16, 8, 16, 32), Spacing = 12 };
+        VerticalStackLayout body = new VerticalStackLayout { Spacing = 12 };
 
-        body.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center }
-            .Themed(BoxView.ColorProperty, Palette.Line));
-        body.Add(new Label { Text = title, Margin = new Thickness(0, 8, 0, 0) }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
+        body.Add(new Label { Text = title }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
         foreach (AlbumFact row in rows)
         {
             body.Add(new VerticalStackLayout

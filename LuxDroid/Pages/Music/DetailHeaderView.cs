@@ -40,7 +40,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// <summary>
     /// «Play now»
     /// </summary>
-    private readonly FilledButton _play;
+    private readonly Button _play;
 
     /// <summary>
     /// The «…» menu
@@ -72,14 +72,9 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this._cover = new MusicServerImage(images, COVER_SIDE, 12) { WidthRequest = COVER_SIDE, HeightRequest = COVER_SIDE, HorizontalOptions = LayoutOptions.Center };
         this._title.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1);
         this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
-        this._play = new FilledButton(header.PlayNowText)
-        {
-            ImageSource = Icons.Source(LuxIcons.Play),
-            HeightRequest = 40,
-            Padding = new Thickness(16, 0, 24, 0),
-            Command = new Command(() => _ = this._header.PlayNow?.Invoke()),
-        };
-        this._more = new IconButton(LuxIcons.More, 48, () => RowMenu.Show(this._more!, this._header.Actions));
+        this._play = new Button(header.PlayNowText) { Icon = LuxIcons.Play };
+        this._play.Clicked += (_, _) => _ = this._header.PlayNow?.Invoke();
+        this._more = new IconButton(LuxIcons.More, () => RowMenu.Show(this._more!, this._header.Actions));
         buttons.Add(this._play);
         buttons.Add(this._more);
         this.Add(this._cover);

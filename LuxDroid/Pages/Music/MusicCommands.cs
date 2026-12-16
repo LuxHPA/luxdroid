@@ -2,6 +2,7 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Server;
+using LuxDroid.Design;
 using LuxHPA.Api;
 
 namespace LuxDroid.Pages.Music;
@@ -80,7 +81,7 @@ public sealed class MusicCommands
         {
             await this._client.PlayAsync(this.PlayerId, new ItemPlay(itemRef, action, from), CancellationToken.None);
             if (action == ItemAction.PlayNext || action == ItemAction.AddToQueue)
-                Snackbars.Show(this._texts["music.played." + action].Value);
+                Snackbar.Show(this._texts["music.played." + action].Value);
         });
     }
 
@@ -152,9 +153,9 @@ public sealed class MusicCommands
 
         actions.Add(new RowAction(this._texts["player.renamePlaylist"], async () =>
         {
-            string? name = await TabsPage.Shown.FrontPage.DisplayPromptAsync(
-                this._texts["player.renamePlaylistTitle"], null, this._texts["player.renamePlaylist"], this._texts["common.cancel"],
-                this._texts["player.name"], initialValue: playlist.Name);
+            string? name = await PromptDialog.AskAsync(
+                this._texts["player.renamePlaylistTitle"], this._texts["player.name"], this._texts["player.renamePlaylist"], this._texts["common.cancel"],
+                playlist.Name);
             if (string.IsNullOrWhiteSpace(name))
                 return;
 
@@ -162,10 +163,10 @@ public sealed class MusicCommands
         }, 2));
         actions.Add(new RowAction(this._texts["player.deletePlaylist"], async () =>
         {
-            bool confirmed = await TabsPage.Shown.FrontPage.DisplayAlertAsync(
+            bool confirmed = await ConfirmDialog.AskAsync(
                 this._texts["player.deletePlaylistTitle", playlist.Name],
                 this._texts["player.deletePlaylistText", info.MusicServerName],
-                this._texts["player.deletePlaylist"], this._texts["common.cancel"]);
+                this._texts["player.deletePlaylist"], this._texts["common.cancel"], destructive: true);
             if (!confirmed)
                 return;
 
@@ -197,8 +198,8 @@ public sealed class MusicCommands
     /// <returns>A task that completes once the music server answered, or the name was not given</returns>
     public async Task CreatePlaylistAsync(Action created)
     {
-        string? name = await TabsPage.Shown.FrontPage.DisplayPromptAsync(
-            this._texts["player.newPlaylist"], null, this._texts["player.createPlaylist"], this._texts["common.cancel"], this._texts["player.name"]);
+        string? name = await PromptDialog.AskAsync(
+            this._texts["player.newPlaylist"], this._texts["player.name"], this._texts["player.createPlaylist"], this._texts["common.cancel"]);
 
         if (string.IsNullOrWhiteSpace(name))
             return;

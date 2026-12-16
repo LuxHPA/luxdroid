@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Design;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Player;
@@ -52,7 +53,7 @@ public sealed class HomePage : AppPage, IReloadable
     private readonly VerticalStackLayout _shelves = new VerticalStackLayout { Padding = new Thickness(0, 0, 0, 16) };
 
     /// <summary>
-    /// The spinner, the empty text or the failure, and Riprova, while no shelf shows
+    /// The loading thread, the empty state or the failure, and Riprova, while no shelf shows
     /// </summary>
     private readonly ListStatus _status;
 
@@ -215,6 +216,7 @@ public sealed class HomePage : AppPage, IReloadable
             return;
 
         this._status.Message = failure is null ? this._texts["player.listEmpty"].Value : this._texts["player.browseFailed"].Value;
+        this._status.Cause = failure is null ? null : Snackbars.Cause(this._texts, failure);
         this._status.Retry = failure is not null;
     }
 

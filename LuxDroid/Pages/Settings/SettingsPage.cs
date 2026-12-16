@@ -4,6 +4,7 @@ using LuxDroid.Localization;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxDroid.Settings;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -115,7 +116,7 @@ public sealed class SettingsPage : AppPage
         this._settings = settings;
         this._host = host;
         this._server = server;
-        this._access = new FilledButton(texts["output.requestAccess"]);
+        this._access = new Button(texts["output.requestAccess"]);
         this._access.Clicked += (_, _) => this._host.RequestDacAccess();
         // The switch shows whether the player runs, and turns while a start is under way: only a change away from
         // what the state shows is a choice of the user
@@ -125,7 +126,7 @@ public sealed class SettingsPage : AppPage
                 return;
             await (change.Value ? this._host.StartAsync() : this._host.StopAsync());
         };
-        this._player = new SettingsRow(texts["settings.phonePlayer"], () => Task.CompletedTask, new Grid { Children = { this._running, this._access } });
+        this._player = new SettingsRow(texts["settings.phonePlayer"], new Grid { Children = { this._running, this._access } });
         this._source = this.Opens<SourcePage>(texts["settings.source"], services);
         this._output = this.Opens<OutputPage>(texts["settings.output"], services);
         this._volume = this.Opens<VolumePage>(texts["settings.volume"], services);
@@ -139,15 +140,15 @@ public sealed class SettingsPage : AppPage
             {
                 Children =
                 {
-                    new ContentView { Padding = new Thickness(16, 0), Content = FormLook.Group(texts["settings.phone"]) },
+                    new GroupHeader(texts["settings.phone"]) { AmongRows = true },
                     this._player, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
-                    new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE)),
+                    new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE), SettingsRowEnd.Outside),
                     this.Opens<DiagnosticsPage>(texts["diagnostics.title"], services),
                     new SettingsRow(texts["settings.exit"], () =>
                     {
                         this._host.Exit();
                         return Task.CompletedTask;
-                    }),
+                    }, SettingsRowEnd.Nothing),
                 },
             },
         };
@@ -225,6 +226,7 @@ public sealed class SettingsPage : AppPage
             PlayerState.Paused => this._texts["status.paused"],
             _ => this._texts["status.idle"],
         };
+        this._player.Waiting = state.State is PlayerState.WaitingForOutput or PlayerState.WaitingForAccess or PlayerState.WaitingForLocalNetwork;
         this._running.IsVisible = state.Action != PlayerAction.RequestAccess;
         this._running.IsEnabled = state.Action == PlayerAction.Start || state.Action == PlayerAction.Stop;
         this._running.IsToggled = state.Action == PlayerAction.Stop;

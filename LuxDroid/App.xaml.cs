@@ -51,7 +51,7 @@ public partial class App : Application
         };
         texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         services.GetRequiredService<LuxDroidHost>().Message += message => MainThread.BeginInvokeOnMainThread(
-            () => Snackbars.Show(
+            () => Snackbar.Show(
                 message.Kind switch
                 {
                     PlayerMessageKind.StartFailed => texts["player.startFailed", message.Text],

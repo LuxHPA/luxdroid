@@ -3,6 +3,7 @@ using LuxDroid.Localization;
 using LuxDroid.Settings;
 using LuxDroid.Theme;
 using System.Text;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -21,12 +22,12 @@ public sealed class AdvancedPage : SettingsFormPage
     /// <summary>
     /// The audio buffer of the player, in MB
     /// </summary>
-    private readonly ChoiceField<long> _outputBuffer;
+    private readonly Select<long> _outputBuffer;
 
     /// <summary>
     /// The theme of the app
     /// </summary>
-    private readonly ChoiceField<ThemeSetting> _theme;
+    private readonly Select<ThemeSetting> _theme;
 
     #endregion
 
@@ -46,10 +47,10 @@ public sealed class AdvancedPage : SettingsFormPage
         foreach (long mb in AdvancedSettings.OutputBuffersMb)
             buffers.Add(new Choice<long>(mb, texts["common.megabytes", mb]));
         // A buffer saved outside the choices shows as the nearest one
-        this._outputBuffer = new ChoiceField<long>(
+        this._outputBuffer = new Select<long>(
             texts["advanced.outputBuffer"], buffers,
             AdvancedSettings.OutputBuffersMb.MinBy(mb => Math.Abs(mb * AdvancedSettings.KB - advanced.OutputBufferKb)));
-        this._theme = new ChoiceField<ThemeSetting>(texts["advanced.theme"], this.Choices(Enum.GetValues<ThemeSetting>(), "advanced.theme."), advanced.Theme);
+        this._theme = new Select<ThemeSetting>(texts["advanced.theme"], this.Choices(Enum.GetValues<ThemeSetting>(), "advanced.theme."), advanced.Theme);
         this.AddFields(this._playerName, this._outputBuffer, this._theme);
     }
 

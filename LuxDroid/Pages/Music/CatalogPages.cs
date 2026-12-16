@@ -91,7 +91,7 @@ public sealed class CatalogPages
     }
 
     /// <summary>
-    /// Opens the top of a catalog: the favorites, a service or the radio, without a search box, as the tab Search
+    /// Opens the top of a catalog: the favorites, a service or the radio, without a search field, as the tab Search
     /// searches the services merged in the library
     /// </summary>
     /// <param name="title">The title</param>

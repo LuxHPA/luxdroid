@@ -117,6 +117,11 @@ public static class Palette
     public static readonly ThemeColor Error = ThemeColor.Of(LuxColors.Error);
 
     /// <summary>
+    /// <c>on-error</c>: text on <see cref="Error"/>
+    /// </summary>
+    public static readonly ThemeColor OnError = ThemeColor.Of(LuxColors.OnError);
+
+    /// <summary>
     /// <c>warning</c>: reconnection and warnings
     /// </summary>
     public static readonly ThemeColor Warning = ThemeColor.Of(LuxColors.Warning);
@@ -125,6 +130,11 @@ public static class Palette
     /// <c>good</c>: a player that plays
     /// </summary>
     public static readonly ThemeColor Good = ThemeColor.Of(LuxColors.Good);
+
+    /// <summary>
+    /// <c>scrim</c>: the veil behind sheets and dialogs
+    /// </summary>
+    public static readonly ThemeColor Scrim = ThemeColor.Of(LuxColors.Scrim);
 
     #endregion
 

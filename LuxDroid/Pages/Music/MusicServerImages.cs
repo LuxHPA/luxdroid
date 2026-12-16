@@ -1,5 +1,6 @@
 using Android.Graphics;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Design;
 using LuxDroid.Server;
 using System.Security.Cryptography;
 using System.Text;

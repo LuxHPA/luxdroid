@@ -2,6 +2,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Settings;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -15,22 +16,22 @@ public sealed class UsbPage : SettingsFormPage
     /// <summary>
     /// The audio queued ahead of the DAC
     /// </summary>
-    private readonly ChoiceField<UsbBuffer> _buffer;
+    private readonly Select<UsbBuffer> _buffer;
 
     /// <summary>
     /// The bus speed of a device whose speed the kernel does not report
     /// </summary>
-    private readonly ChoiceField<UsbBusSpeed> _busSpeed;
+    private readonly Select<UsbBusSpeed> _busSpeed;
 
     /// <summary>
     /// How the queue is cut into URBs
     /// </summary>
-    private readonly ChoiceField<UsbPackets> _packets;
+    private readonly Select<UsbPackets> _packets;
 
     /// <summary>
     /// Whether the interfaces go idle at the end of a stream
     /// </summary>
-    private readonly SwitchField _releaseBandwidth;
+    private readonly ToggleRow _releaseBandwidth;
 
     #endregion
 
@@ -48,8 +49,8 @@ public sealed class UsbPage : SettingsFormPage
         List<Choice<UsbBuffer>> buffers = new List<Choice<UsbBuffer>>();
         foreach (UsbBuffer option in UsbSettings.Buffers)
             buffers.Add(new Choice<UsbBuffer>(option, BufferLabel(texts, option)));
-        this._buffer = new ChoiceField<UsbBuffer>(texts["usb.buffer"], buffers, usb.Buffer);
-        this._busSpeed = new ChoiceField<UsbBusSpeed>(
+        this._buffer = new Select<UsbBuffer>(texts["usb.buffer"], buffers, usb.Buffer);
+        this._busSpeed = new Select<UsbBusSpeed>(
             texts["usb.busSpeed"],
             new List<Choice<UsbBusSpeed>>
             {
@@ -58,7 +59,7 @@ public sealed class UsbPage : SettingsFormPage
                 new Choice<UsbBusSpeed>(UsbBusSpeed.High, texts["usb.busHigh"]),
             },
             usb.BusSpeed);
-        this._packets = new ChoiceField<UsbPackets>(
+        this._packets = new Select<UsbPackets>(
             texts["usb.packets"],
             new List<Choice<UsbPackets>>
             {
@@ -68,7 +69,7 @@ public sealed class UsbPage : SettingsFormPage
                 new Choice<UsbPackets>(UsbPackets.Two, texts["usb.packetsTwo"]),
             },
             usb.Packets);
-        this._releaseBandwidth = new SwitchField(texts["usb.releaseBandwidth"], usb.ReleaseBandwidth);
+        this._releaseBandwidth = new ToggleRow(texts["usb.releaseBandwidth"], usb.ReleaseBandwidth);
         this.AddFields(this._buffer, this._busSpeed, this._packets, this._releaseBandwidth);
     }
 

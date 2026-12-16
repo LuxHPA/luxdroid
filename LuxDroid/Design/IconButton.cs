@@ -26,6 +26,16 @@ public sealed class IconButton : ImageButton
     #region Constructor
 
     /// <summary>
+    /// Creates the button, as large as the touch area: the icon 22, the states drawn on 40
+    /// </summary>
+    /// <param name="icon">The icon</param>
+    /// <param name="tapped">What a tap does</param>
+    public IconButton(LuxIcon icon, Action tapped)
+        : this(icon, LuxSizes.TouchMin, tapped)
+    {
+    }
+
+    /// <summary>
     /// Creates the button
     /// </summary>
     /// <param name="icon">The icon</param>

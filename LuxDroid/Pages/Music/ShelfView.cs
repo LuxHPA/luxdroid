@@ -90,7 +90,7 @@ public sealed class ShelfView : NativeView
     {
         Context android = context.Context!;
         LinearLayout shelf = new LinearLayout(android) { Orientation = Orientation.Vertical };
-        WideRow heading = new WideRow(android);
+        WideLayout heading = new WideLayout(android);
         TextView seeAll = android.Text(LuxType.BodyStrong);
         RecyclerView cards = new RecyclerView(android);
 

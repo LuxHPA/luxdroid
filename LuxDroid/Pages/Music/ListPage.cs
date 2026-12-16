@@ -35,11 +35,11 @@ public interface IReloadable
 
 /// <summary>
 /// A page of the music tabs: the bar of the app with the arrow, the title and the order of a list that offers more than
-/// one, the search box of a search, the heading of a detail, the rows a page of 100 at a time while scrolling, and the
+/// one, the search field of a search, the heading of a detail, the rows a page of 100 at a time while scrolling, and the
 /// track bar. In an editable list the rows move by dragging. A list of the library the music server indexes has the
 /// strip of the initial letters, read together with the first rows and shown with them: a letter already read scrolls
 /// to its row, another one reads the rows from it once the finger lifts, and the rows before are read a page at a time,
-/// then while scrolling up. Without rows the page shows the spinner while it reads, the empty text, or the failure with
+/// then while scrolling up. Without rows the page shows the loading thread while it reads, the empty state, or the failure with
 /// Riprova: under the heading of a detail, which shows the item from the start, otherwise over the list, as
 /// CollectionView of Android loses rows inserted while a footer view changes.
 /// </summary>
@@ -92,17 +92,17 @@ public sealed class ListPage : AppPage, IReloadable
     private readonly TrackBar _trackBar;
 
     /// <summary>
-    /// The spinner of the next page being read, at the end of the rows
+    /// The loading thread of the next page being read, at the end of the rows
     /// </summary>
-    private readonly Spinner _paging = new Spinner { Margin = new Thickness(24), IsVisible = false, VerticalOptions = LayoutOptions.End, HorizontalOptions = LayoutOptions.Center, InputTransparent = true };
+    private readonly LoadingThread _paging = new LoadingThread { IsVisible = false, VerticalOptions = LayoutOptions.End, InputTransparent = true };
 
     /// <summary>
-    /// The search box of a search, which reads only the matches of its text; null for a list that is not a search
+    /// The search field of a search, which reads only the matches of its text; null for a list that is not a search
     /// </summary>
-    private readonly SearchBox? _search;
+    private readonly SearchField? _search;
 
     /// <summary>
-    /// The spinner, the empty text or the failure, and Riprova, while there are no rows
+    /// The loading thread, the empty state or the failure, and Riprova, while there are no rows
     /// </summary>
     private readonly ListStatus _status;
 
@@ -194,7 +194,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (sort is not null && sort.Offered.Count > 1)
         {
             IconButton? order = null;
-            order = new IconButton(LuxIcons.Sort, 48, () => RowMenu.Show(order!, this.SortActions()));
+            order = new IconButton(LuxIcons.Sort, () => RowMenu.Show(order!, this.SortActions()));
             SemanticProperties.SetDescription(order, this._texts["music.sort"]);
             this.Bar.AddAction(order);
         }
@@ -203,7 +203,7 @@ public sealed class ListPage : AppPage, IReloadable
 
         if (search)
         {
-            this._search = new SearchBox(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
+            this._search = new SearchField(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
             grid.Add(new ContentView { Padding = new Thickness(16, 0, 16, 8), Content = this._search }, 0, 0);
         }
         grid.Add(this._list, 0, 1);
@@ -366,6 +366,7 @@ public sealed class ListPage : AppPage, IReloadable
                 throw;
 
             this._status.Message = this._items.Count == 0 ? this._texts["player.browseFailed"].Value : null;
+            this._status.Cause = Snackbars.Cause(this._texts, error);
             this._status.Retry = this._items.Count == 0;
             Snackbars.Failure(
                 this._texts, this._texts["player.browseFailed"], error, this._logger,
@@ -380,7 +381,7 @@ public sealed class ListPage : AppPage, IReloadable
 
     /// <summary>
     /// Starts the reading of a page: a fresh page stops the reading under way and empties the rows, and the strip of
-    /// the letters read again leaves with the rows it served; the spinner of the list, or the one of the next page,
+    /// the letters read again leaves with the rows it served; the loading thread of the list, or the one of the next page,
     /// shows until the page comes
     /// </summary>
     /// <param name="offset">The index in the list of the first row of the page</param>
@@ -457,7 +458,7 @@ public sealed class ListPage : AppPage, IReloadable
 
     /// <summary>
     /// Reads the page before the rows, after a jump to a letter, and puts it before them; the list keeps the rows in
-    /// view where they are. Only a list of the library jumps, and it has no search box, so the page is read without
+    /// view where they are. Only a list of the library jumps, and it has no search field, so the page is read without
     /// a text. A failure comes as a Snackbar with Riprova, and the page is not read again until then.
     /// </summary>
     private async Task LoadEarlierAsync()

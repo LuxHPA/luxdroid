@@ -7,7 +7,6 @@ using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Output;
 using System.Text;
-using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
@@ -54,17 +53,17 @@ public sealed class DiagnosticsPage : AppPage
     /// <summary>
     /// The output and the driver of the settings
     /// </summary>
-    private readonly Label _chosenOutput = FormLook.Title();
+    private readonly TextBlock _chosenOutput = new TextBlock();
 
     /// <summary>
     /// The test file to play
     /// </summary>
-    private readonly ChoiceField<string> _file;
+    private readonly Select<string> _file;
 
     /// <summary>
     /// Whether the test file plays in a loop
     /// </summary>
-    private readonly SwitchField _repeat;
+    private readonly ToggleRow _repeat;
 
     /// <summary>
     /// Starts the play test
@@ -72,19 +71,29 @@ public sealed class DiagnosticsPage : AppPage
     private readonly Button _play;
 
     /// <summary>
-    /// The progress of the play test, its underruns and its error
+    /// The progress of the play test
     /// </summary>
-    private readonly Label _playback = FormLook.Secondary();
+    private readonly Tag _progress = new Tag(string.Empty);
+
+    /// <summary>
+    /// The underruns of the play test, once it started
+    /// </summary>
+    private readonly Tag _underruns = new Tag(string.Empty);
+
+    /// <summary>
+    /// The error of the play test
+    /// </summary>
+    private readonly Tag _testError = new Tag(string.Empty) { Tone = TagTone.Error };
 
     /// <summary>
     /// The hardware volume of the USB DAC, while the play test plays on one that has it
     /// </summary>
-    private readonly VerticalStackLayout _volume = new VerticalStackLayout { Spacing = 8 };
+    private readonly VerticalStackLayout _volume = new VerticalStackLayout();
 
     /// <summary>
     /// The level of the hardware volume
     /// </summary>
-    private readonly Label _volumeLevel = FormLook.Title();
+    private readonly TextBlock _volumeLevel = new TextBlock();
 
     /// <summary>
     /// The hardware volume, in steps of the DAC from its lowest level
@@ -94,7 +103,7 @@ public sealed class DiagnosticsPage : AppPage
     /// <summary>
     /// The hardware mute
     /// </summary>
-    private readonly SwitchField _mute;
+    private readonly ToggleRow _mute;
 
     /// <summary>
     /// The log
@@ -154,10 +163,10 @@ public sealed class DiagnosticsPage : AppPage
         ILogger<DiagnosticsPage> logger)
         : base(texts, texts["diagnostics.title"])
     {
-        FilledButton export = new FilledButton(texts["diagnostics.export"]) { HorizontalOptions = LayoutOptions.Start };
+        Button export = new Button(texts["diagnostics.export"]) { Ghost = true };
         TestFile? testFile = host.TestFiles.FirstOrDefault(item => item.Id == host.TestState.FileId) ?? host.TestFiles.FirstOrDefault();
         List<Choice<string>> files = new List<Choice<string>>(host.TestFiles.Count);
-        FilledButton stop = new FilledButton(texts["diagnostics.stop"]);
+        Button stop = new Button(texts["diagnostics.stop"]);
         ScrollView scroll;
 
         this._texts = texts;
@@ -169,9 +178,9 @@ public sealed class DiagnosticsPage : AppPage
 
         foreach (TestFile item in host.TestFiles)
             files.Add(new Choice<string>(item.Id, item.Name));
-        this._file = new ChoiceField<string>(texts["diagnostics.testFile"], files, testFile?.Id!);
-        this._repeat = new SwitchField(texts["diagnostics.repeat"], false);
-        this._play = new FilledButton(texts["diagnostics.play"]);
+        this._file = new Select<string>(texts["diagnostics.testFile"], files, testFile?.Id!);
+        this._repeat = new ToggleRow(texts["diagnostics.repeat"], false);
+        this._play = new Button(texts["diagnostics.play"]);
         this._play.Clicked += (_, _) =>
         {
             TestFile? test = this._host.TestFiles.FirstOrDefault(item => item.Id == this._file.Value);
@@ -189,8 +198,8 @@ public sealed class DiagnosticsPage : AppPage
             if (hardware is not null && hardware.MinDb.HasValue && hardware.StepDb.HasValue)
                 this.RunCommand(texts["player.commandFailed"], () => this._host.SetTestVolume(hardware.MinDb.Value + Math.Round(this._volumeSlider.Value) * hardware.StepDb.Value));
         };
-        this._mute = new SwitchField(texts["diagnostics.mute"], false);
-        this._mute.Switch.Toggled += (_, change) =>
+        this._mute = new ToggleRow(texts["diagnostics.mute"], false);
+        this._mute.Control.Toggled += (_, change) =>
         {
             if (!this._showing)
                 this.RunCommand(texts["player.commandFailed"], () => this._host.SetTestMute(change.Value));
@@ -201,26 +210,21 @@ public sealed class DiagnosticsPage : AppPage
 
         scroll = new ScrollView
         {
-            Content = new VerticalStackLayout
+            Content = new FormColumn
             {
-                Padding = new Thickness(16),
-                Spacing = 12,
-                Children =
-                {
-                    FormLook.Group(texts["diagnostics.playTest"]),
-                    this._chosenOutput,
-                    this._file,
-                    this._repeat,
-                    new HorizontalStackLayout { Spacing = 8, Children = { this._play, stop } },
-                    this._playback,
-                    this._volume,
-                    FormLook.Group(texts["diagnostics.verification"]),
-                    this._verification,
-                    FormLook.Group(texts["diagnostics.specifications"]),
-                    this._specs,
-                    FormLook.Secondary(AndroidLibrary.Version()),
-                    export,
-                },
+                new GroupHeader(texts["diagnostics.playTest"]),
+                this._chosenOutput,
+                this._file,
+                this._repeat,
+                new ActionRow(this._play, stop),
+                new VerticalStackLayout { this._progress, this._underruns, this._testError },
+                this._volume,
+                new GroupHeader(texts["diagnostics.verification"]),
+                this._verification,
+                new GroupHeader(texts["diagnostics.specifications"]),
+                this._specs,
+                new TextBlock(AndroidLibrary.Version(), secondary: true),
+                new ActionRow(export),
             },
         };
         scroll.Scrolled += (_, scrolled) => this.Bar.Follow(scrolled.ScrollY);
@@ -275,34 +279,13 @@ public sealed class DiagnosticsPage : AppPage
                 await writer.WriteAsync(dump);
             });
             if (saved)
-                Snackbars.Show(this._texts["diagnostics.exported"]);
+                Snackbar.Show(this._texts["diagnostics.exported"]);
         }
         catch (Exception error) when (error is IOException or OutputException)
         {
             this._logger.LogWarning(error, "dump not exported");
-            Snackbars.Show(this._texts["diagnostics.exportFailed"], error: true);
+            Snackbar.Show(this._texts["diagnostics.exportFailed"], error: true);
         }
-    }
-
-    /// <summary>
-    /// A row of a name and its value, the value at the end
-    /// </summary>
-    /// <param name="name">The name</param>
-    /// <param name="value">The value</param>
-    /// <returns>The row</returns>
-    private static Grid SpecRow(string name, string value)
-    {
-        Grid row = new Grid
-        {
-            ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)],
-            ColumnSpacing = 16,
-            Padding = new Thickness(0, 6),
-        };
-
-        row.Add(FormLook.Secondary(name), 0);
-        row.Add(new Label { Text = value, HorizontalTextAlignment = TextAlignment.End }
-            .Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text1), 1);
-        return row;
     }
 
     /// <summary>
@@ -319,7 +302,7 @@ public sealed class DiagnosticsPage : AppPage
         catch (InvalidOperationException error)
         {
             this._logger.LogWarning(error, "play test command refused");
-            Snackbars.Show(refused, error: true);
+            Snackbar.Show(refused, error: true);
         }
     }
 
@@ -354,10 +337,9 @@ public sealed class DiagnosticsPage : AppPage
             {
                 foreach (SpecSection section in AndroidLibrary.Specs(this._chosen.Value.Output.Id))
                 {
-                    this._specs.Add(new Label { Text = section.Title, Margin = new Thickness(0, 12, 0, 2) }
-                        .Typed(LuxType.Label).Themed(Label.TextColorProperty, Palette.Text2));
+                    this._specs.Add(new GroupHeader(section.Title));
                     foreach (SpecItem item in section.Items)
-                        this._specs.Add(SpecRow(item.Key, item.Value));
+                        this._specs.Add(new KeyValue(item.Key, item.Value));
                 }
             }
             catch (OutputException error)
@@ -397,7 +379,7 @@ public sealed class DiagnosticsPage : AppPage
         HardwareVolume? hardware = test.Verification?.HardwareVolume;
 
         this._play.IsEnabled = this._chosen.HasValue && !this._chosen.Value.Driver.NeedsPermission && this._file.Picked;
-        this._playback.Text = this.Playback(test);
+        this.ShowPlayback(test);
         this._volume.IsVisible = test.Status == PlayTestStatus.Playing && hardware is not null && (hardware.HasVolume || hardware.HasMute);
         if (hardware is not null)
             this.ShowHardwareVolume(hardware);
@@ -409,40 +391,29 @@ public sealed class DiagnosticsPage : AppPage
             this._verification.Clear();
             if (test.Verification is not null)
             {
-                this._verification.Add(FormLook.Title(this._formats.Verification(test.Verification.Certainty)));
+                this._verification.Add(new TextBlock(this._formats.Verification(test.Verification.Certainty)));
                 foreach (SpecItem fact in test.Verification.Facts)
-                    this._verification.Add(SpecRow(fact.Key, fact.Value));
+                    this._verification.Add(new KeyValue(fact.Key, fact.Value));
                 foreach (string reason in test.Verification.Reasons)
-                    this._verification.Add(FormLook.Secondary("· " + reason));
+                    this._verification.Add(new TextBlock("· " + reason, secondary: true));
             }
         }
     }
 
     /// <summary>
-    /// The progress of the play test, its underruns once it started, and its error
+    /// Shows the progress of the play test, lit while it plays, its underruns once it started, and its error
     /// </summary>
     /// <param name="test">The play test</param>
-    /// <returns>The text</returns>
-    private string Playback(PlayTestState test)
+    private void ShowPlayback(PlayTestState test)
     {
-        StringBuilder playback = new StringBuilder();
-
-        playback.Append(this._texts["diagnostics.position", this._texts["diagnostics.status." + test.Status], test.PositionSeconds, test.DurationSeconds].Value);
-        if (test.Status != PlayTestStatus.Idle)
-        {
-            playback.Append('\n');
-            if (test.Underruns.HasValue)
-            {
-                playback.Append(this._texts["diagnostics.xruns", test.Underruns.Value].Value);
-            }
-            else
-            {
-                playback.Append(this._texts["diagnostics.xrunsNotReported"].Value);
-            }
-        }
-        if (test.Error is not null)
-            playback.Append('\n').Append(this._texts["diagnostics.error", test.Error].Value);
-        return playback.ToString();
+        this._progress.Text = this._texts["diagnostics.position", this._texts["diagnostics.status." + test.Status], test.PositionSeconds, test.DurationSeconds];
+        this._progress.Tone = test.Status == PlayTestStatus.Playing ? TagTone.On : TagTone.Plain;
+        this._underruns.IsVisible = test.Status != PlayTestStatus.Idle;
+        this._underruns.Text = test.Underruns.HasValue
+            ? this._texts["diagnostics.xruns", test.Underruns.Value]
+            : this._texts["diagnostics.xrunsNotReported"];
+        this._testError.IsVisible = test.Error is not null;
+        this._testError.Text = test.Error is null ? null : this._texts["diagnostics.error", test.Error].Value;
     }
 
     /// <summary>
@@ -478,7 +449,7 @@ public sealed class DiagnosticsPage : AppPage
             this._volumeSlider.Value = hardware.Db.HasValue ? Math.Round((hardware.Db.Value - hardware.MinDb.Value) / hardware.StepDb.Value) : 0;
         }
         this._mute.IsVisible = hardware.HasMute;
-        this._mute.Switch.IsToggled = hardware.Muted == true;
+        this._mute.Control.IsToggled = hardware.Muted == true;
         this._showing = false;
     }
 

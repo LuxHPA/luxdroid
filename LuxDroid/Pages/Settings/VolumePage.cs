@@ -5,6 +5,7 @@ using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Protocol;
 using System.Globalization;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -19,12 +20,12 @@ public sealed class VolumePage : SettingsFormPage
     /// <summary>
     /// Whether the volume steps align to the volume of the music server
     /// </summary>
-    private readonly SwitchField _align;
+    private readonly ToggleRow _align;
 
     /// <summary>
     /// The steps of the volume keys above the minimum
     /// </summary>
-    private readonly ChoiceField<int> _steps;
+    private readonly Select<int> _steps;
 
     /// <summary>
     /// The neutral volume of step 0
@@ -39,17 +40,17 @@ public sealed class VolumePage : SettingsFormPage
     /// <summary>
     /// Whether the player sets the volume with the control of the DAC; otherwise on the samples
     /// </summary>
-    private readonly ChoiceField<bool> _control;
+    private readonly Select<bool> _control;
 
     /// <summary>
     /// Whether a silent track on the speaker keeps the volume keys on the player
     /// </summary>
-    private readonly SwitchField _playSilence;
+    private readonly ToggleRow _playSilence;
 
     /// <summary>
     /// Whether each change of the music volume of Android moves the player one step
     /// </summary>
-    private readonly SwitchField _volumeFix;
+    private readonly ToggleRow _volumeFix;
 
     #endregion
 
@@ -65,19 +66,19 @@ public sealed class VolumePage : SettingsFormPage
         : base(texts, settings, texts["settings.volume"], null)
     {
         VolumeSettings volume = settings.Volume;
-        this._align = new SwitchField(texts["volume.align"], volume.AlignVolume);
+        this._align = new ToggleRow(texts["volume.align"], volume.AlignVolume);
         List<Choice<int>> steps = new List<Choice<int>>();
         foreach (int count in VolumeSettings.StepCounts)
             steps.Add(new Choice<int>(count, count.ToString(CultureInfo.CurrentCulture)));
-        this._steps = new ChoiceField<int>(texts["volume.steps"], steps, volume.Steps);
+        this._steps = new Select<int>(texts["volume.steps"], steps, volume.Steps);
         this._minVolume = new TextField(texts["volume.min"], volume.MinVolume.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
         this._maxVolume = new TextField(texts["volume.max"], volume.MaxVolume.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
-        this._control = new ChoiceField<bool>(
+        this._control = new Select<bool>(
             texts["volume.control"],
             new List<Choice<bool>> { new Choice<bool>(true, texts["volume.hardware"]), new Choice<bool>(false, texts["volume.software"]) },
             volume.HardwareVolume);
-        this._playSilence = new SwitchField(texts["volume.playSilence"], volume.PlaySilence);
-        this._volumeFix = new SwitchField(texts["volume.fix"], volume.VolumeFix);
+        this._playSilence = new ToggleRow(texts["volume.playSilence"], volume.PlaySilence);
+        this._volumeFix = new ToggleRow(texts["volume.fix"], volume.VolumeFix);
         // The fields left out keep their saved values
         if ((settings.Output.OutputId ?? AutomaticOutput.Pick(host.OutputList.Outputs())?.Output.Id) == OutputSettings.ANDROID_OUTPUT)
         {
@@ -85,7 +86,7 @@ public sealed class VolumePage : SettingsFormPage
         }
         else
         {
-            this.AddFields(this._align, this._steps, this._minVolume, this._maxVolume, this._control, this._playSilence, this._volumeFix);
+            this.AddFields(this._align, this._steps, new FieldPair(this._minVolume, this._maxVolume), this._control, this._playSilence, this._volumeFix);
         }
     }
 

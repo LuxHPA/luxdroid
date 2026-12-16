@@ -10,7 +10,7 @@ namespace LuxDroid.Pages.Music;
 
 /// <summary>
 /// The first pages of Library and Search, the shelves of Home, and the lists of the library they open in the tab in
-/// front. The library and its lists have no search box: the search is the tab Search.
+/// front. The library and its lists have no search field: the search is the tab Search.
 /// </summary>
 public sealed class LibraryPages
 {
@@ -200,7 +200,7 @@ public sealed class LibraryPages
     }
 
     /// <summary>
-    /// Opens the library: its fixed lists, without a search box, as the tab Search searches the library
+    /// Opens the library: its fixed lists, without a search field, as the tab Search searches the library
     /// </summary>
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenLibraryAsync()
@@ -222,7 +222,7 @@ public sealed class LibraryPages
     }
 
     /// <summary>
-    /// Opens Aggiunti di recente or Ascoltati di recente, without a search box
+    /// Opens Aggiunti di recente or Ascoltati di recente, without a search field
     /// </summary>
     /// <param name="title">The title</param>
     /// <param name="kind">The list of the library</param>
@@ -248,7 +248,7 @@ public sealed class LibraryPages
     }
 
     /// <summary>
-    /// Opens a list of the library, without a search box, as the tab Search searches the library. The playlists of a
+    /// Opens a list of the library, without a search field, as the tab Search searches the library. The playlists of a
     /// music server that edits them have «+» in the bar, which asks for the name of a new empty playlist and reads the
     /// list again. The artists, the albums and the genres of a music server that indexes them have the strip of the
     /// initial letters, read in the order chosen.
@@ -286,7 +286,7 @@ public sealed class LibraryPages
         // The button reads the page again once the playlist is created
         if (kind == "playlists" && this._server.Info is not null)
         {
-            create = new IconButton(LuxIcons.Add, 48, () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
+            create = new IconButton(LuxIcons.Add, () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
             SemanticProperties.SetDescription(create, this._texts["player.newPlaylist"]);
         }
         page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,

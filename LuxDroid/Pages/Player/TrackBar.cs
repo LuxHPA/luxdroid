@@ -147,7 +147,7 @@ public sealed class TrackBar : NativeView
     {
         Android.Content.Context android = context.Context!;
         Android.Widget.FrameLayout bar = new Android.Widget.FrameLayout(android);
-        WideRow row = new WideRow(android);
+        WideLayout row = new WideLayout(android);
         Android.Widget.LinearLayout texts = new Android.Widget.LinearLayout(android) { Orientation = Android.Widget.Orientation.Vertical };
         Android.Widget.FrameLayout play = new Android.Widget.FrameLayout(android);
         Android.Graphics.Drawables.GradientDrawable dot = new Android.Graphics.Drawables.GradientDrawable();

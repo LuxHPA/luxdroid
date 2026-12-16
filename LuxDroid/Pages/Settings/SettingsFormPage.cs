@@ -2,22 +2,28 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Settings;
 using System.Globalization;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
-/// A page of the settings: its fields, and at the bottom a filled button that saves them. A saved page closes with
-/// the Snackbar «Settings saved»; in the first run the button is «Continue» and the page goes on to the next
-/// one instead.
+/// A page of the settings: its fields in a column, and after the last one the button that saves them. Fields not
+/// valid show their error, and the message about them stands before the button. A saved page closes with the Snackbar
+/// «Settings saved»; in the first run the button is «Continue» and the page goes on to the next one instead.
 /// </summary>
 public abstract class SettingsFormPage : AppPage
 {
     #region Class fields
 
     /// <summary>
-    /// The fields of the page, in order
+    /// The fields of the page, in order, then the button
     /// </summary>
-    private readonly VerticalStackLayout _fields = new VerticalStackLayout { Spacing = 16, Padding = new Thickness(16) };
+    private readonly FormColumn _fields = new FormColumn();
+
+    /// <summary>
+    /// The button, with the message about the fields not valid
+    /// </summary>
+    private readonly SubmitRow _submit;
 
     /// <summary>
     /// In the first run, where «Continue» goes; null for a page of the settings
@@ -42,18 +48,13 @@ public abstract class SettingsFormPage : AppPage
         this.Texts = texts;
         this.Settings = settings;
         this._next = next;
-        FilledButton button = new FilledButton(next is null ? texts["common.save"] : texts["common.continue"])
-        {
-            Margin = new Thickness(16, 8, 16, 16),
-            HeightRequest = 48,
-        };
+        Button button = new Button(next is null ? texts["common.save"] : texts["common.continue"]);
         button.Clicked += async (_, _) => await this.SubmitAsync();
-        Grid page = new Grid { RowDefinitions = [new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)] };
+        this._submit = new SubmitRow(button);
+        this._fields.Add(this._submit);
         ScrollView scroll = new ScrollView { Content = this._fields };
         scroll.Scrolled += (_, scrolled) => this.Bar.Follow(scrolled.ScrollY);
-        page.Add(scroll);
-        page.Add(button, 0, 1);
-        this.Body = page;
+        this.Body = scroll;
     }
 
     #endregion
@@ -67,13 +68,13 @@ public abstract class SettingsFormPage : AppPage
     protected abstract bool Collect();
 
     /// <summary>
-    /// Adds <paramref name="fields"/> at the end of the page, in order
+    /// Adds <paramref name="fields"/> after the fields of the page, in order
     /// </summary>
     /// <param name="fields">The fields</param>
     protected void AddFields(params View[] fields)
     {
         foreach (View field in fields)
-            this._fields.Children.Add(field);
+            this._fields.Insert(this._fields.Count - 1, field);
     }
 
     /// <summary>
@@ -146,9 +147,10 @@ public abstract class SettingsFormPage : AppPage
     {
         if (!this.Collect())
         {
-            Snackbars.Show(this.Texts["common.invalid"], error: true);
+            this._submit.Message = this.Texts["common.invalid"];
             return;
         }
+        this._submit.Message = null;
 
         if (this._next is not null)
         {
@@ -156,7 +158,7 @@ public abstract class SettingsFormPage : AppPage
             return;
         }
 
-        Snackbars.Show(this.Texts["common.saved"]);
+        Snackbar.Show(this.Texts["common.saved"]);
         await this.Navigation.PopAsync();
     }
 

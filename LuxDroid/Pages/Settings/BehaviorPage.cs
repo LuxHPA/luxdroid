@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Settings;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -15,37 +16,37 @@ public sealed class BehaviorPage : SettingsFormPage
     /// <summary>
     /// Whether the app starts when Android starts it for a DAC just plugged in
     /// </summary>
-    private readonly SwitchField _startOnAttach;
+    private readonly ToggleRow _startOnAttach;
 
     /// <summary>
     /// Whether removing the app from the recent apps stops the player
     /// </summary>
-    private readonly SwitchField _stopOnTaskRemoval;
+    private readonly ToggleRow _stopOnTaskRemoval;
 
     /// <summary>
     /// What a call does to the music server
     /// </summary>
-    private readonly ChoiceField<OnCall> _onCall;
+    private readonly Select<OnCall> _onCall;
 
     /// <summary>
     /// What another app playing does to the music server
     /// </summary>
-    private readonly ChoiceField<OnOtherApp> _onOtherApp;
+    private readonly Select<OnOtherApp> _onOtherApp;
 
     /// <summary>
     /// Whether a call releases the USB DAC until it ends
     /// </summary>
-    private readonly SwitchField _releaseOnCall;
+    private readonly ToggleRow _releaseOnCall;
 
     /// <summary>
     /// Whether another app taking the audio focus releases the USB DAC
     /// </summary>
-    private readonly SwitchField _releaseOnOtherApp;
+    private readonly ToggleRow _releaseOnOtherApp;
 
     /// <summary>
     /// Whether the player gives its USB DAC to Android while the app is off the screen
     /// </summary>
-    private readonly SwitchField _releaseOnHome;
+    private readonly ToggleRow _releaseOnHome;
 
     #endregion
 
@@ -60,13 +61,13 @@ public sealed class BehaviorPage : SettingsFormPage
         : base(texts, settings, texts["settings.behavior"], null)
     {
         BehaviorSettings behavior = settings.Behavior;
-        this._startOnAttach = new SwitchField(texts["behavior.startOnAttach"], behavior.StartOnAttach);
-        this._stopOnTaskRemoval = new SwitchField(texts["behavior.stopOnTaskRemoval"], behavior.StopOnTaskRemoval);
-        this._onCall = new ChoiceField<OnCall>(texts["behavior.phoneCalls"], OnCallChoices(texts), behavior.OnCall);
-        this._onOtherApp = new ChoiceField<OnOtherApp>(texts["behavior.otherApps"], OnOtherAppChoices(texts), behavior.OnOtherApp);
-        this._releaseOnCall = new SwitchField(texts["behavior.releaseOnCall"], behavior.ReleaseOnCall);
-        this._releaseOnOtherApp = new SwitchField(texts["behavior.releaseOnOtherApp"], behavior.ReleaseOnOtherApp);
-        this._releaseOnHome = new SwitchField(texts["behavior.releaseOnHome"], behavior.ReleaseOnHome);
+        this._startOnAttach = new ToggleRow(texts["behavior.startOnAttach"], behavior.StartOnAttach);
+        this._stopOnTaskRemoval = new ToggleRow(texts["behavior.stopOnTaskRemoval"], behavior.StopOnTaskRemoval);
+        this._onCall = new Select<OnCall>(texts["behavior.phoneCalls"], OnCallChoices(texts), behavior.OnCall);
+        this._onOtherApp = new Select<OnOtherApp>(texts["behavior.otherApps"], OnOtherAppChoices(texts), behavior.OnOtherApp);
+        this._releaseOnCall = new ToggleRow(texts["behavior.releaseOnCall"], behavior.ReleaseOnCall);
+        this._releaseOnOtherApp = new ToggleRow(texts["behavior.releaseOnOtherApp"], behavior.ReleaseOnOtherApp);
+        this._releaseOnHome = new ToggleRow(texts["behavior.releaseOnHome"], behavior.ReleaseOnHome);
         this.AddFields(
             this._startOnAttach, this._stopOnTaskRemoval, this._onCall, this._onOtherApp, this._releaseOnCall, this._releaseOnOtherApp,
             this._releaseOnHome);

@@ -20,7 +20,7 @@ namespace LuxDroid.Pages.Settings;
 /// tabs and without a top app bar: the pages of LuxDSP have their own bars. Back of Android closes an open dialog
 /// first; then it goes back in the history of the pages from a page under a tab of LuxDSP, as an open profile or a
 /// detail of the editor; from the page of a tab of LuxDSP it goes back to the tab shown before. Until the first page
-/// loaded the page shows the spinner on the surface of the app, then the pages fade in.
+/// loaded the page shows the loading thread on the surface of the app, then the pages fade in.
 /// </summary>
 public sealed partial class LuxDspAdminPage : AppPage
 {
@@ -134,8 +134,7 @@ public sealed partial class LuxDspAdminPage : AppPage
         this._logger = logger;
         // The page ends above the keyboard, as in a browser: the WebView shrinks by its room and scrolls the focused
         // field into view
-        ActivityIndicator loading = new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
-            .Themed(ActivityIndicator.ColorProperty, Palette.Accent);
+        LoadingThread loading = new LoadingThread { Centred = true };
         this._view = new WebView { Opacity = 0 }.Themed(BackgroundColorProperty, Palette.SurfaceBg);
         this._view.Navigated += (_, navigated) =>
         {
@@ -144,7 +143,6 @@ public sealed partial class LuxDspAdminPage : AppPage
                 this._loaded = null;
             if (!loading.IsVisible)
                 return;
-            loading.IsRunning = false;
             loading.IsVisible = false;
             _ = this._view.FadeToAsync(1, 150);
         };
@@ -185,7 +183,7 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// <returns>The button</returns>
     public static IconButton Button(IStringLocalizer<AppTexts> texts)
     {
-        IconButton button = new IconButton(LuxIcons.Dsp, 48, () => _ = TabsPage.Shown.ShowDspAsync());
+        IconButton button = new IconButton(LuxIcons.Dsp, () => _ = TabsPage.Shown.ShowDspAsync());
 
         SemanticProperties.SetDescription(button, texts["source.luxdsp"]);
         return button;

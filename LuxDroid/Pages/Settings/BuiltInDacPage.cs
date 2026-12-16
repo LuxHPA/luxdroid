@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Settings;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
-/// How the built-in DAC of the phone plays. The driver flags combine: each has its switch.
+/// How the built-in DAC of the phone plays. The driver flags combine: each has its checkbox.
 /// </summary>
 public sealed class BuiltInDacPage : SettingsFormPage
 {
@@ -21,24 +22,24 @@ public sealed class BuiltInDacPage : SettingsFormPage
     #region Class fields
 
     /// <summary>
-    /// The switch of each driver flag
+    /// The checkbox of each driver flag
     /// </summary>
-    private readonly List<FlagSwitch> _flags = new List<FlagSwitch>();
+    private readonly List<FlagCheckbox> _flags = new List<FlagCheckbox>();
 
     /// <summary>
     /// The format of the track
     /// </summary>
-    private readonly ChoiceField<BuiltInDacFormat> _format;
+    private readonly Select<BuiltInDacFormat> _format;
 
     /// <summary>
     /// The buffer of the track
     /// </summary>
-    private readonly ChoiceField<BuiltInDacBuffer> _buffer;
+    private readonly Select<BuiltInDacBuffer> _buffer;
 
     /// <summary>
     /// Whether the DAC plays DSD natively
     /// </summary>
-    private readonly SwitchField _nativeDsd;
+    private readonly ToggleRow _nativeDsd;
 
     #endregion
 
@@ -53,14 +54,14 @@ public sealed class BuiltInDacPage : SettingsFormPage
         : base(texts, settings, texts["settings.builtInDac"], null)
     {
         BuiltInDacSettings dac = settings.BuiltInDac;
-        this._format = new ChoiceField<BuiltInDacFormat>(texts["dac.audioFormat"], this.Choices(Enum.GetValues<BuiltInDacFormat>(), "dac.format."), dac.AudioFormat);
-        this._buffer = new ChoiceField<BuiltInDacBuffer>(texts["dac.buffer"], this.Choices(Enum.GetValues<BuiltInDacBuffer>(), "dac.buffer."), dac.Buffer);
-        this._nativeDsd = new SwitchField(texts["dac.nativeDsd"], dac.NativeDsd);
-        this.AddFields(FormLook.Secondary(texts["dac.driverFlags"]));
+        this._format = new Select<BuiltInDacFormat>(texts["dac.audioFormat"], this.Choices(Enum.GetValues<BuiltInDacFormat>(), "dac.format."), dac.AudioFormat);
+        this._buffer = new Select<BuiltInDacBuffer>(texts["dac.buffer"], this.Choices(Enum.GetValues<BuiltInDacBuffer>(), "dac.buffer."), dac.Buffer);
+        this._nativeDsd = new ToggleRow(texts["dac.nativeDsd"], dac.NativeDsd);
+        this.AddFields(new GroupHeader(texts["dac.driverFlags"]));
         foreach (BuiltInDacFlags flag in s_flags)
         {
-            SwitchField field = new SwitchField(texts["dac.flag." + flag], dac.DriverFlags.HasFlag(flag));
-            this._flags.Add(new FlagSwitch(flag, field));
+            ToggleRow field = new ToggleRow(texts["dac.flag." + flag], dac.DriverFlags.HasFlag(flag), checkbox: true);
+            this._flags.Add(new FlagCheckbox(flag, field));
             this.AddFields(field);
         }
         this.AddFields(this._format, this._buffer, this._nativeDsd);
@@ -74,10 +75,10 @@ public sealed class BuiltInDacPage : SettingsFormPage
     protected override bool Collect()
     {
         BuiltInDacFlags driverFlags = BuiltInDacFlags.None;
-        foreach (FlagSwitch flagSwitch in this._flags)
+        foreach (FlagCheckbox flagCheckbox in this._flags)
         {
-            if (flagSwitch.Field.On)
-                driverFlags |= flagSwitch.Flag;
+            if (flagCheckbox.Field.On)
+                driverFlags |= flagCheckbox.Flag;
         }
 
         this.Settings.Save(new BuiltInDacSettings(driverFlags, this._format.Value, this._buffer.Value, this._nativeDsd.On));
@@ -89,11 +90,11 @@ public sealed class BuiltInDacPage : SettingsFormPage
     #region Nested types
 
     /// <summary>
-    /// A driver flag with its switch
+    /// A driver flag with its checkbox
     /// </summary>
     /// <param name="Flag">The driver flag</param>
-    /// <param name="Field">Its switch</param>
-    private sealed record FlagSwitch(BuiltInDacFlags Flag, SwitchField Field);
+    /// <param name="Field">Its checkbox</param>
+    private sealed record FlagCheckbox(BuiltInDacFlags Flag, ToggleRow Field);
 
     #endregion
 }

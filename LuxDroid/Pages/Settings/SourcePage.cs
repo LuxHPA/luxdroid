@@ -2,6 +2,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Settings;
 using SourceSettings = LuxDroid.Settings.SourceSettings;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -21,7 +22,7 @@ public sealed class SourcePage : SettingsFormPage
     /// <summary>
     /// Any certificate of LuxDSP is accepted over HTTPS
     /// </summary>
-    private readonly SwitchField _anyCertificate;
+    private readonly ToggleRow _anyCertificate;
 
     #endregion
 
@@ -37,8 +38,7 @@ public sealed class SourcePage : SettingsFormPage
         : base(texts, settings, texts["source.luxdsp"], next, back: next is null)
     {
         this._server = new TextField(texts["source.address"], settings.Source.Server?.AbsoluteUri, Keyboard.Url);
-        this._server.Entry.Placeholder = "http://192.168.1.10:8790";
-        this._anyCertificate = new SwitchField(texts["source.anyCertificate"], settings.Source.AnyCertificate);
+        this._anyCertificate = new ToggleRow(texts["source.anyCertificate"], settings.Source.AnyCertificate);
         this.AddFields(this._server, this._anyCertificate);
     }
 

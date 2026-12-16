@@ -34,14 +34,6 @@ public static class LuxHandlers
             else
                 Type(handler.PlatformView, label, LuxType.Body);
         });
-        ButtonHandler.Mapper.AppendToMapping(nameof(ITextButton.Font), (handler, button) =>
-        {
-            if (button is ITextButton text)
-                Type(handler.PlatformView, text, LuxType.BodyStrong);
-        });
-        EntryHandler.Mapper.AppendToMapping(nameof(IEntry.Font), (handler, entry) => Type(handler.PlatformView, entry, LuxType.Body));
-        EditorHandler.Mapper.AppendToMapping(nameof(IEditor.Font), (handler, editor) => Type(handler.PlatformView, editor, LuxType.Body));
-        PickerHandler.Mapper.AppendToMapping(nameof(IPicker.Font), (handler, picker) => Type(handler.PlatformView, picker, LuxType.Body));
     }
 
     #endregion

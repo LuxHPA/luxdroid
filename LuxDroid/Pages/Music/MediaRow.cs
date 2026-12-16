@@ -111,7 +111,7 @@ public sealed class MediaRowView : FrameLayout
     /// <summary>
     /// The row of an item, hidden for a heading
     /// </summary>
-    private readonly WideRow _row;
+    private readonly WideLayout _row;
 
     /// <summary>
     /// The image of the item
@@ -172,7 +172,7 @@ public sealed class MediaRowView : FrameLayout
     {
         LinearLayout texts = new LinearLayout(context) { Orientation = Orientation.Vertical };
 
-        this._row = new WideRow(context) { Clickable = true };
+        this._row = new WideLayout(context) { Clickable = true };
         this._row.SetMinimumHeight(context.Px(HEIGHT));
         this._row.SetPadding(context.Px(16), context.Px(6), context.Px(4), context.Px(6));
         LuxStates.Row(this._row);

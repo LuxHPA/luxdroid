@@ -324,7 +324,7 @@ public sealed class SignalPathSheet : ScrollView
     }
 
     /// <summary>
-    /// Builds the views of the sheet: the handle, the title, the state with its dot, the clipping, the route, the
+    /// Builds the views of the sheet: the title, the state with its dot, the clipping, the route, the
     /// steps with the chain in a band, and the step of the phone
     /// </summary>
     /// <param name="path">The path; null without one</param>
@@ -332,11 +332,9 @@ public sealed class SignalPathSheet : ScrollView
     /// <param name="phone">The step of the phone</param>
     private void Build(SignalPathView? path, IReadOnlyList<SignalPathRow> items, ShownRow phone)
     {
-        VerticalStackLayout body = new VerticalStackLayout { Padding = new Thickness(16, 8, 16, 32), Spacing = 0 };
+        VerticalStackLayout body = new VerticalStackLayout();
 
         this._rows.Clear();
-        body.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 0, 12) }
-            .Themed(BoxView.ColorProperty, Palette.Line));
         body.Add(new Label { Text = this._texts["signalPath.sheetTitle"] }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
         this._stateDot = new Ellipse { WidthRequest = 10, HeightRequest = 10, VerticalOptions = LayoutOptions.Center, Fill = new SolidColorBrush(this._status.StateColor) };
         this._state = new Label { Text = this._status.State }.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);

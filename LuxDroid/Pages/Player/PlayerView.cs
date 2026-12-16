@@ -112,7 +112,7 @@ public sealed class PlayerView : Grid
     /// <summary>
     /// The position of the track
     /// </summary>
-    private readonly Slider _position = new Slider { Minimum = 0, Maximum = 1 };
+    private readonly Microsoft.Maui.Controls.Slider _position = new Microsoft.Maui.Controls.Slider { Minimum = 0, Maximum = 1 };
 
     /// <summary>
     /// The time played
@@ -258,7 +258,7 @@ public sealed class PlayerView : Grid
                     _ = this._navigator.GoToArtistAsync(track);
             }),
         });
-        this._position.Themed(Slider.MinimumTrackColorProperty, Palette.Accent).Themed(Slider.ThumbColorProperty, Palette.Accent);
+        this._position.Themed(Microsoft.Maui.Controls.Slider.MinimumTrackColorProperty, Palette.Accent).Themed(Microsoft.Maui.Controls.Slider.ThumbColorProperty, Palette.Accent);
         this._position.DragStarted += (_, _) => this._seeking = true;
         this._position.DragCompleted += (_, _) =>
         {

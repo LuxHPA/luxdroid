@@ -58,7 +58,7 @@ public sealed class PlayerVolumeRow : Grid
     /// <summary>
     /// The volume bar, over the positions of the scale
     /// </summary>
-    private readonly Slider _volume = new Slider { Minimum = 0 };
+    private readonly Microsoft.Maui.Controls.Slider _volume = new Microsoft.Maui.Controls.Slider { Minimum = 0 };
 
     /// <summary>
     /// The level of the volume
@@ -107,7 +107,7 @@ public sealed class PlayerVolumeRow : Grid
         this._formats = formats;
         this._logger = logger;
         this._level.Themed(Label.TextColorProperty, Palette.Text1);
-        this._volume.Themed(Slider.MinimumTrackColorProperty, Palette.Accent).Themed(Slider.ThumbColorProperty, Palette.Accent);
+        this._volume.Themed(Microsoft.Maui.Controls.Slider.MinimumTrackColorProperty, Palette.Accent).Themed(Microsoft.Maui.Controls.Slider.ThumbColorProperty, Palette.Accent);
         this._volume.DragStarted += (_, _) => this._sliding = true;
         this._volume.ValueChanged += (_, change) =>
         {

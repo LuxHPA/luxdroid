@@ -54,7 +54,7 @@ public sealed class SignInSheet : ScrollView
     /// <summary>
     /// The button that signs in
     /// </summary>
-    private readonly FilledButton _submit;
+    private readonly Button _submit;
 
     /// <summary>
     /// Closes the sheet
@@ -71,18 +71,16 @@ public sealed class SignInSheet : ScrollView
     /// <param name="services">The services of the app</param>
     private SignInSheet(IServiceProvider services)
     {
-        VerticalStackLayout body = new VerticalStackLayout { Padding = new Thickness(16, 8, 16, 32), Spacing = 12 };
+        VerticalStackLayout body = new VerticalStackLayout { Spacing = 12 };
 
         this._server = services.GetRequiredService<PhoneServer>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._logger = services.GetRequiredService<ILogger<SignInSheet>>();
         this._password = new TextField(this._texts["signIn.password"], null, password: true);
         this._code = new TextField(this._texts["signIn.code"], null, Keyboard.Numeric);
-        this._submit = new FilledButton(this._texts["signIn.submit"]) { HeightRequest = 48, Margin = new Thickness(0, 8, 0, 0) };
+        this._submit = new Button(this._texts["signIn.submit"]) { HorizontalOptions = LayoutOptions.End };
         this._submit.Clicked += async (_, _) => await this.SubmitAsync();
-        body.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center }
-            .Themed(BoxView.ColorProperty, Palette.Line));
-        body.Add(new Label { Text = this._texts["signIn.title"], Margin = new Thickness(0, 8, 0, 0) }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
+        body.Add(new Label { Text = this._texts["signIn.title"] }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
         body.Add(this._password);
         body.Add(this._code);
         body.Add(this._submit);
@@ -122,14 +120,14 @@ public sealed class SignInSheet : ScrollView
     {
         LoginOutcome outcome;
 
-        this._password.Error = string.IsNullOrEmpty(this._password.Entry.Text) ? this._texts["errors.required"].Value : null;
+        this._password.Error = string.IsNullOrEmpty(this._password.Value) ? this._texts["errors.required"].Value : null;
         this._code.Error = string.IsNullOrEmpty(this._code.Text) ? this._texts["errors.required"].Value : null;
         if (this._password.Error is not null || this._code.Error is not null)
             return;
-        this._submit.IsEnabled = false;
+        this._submit.Waiting = true;
         try
         {
-            outcome = await this._server.SignInAsync(this._password.Entry.Text!, this._code.Text);
+            outcome = await this._server.SignInAsync(this._password.Value, this._code.Text);
         }
         catch (Exception error)
         {
@@ -138,7 +136,7 @@ public sealed class SignInSheet : ScrollView
         }
         finally
         {
-            this._submit.IsEnabled = true;
+            this._submit.Waiting = false;
         }
         switch (outcome)
         {
@@ -148,8 +146,8 @@ public sealed class SignInSheet : ScrollView
             case LoginOutcome.WrongCredentials:
                 // LuxDSP does not tell which of the two is wrong: both are typed again
                 this._code.Error = this._texts["signIn.wrongCredentials"];
-                this._password.Entry.Text = string.Empty;
-                this._password.Entry.Focus();
+                this._password.Value = string.Empty;
+                this._password.StartTyping();
                 break;
             case LoginOutcome.Unavailable:
                 this._code.Error = this._texts["signIn.unavailable"];
@@ -161,7 +159,7 @@ public sealed class SignInSheet : ScrollView
                 this._code.Error = this._texts["errors.unreachable"];
                 break;
         }
-        this._code.Entry.Text = string.Empty;
+        this._code.Value = string.Empty;
     }
 
     #endregion

@@ -4,6 +4,7 @@ using LuxDroid.Localization;
 using LuxDroid.Playback;
 using LuxDroid.Settings;
 using System.Globalization;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -29,12 +30,12 @@ public sealed class OutputPage : SettingsFormPage
     /// <summary>
     /// The outputs of the phone
     /// </summary>
-    private readonly ChoiceField<string?> _output;
+    private readonly Select<string?> _output;
 
     /// <summary>
     /// In the automatic mode, the output and the driver it takes now
     /// </summary>
-    private readonly Label _automatic = FormLook.Secondary();
+    private readonly TextBlock _automatic = new TextBlock(secondary: true);
 
     /// <summary>
     /// The page is part of the first run, where the output changes also while the player runs
@@ -44,7 +45,7 @@ public sealed class OutputPage : SettingsFormPage
     /// <summary>
     /// The drivers of the output picked
     /// </summary>
-    private readonly ChoiceField<string?> _driver;
+    private readonly Select<string?> _driver;
 
     /// <summary>
     /// Asks Android for the access to the DAC of <see cref="Waiting"/>
@@ -54,27 +55,27 @@ public sealed class OutputPage : SettingsFormPage
     /// <summary>
     /// How DSD plays, on a driver that plays both DoP and native DSD
     /// </summary>
-    private readonly ChoiceField<DsdMode> _dsd;
+    private readonly Select<DsdMode> _dsd;
 
     /// <summary>
     /// The pause at a change of rate, in milliseconds
     /// </summary>
-    private readonly ChoiceField<int> _rateDelay;
+    private readonly Select<int> _rateDelay;
 
     /// <summary>
     /// The pause at a change between PCM and DSD, in milliseconds
     /// </summary>
-    private readonly ChoiceField<int> _dsdDelay;
+    private readonly Select<int> _dsdDelay;
 
     /// <summary>
     /// The highest rate the output plays; null for no limit
     /// </summary>
-    private readonly ChoiceField<int?> _maxRate;
+    private readonly Select<int?> _maxRate;
 
     /// <summary>
     /// The silence a stream plays before the audio, in milliseconds
     /// </summary>
-    private readonly ChoiceField<int> _warmUp;
+    private readonly Select<int> _warmUp;
 
     /// <summary>
     /// The idle seconds before the output closes; 0 keeps it open
@@ -126,18 +127,18 @@ public sealed class OutputPage : SettingsFormPage
         this._outputs = host.OutputList.Outputs();
         this._outputId = saved.OutputId;
         this._driverId = saved.DriverId;
-        this._output = new ChoiceField<string?>(texts["output.output"], new List<Choice<string?>>(), null);
-        this._driver = new ChoiceField<string?>(texts["output.driver"], new List<Choice<string?>>(), null);
-        this._access = new FilledButton(texts["output.requestAccess"]) { HorizontalOptions = LayoutOptions.Start };
-        this._dsd = new ChoiceField<DsdMode>(
+        this._output = new Select<string?>(texts["output.output"], new List<Choice<string?>>(), null);
+        this._driver = new Select<string?>(texts["output.driver"], new List<Choice<string?>>(), null);
+        this._access = new Button(texts["output.requestAccess"]);
+        this._dsd = new Select<DsdMode>(
             texts["output.dsd"],
             new List<Choice<DsdMode>> { new Choice<DsdMode>(DsdMode.Dop, texts["output.dsdDop"]), new Choice<DsdMode>(DsdMode.Native, texts["output.dsdNative"]) },
             saved.DsdMode);
         // A delay saved outside the choices shows as the nearest one
-        this._rateDelay = new ChoiceField<int>(texts["output.rateDelay"], delays, OutputSettings.DelaysMs.MinBy(ms => Math.Abs(ms - saved.RateDelayMs)));
-        this._dsdDelay = new ChoiceField<int>(texts["output.dsdDelay"], delays, OutputSettings.DelaysMs.MinBy(ms => Math.Abs(ms - saved.DsdDelayMs)));
-        this._maxRate = new ChoiceField<int?>(texts["output.maxRate"], rates, saved.MaxRate);
-        this._warmUp = new ChoiceField<int>(texts["output.warmUp"], warmUps, saved.WarmUpMs);
+        this._rateDelay = new Select<int>(texts["output.rateDelay"], delays, OutputSettings.DelaysMs.MinBy(ms => Math.Abs(ms - saved.RateDelayMs)));
+        this._dsdDelay = new Select<int>(texts["output.dsdDelay"], delays, OutputSettings.DelaysMs.MinBy(ms => Math.Abs(ms - saved.DsdDelayMs)));
+        this._maxRate = new Select<int?>(texts["output.maxRate"], rates, saved.MaxRate);
+        this._warmUp = new Select<int>(texts["output.warmUp"], warmUps, saved.WarmUpMs);
         this._idleSeconds = new TextField(texts["output.idleSeconds"], saved.IdleSeconds.ToString(CultureInfo.CurrentCulture), Keyboard.Numeric);
         this.AddFields(
             this._output, this._automatic, this._driver, this._access, this._dsd, this._rateDelay, this._dsdDelay, this._maxRate, this._warmUp,

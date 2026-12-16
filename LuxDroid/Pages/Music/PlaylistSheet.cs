@@ -102,11 +102,9 @@ public sealed class PlaylistSheet : Grid
         this._added = added;
         this._items.Add(new MediaItem(this._texts["player.newPlaylist"]) { Icon = LuxIcons.Add, Open = this.CreateAsync });
 
-        title = new Label { Text = this._texts["player.addToPlaylist"], Padding = new Thickness(16, 24, 16, 8) }.Typed(LuxType.DisplaySm);
+        title = new Label { Text = this._texts["player.addToPlaylist"], Padding = new Thickness(0, 0, 0, 8) }.Typed(LuxType.DisplaySm);
         title.Themed(Label.TextColorProperty, Palette.Text1);
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
-        this.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 8) }
-            .Themed(BoxView.ColorProperty, Palette.Line), 0, 0);
         this.Add(title, 0, 0);
         this.Add(new CollectionView { ItemsSource = this._items, ItemTemplate = new DataTemplate(() => new MediaRow(images)) }, 0, 1);
     }
@@ -178,8 +176,8 @@ public sealed class PlaylistSheet : Grid
     /// <returns>A task that completes once the music server answered</returns>
     private async Task CreateAsync()
     {
-        string? name = await TabsPage.Shown.FrontPage.DisplayPromptAsync(
-            this._texts["player.newPlaylist"], null, this._texts["player.createPlaylist"], this._texts["common.cancel"], this._texts["player.name"]);
+        string? name = await PromptDialog.AskAsync(
+            this._texts["player.newPlaylist"], this._texts["player.name"], this._texts["player.createPlaylist"], this._texts["common.cancel"]);
 
         if (string.IsNullOrWhiteSpace(name))
             return;
@@ -197,7 +195,7 @@ public sealed class PlaylistSheet : Grid
     {
         await this._client.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.AddTracks(this._itemRef), CancellationToken.None);
         this._close();
-        Snackbars.Show(this._texts["player.addedToPlaylist", playlist.Name]);
+        Snackbar.Show(this._texts["player.addedToPlaylist", playlist.Name]);
         this._added();
     }
 

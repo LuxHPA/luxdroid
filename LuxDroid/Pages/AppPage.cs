@@ -214,7 +214,7 @@ public sealed class TopAppBar : NativeView
     /// <summary>
     /// The bar of Android, once built
     /// </summary>
-    private WideRow? _row;
+    private WideLayout? _row;
 
     /// <summary>
     /// The title of Android, once built
@@ -284,7 +284,7 @@ public sealed class TopAppBar : NativeView
         Android.Content.Context android = context.Context!;
 
         this._context = context;
-        this._row = new WideRow(android);
+        this._row = new WideLayout(android);
         this._row.SetPadding(android.Px(4), 0, android.Px(4), 0);
         this._row.SetBackgroundColor(Natives.Native(this._lifted ? Palette.Surface1 : Palette.SurfaceBg));
         if (this._back is not null)

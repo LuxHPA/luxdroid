@@ -11,6 +11,16 @@ public static class Natives
     #region Public methods
 
     /// <summary>
+    /// The interpolator of Android that follows <paramref name="curve"/>
+    /// </summary>
+    /// <param name="curve">The curve</param>
+    /// <returns>The interpolator</returns>
+    public static Android.Views.Animations.PathInterpolator Interpolator(LuxCurve curve)
+    {
+        return new Android.Views.Animations.PathInterpolator((float)curve.X1, (float)curve.Y1, (float)curve.X2, (float)curve.Y2);
+    }
+
+    /// <summary>
     /// The pixels of <paramref name="dp"/>
     /// </summary>
     /// <param name="context">The context of Android</param>

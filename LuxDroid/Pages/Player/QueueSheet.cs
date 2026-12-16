@@ -147,9 +147,10 @@ public sealed class QueueSheet : Grid
         this._empty.Themed(Label.TextColorProperty, Palette.Text2);
         this._empty.Text = this._texts["player.queueEmpty"];
 
-        this._save = TextButton(this._texts["player.saveQueue"], this.SaveAsync);
-        this._clear = TextButton(this._texts["player.clear"], this.ClearAsync);
-        this._clear.Themed(Button.TextColorProperty, Palette.Error);
+        this._save = new Button(this._texts["player.saveQueue"]) { Ghost = true, Small = true };
+        this._save.Clicked += (_, _) => _ = this.SaveAsync();
+        this._clear = new Button(this._texts["player.clear"]) { Ghost = true, Small = true, Destructive = true };
+        this._clear.Clicked += (_, _) => _ = this.ClearAsync();
         this._save.IsVisible = this._server.Info is not null;
         this._clear.IsVisible = editable;
 
@@ -173,13 +174,11 @@ public sealed class QueueSheet : Grid
         };
         header = new VerticalStackLayout
         {
-            Padding = new Thickness(16, 12, 8, 4),
+            Padding = new Thickness(0, 0, 0, 4),
             Children = { this._summary, new HorizontalStackLayout { HorizontalOptions = LayoutOptions.End, Children = { this._save, this._clear } } },
         };
 
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
-        this.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 8) }
-            .Themed(BoxView.ColorProperty, Palette.Line), 0, 0);
         this.Add(header, 0, 0);
         this.Add(list, 0, 1);
         // Over the list: CollectionView of Android loses rows inserted while a footer view changes
@@ -212,30 +211,13 @@ public sealed class QueueSheet : Grid
     #region Private methods
 
     /// <summary>
-    /// A button of text in the accent
-    /// </summary>
-    /// <param name="text">The text</param>
-    /// <param name="tapped">What a tap does</param>
-    /// <returns>The button</returns>
-    private static Button TextButton(string text, Func<Task> tapped)
-    {
-        return new Button
-        {
-            Text = text,
-            BackgroundColor = Colors.Transparent,
-            Padding = new Thickness(12, 0),
-            Command = new Command(() => _ = tapped()),
-        }.Themed(Button.TextColorProperty, Palette.Accent);
-    }
-
-    /// <summary>
     /// Asks for the name of the playlist, and saves the queue as a playlist with that name
     /// </summary>
     /// <returns>A task that completes once the music server answered</returns>
     private async Task SaveAsync()
     {
-        string? name = await TabsPage.Shown.FrontPage.DisplayPromptAsync(
-            this._texts["player.saveQueueTitle"], null, this._texts["common.save"], this._texts["common.cancel"], this._texts["player.name"]);
+        string? name = await PromptDialog.AskAsync(
+            this._texts["player.saveQueueTitle"], this._texts["player.name"], this._texts["common.save"], this._texts["common.cancel"]);
 
         if (string.IsNullOrWhiteSpace(name))
             return;
@@ -243,7 +225,7 @@ public sealed class QueueSheet : Grid
         await this._commands.RunAsync("player.commandFailed", async () =>
         {
             await this._server.SendAsync(new PlayerCommand.SaveQueue(name.Trim()));
-            Snackbars.Show(this._texts["player.queueSaved", name.Trim()]);
+            Snackbar.Show(this._texts["player.queueSaved", name.Trim()]);
         });
     }
 
@@ -253,10 +235,10 @@ public sealed class QueueSheet : Grid
     /// <returns>A task that completes once the music server answered</returns>
     private async Task ClearAsync()
     {
-        if (await TabsPage.Shown.FrontPage.DisplayAlertAsync(
+        if (await ConfirmDialog.AskAsync(
                 this._texts["player.clearQueueTitle"],
                 this._texts[this._total == 1 ? "player.clearQueueText.one" : "player.clearQueueText.other", this._total, this._server.Current?.Player.Name ?? string.Empty],
-                this._texts["player.clear"], this._texts["common.cancel"]))
+                this._texts["player.clear"], this._texts["common.cancel"], destructive: true))
             await this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.ClearQueue()));
     }
 
