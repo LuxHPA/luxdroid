@@ -18,8 +18,9 @@ public sealed record SnackbarAction(string Text, Action Run);
 /// <summary>
 /// The Snackbar of the app, on the Snackbar of Material, which keeps its durations, its queue and its gestures: at least
 /// 48 dp high with the radius of the controls, on the gradient from <c>ribbon.1</c> to <c>ribbon.2</c>, the text in 14
-/// and the button in 14 weight 650, both in <c>on-ribbon</c>. It stands 12 dp above the bar of the tabs, or above the
-/// bars of the system where the bar of the tabs is hidden, from the side of the content and at most 480 dp wide.
+/// and the button in 14 weight 650, both in <c>on-ribbon</c>. It stands 12 dp above the foot of the frame, or above the
+/// keyboard while it is on the screen, or above the bars of the system where the frame is hidden, from the side of the
+/// content and at most 480 dp wide.
 /// </summary>
 public static class Snackbar
 {
@@ -79,9 +80,11 @@ public static class Snackbar
         GradientDrawable face;
         TextView message;
         ViewGroup.MarginLayoutParams room;
-        Android.Views.View? tabs;
+        Android.Views.View? anchor;
         WindowInsetsCompat? insets;
-        int side;
+        LuxFrame frame = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>().Frame;
+        int start;
+        int end;
 
         if (content is null)
             return;
@@ -125,23 +128,30 @@ public static class Snackbar
             LuxStates.Control(button);
         }
 
-        // From the side of the content, 12 dp above what it stands on, at most as wide as a Snackbar can be
-        side = context.Px(FormColumn.SIDE);
+        // From content.left to content.right of the frame, 12 dp above what it stands on, at most as wide as a Snackbar
+        // can be
+        start = context.Px(frame.ContentLeft);
+        end = context.Px(frame.ContentRight);
         if (view.LayoutParameters is FrameLayout.LayoutParams place)
         {
-            place.Width = Math.Min(content.Width - 2 * side, context.Px(MAX_WIDTH));
+            place.Width = Math.Min(content.Width - start - end, context.Px(MAX_WIDTH));
             place.Gravity = GravityFlags.Bottom | GravityFlags.Start;
-            place.SetMargins(side, 0, side, context.Px(LuxSpace.Space12));
+            place.SetMargins(start, 0, end, context.Px(LuxSpace.Space12));
             view.LayoutParameters = place;
         }
 
-        // Over the bar of the tabs the Snackbar stands above it. Elsewhere the pages draw under the bars of the system
-        // and, up to Android 10, take the insets of the window before the Snackbar, which then never gets them: the
-        // Snackbar takes those of the window, and keeps above the navigation bar at the bottom or at the side
-        tabs = TabBar(content);
+        // Over the frame the Snackbar stands above the foot, or above the keyboard, and follows them as the keyboard comes
+        // and goes. Elsewhere the pages draw under the
+        // bars of the system and, up to Android 10, take the insets of the window before the Snackbar, which then never
+        // gets them: the Snackbar takes those of the window, and keeps above the navigation bar at the bottom or at the
+        // side
+        anchor = Frame(content)?.SnackbarAnchor;
         insets = ViewCompat.GetRootWindowInsets(content);
-        if (tabs is not null)
-            snackbar.SetAnchorView(tabs);
+        if (anchor is not null)
+        {
+            snackbar.SetAnchorView(anchor);
+            snackbar.AnchorViewLayoutListenerEnabled = true;
+        }
         else if (insets is not null)
             ViewCompat.DispatchApplyWindowInsets(view, insets);
         snackbar.Show();
@@ -152,22 +162,18 @@ public static class Snackbar
     #region Private methods
 
     /// <summary>
-    /// The bar of the tabs shown in <paramref name="view"/>
+    /// The frame shown over the pages of <paramref name="content"/>
     /// </summary>
-    /// <param name="view">The view searched, with its children</param>
-    /// <returns>The bar; null when none shows</returns>
-    private static Android.Views.View? TabBar(Android.Views.View view)
+    /// <param name="content">The content of the activity</param>
+    /// <returns>The frame; null without a frame shown</returns>
+    private static LFrameView? Frame(Android.Views.View content)
     {
-        if (view is Google.Android.Material.BottomNavigation.BottomNavigationView && view.IsShown)
-            return view;
-        if (view is not ViewGroup group)
-            return null;
+        ViewGroup group = (ViewGroup)content;
 
         for (int index = 0; index < group.ChildCount; index++)
         {
-            Android.Views.View? found = TabBar(group.GetChildAt(index)!);
-            if (found is not null)
-                return found;
+            if (group.GetChildAt(index) is LFrameView { IsShown: true } frame)
+                return frame;
         }
         return null;
     }

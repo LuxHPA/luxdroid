@@ -174,7 +174,7 @@ public sealed class MediaRowView : FrameLayout
 
         this._row = new WideLayout(context) { Clickable = true };
         this._row.SetMinimumHeight(context.Px(HEIGHT));
-        this._row.SetPadding(context.Px(16), context.Px(6), context.Px(4), context.Px(6));
+        this._row.SetPadding(0, context.Px(6), 0, context.Px(6));
         LuxStates.Row(this._row);
         this._row.Click += (_, _) => this._item?.Open?.Invoke();
 
@@ -204,7 +204,7 @@ public sealed class MediaRowView : FrameLayout
         this._row.AddView(this._more, new LinearLayout.LayoutParams(context.Px(BUTTON), context.Px(BUTTON)) { MarginStart = context.Px(SPACING) });
 
         this._heading = context.Text(LuxType.Label);
-        this._heading.SetPadding(context.Px(16), context.Px(16), context.Px(16), context.Px(4));
+        this._heading.SetPadding(0, context.Px(16), 0, context.Px(4));
 
         this.AddView(this._row, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         this.AddView(this._heading, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));

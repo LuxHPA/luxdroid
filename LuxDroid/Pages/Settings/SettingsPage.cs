@@ -110,7 +110,7 @@ public sealed class SettingsPage : AppPage
     /// <param name="services">The services of the app, which create the pages of the rows</param>
     public SettingsPage(
         IStringLocalizer<AppTexts> texts, AppSettingsStore settings, LuxDroidHost host, PhoneServer server, IServiceProvider services)
-        : base(texts, texts["settings.title"], false)
+        : base(texts["settings.title"], false)
     {
         this._texts = texts;
         this._settings = settings;
@@ -140,7 +140,7 @@ public sealed class SettingsPage : AppPage
             {
                 Children =
                 {
-                    new GroupHeader(texts["settings.phone"]) { AmongRows = true },
+                    new GroupHeader(texts["settings.phone"]),
                     this._player, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
                     new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE), SettingsRowEnd.Outside),
                     this.Opens<DiagnosticsPage>(texts["diagnostics.title"], services),
@@ -152,7 +152,7 @@ public sealed class SettingsPage : AppPage
                 },
             },
         };
-        scroll.Scrolled += (_, scrolled) => this.Bar.Follow(scrolled.ScrollY);
+        this.Contents.Follow(scroll);
         this.Body = scroll;
     }
 

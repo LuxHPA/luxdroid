@@ -52,6 +52,21 @@ public sealed class WindowMetrics
         window.SizeChanged += (_, _) => this.Measure(window.Width, window.Height);
     }
 
+    /// <summary>
+    /// Takes the class of the window from its size now: on a turn of the screen the window has the new size before it
+    /// tells it, and the content laid out in between measures within the margins of the new class
+    /// </summary>
+    public void Refresh()
+    {
+        Android.Views.View? decor = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window?.DecorView;
+        double density = DeviceDisplay.Current.MainDisplayInfo.Density;
+
+        if (decor is null || decor.Width == 0 || density <= 0)
+            return;
+
+        this.Measure(decor.Width / density, decor.Height / density);
+    }
+
     #endregion
 
     #region Private methods

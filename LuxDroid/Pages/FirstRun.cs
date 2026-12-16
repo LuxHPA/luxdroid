@@ -1,9 +1,11 @@
+using LuxDroid.Design;
 using LuxDroid.Pages.Settings;
 
 namespace LuxDroid.Pages;
 
 /// <summary>
-/// The first run: Source, then Output, each with «Continue», then the tabs
+/// The first run: Source, then Output, each with «Continue», then the tabs. The frame shows the stem without
+/// destinations and the foot without a track.
 /// </summary>
 public static class FirstRun
 {
@@ -15,6 +17,8 @@ public static class FirstRun
     public static Page Start(IServiceProvider services)
     {
         SourcePage? source = null;
+
+        services.GetRequiredService<LFrame>().Mode = FrameMode.FirstRun;
         source = ActivatorUtilities.CreateInstance<SourcePage>(services, (Func<Task>)(() => source!.Navigation.PushAsync(
             ActivatorUtilities.CreateInstance<OutputPage>(services, (Func<Task>)(() =>
             {

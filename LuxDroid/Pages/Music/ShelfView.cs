@@ -10,7 +10,9 @@ namespace LuxDroid.Pages.Music;
 
 /// <summary>
 /// A shelf of Home: its title with «see all» at the right, and its items as cards in a row that scrolls sideways. A
-/// tap on a card does what a tap on its row does, a long press opens the «…» menu of the row.
+/// tap on a card does what a tap on its row does, a long press opens the «…» menu of the row. The shelf reaches the
+/// right edge of the window: «see all» and the last card at the end of the row keep <c>content.right</c>, the cards
+/// run out of the window under it.
 /// </summary>
 public sealed class ShelfView : NativeView
 {
@@ -25,6 +27,11 @@ public sealed class ShelfView : NativeView
     /// The text of «see all»
     /// </summary>
     private readonly string _seeAllText;
+
+    /// <summary>
+    /// The measures of the window, for <c>content.right</c>
+    /// </summary>
+    private readonly Design.WindowMetrics _metrics;
 
     /// <summary>
     /// The shelf shown
@@ -61,6 +68,7 @@ public sealed class ShelfView : NativeView
         this._images = images;
         this._shelf = shelf;
         this._seeAllText = seeAllText;
+        this._metrics = IPlatformApplication.Current!.Services.GetRequiredService<Design.WindowMetrics>();
     }
 
     #endregion
@@ -95,8 +103,7 @@ public sealed class ShelfView : NativeView
         RecyclerView cards = new RecyclerView(android);
 
         heading.SetMinimumHeight(android.Px(48));
-        heading.SetPadding(android.Px(16), 0, android.Px(4), 0);
-        this._title = android.Text(LuxType.Label);
+                this._title = android.Text(LuxType.Label);
         this._title.Text = this._shelf.Title;
         this._title.SetTextColor(Natives.Native(Palette.Text2));
         heading.AddView(this._title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
@@ -115,10 +122,18 @@ public sealed class ShelfView : NativeView
         this._adapter.Show(this._items);
         cards.SetLayoutManager(new LinearLayoutManager(android, LinearLayoutManager.Horizontal, false));
         cards.SetAdapter(this._adapter);
-        // The cards start 16 dp from the edge and scroll to it; the last one ends there with its own margin
-        cards.SetPadding(android.Px(16), 0, android.Px(16 - MediaCardView.SPACING), 0);
-        cards.SetClipToPadding(false);
         shelf.AddView(cards, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+        cards.SetClipToPadding(false);
+        // content.right follows the class of the window, which a turn of the screen changes
+        shelf.LayoutChange += (_, _) =>
+        {
+            int end = android.Px(this._metrics.Frame.ContentRight);
+
+            if (heading.PaddingEnd == end)
+                return;
+            heading.SetPaddingRelative(0, 0, end, 0);
+            cards.SetPaddingRelative(0, 0, end, 0);
+        };
         return shelf;
     }
 
@@ -229,7 +244,7 @@ public sealed class MediaCardView : LinearLayout
     /// <summary>
     /// The room between two cards in dp
     /// </summary>
-    public const int SPACING = 12;
+    private const int SPACING = 12;
 
     #endregion
 

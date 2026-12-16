@@ -43,6 +43,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(SecureStorage.Default);
         builder.Services.AddSingleton(FileSystem.Current);
         builder.Services.AddSingleton<WindowMetrics>();
+        builder.Services.AddSingleton<LFrame>();
         builder.Services.AddSingleton<AppSettingsStore>();
         builder.Services.AddSingleton<LuxDspCookies>();
         builder.Services.AddSingleton<LuxDspTrust>();
@@ -57,6 +58,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<MusicNavigator>();
         builder.Services.AddSingleton<LibraryPages>();
         builder.Services.AddSingleton<PhoneStatus>();
+        builder.Services.AddSingleton<FootPlayer>();
         builder.Services.AddTransient<SettingsPage>();
         builder.Services.AddTransient<SourcePage>();
         builder.Services.AddTransient<OutputPage>();

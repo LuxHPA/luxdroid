@@ -161,12 +161,12 @@ public sealed class DiagnosticsPage : AppPage
     public DiagnosticsPage(
         IStringLocalizer<AppTexts> texts, LuxDroidHost host, DocumentSaver saver, AppSettingsStore settings, Formats formats,
         ILogger<DiagnosticsPage> logger)
-        : base(texts, texts["diagnostics.title"])
+        : base(texts["diagnostics.title"])
     {
         Button export = new Button(texts["diagnostics.export"]) { Ghost = true };
         TestFile? testFile = host.TestFiles.FirstOrDefault(item => item.Id == host.TestState.FileId) ?? host.TestFiles.FirstOrDefault();
         List<Choice<string>> files = new List<Choice<string>>(host.TestFiles.Count);
-        Button stop = new Button(texts["diagnostics.stop"]);
+        Button stop = new Button(texts["diagnostics.stop"]) { Ghost = true };
         ScrollView scroll;
 
         this._texts = texts;
@@ -227,7 +227,7 @@ public sealed class DiagnosticsPage : AppPage
                 new ActionRow(export),
             },
         };
-        scroll.Scrolled += (_, scrolled) => this.Bar.Follow(scrolled.ScrollY);
+        this.Contents.Follow(scroll);
         this.Body = scroll;
     }
 

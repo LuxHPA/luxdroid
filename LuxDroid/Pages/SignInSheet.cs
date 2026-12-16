@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Settings;
 using LuxDroid.Server;
-using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
 
 namespace LuxDroid.Pages;
@@ -80,7 +79,7 @@ public sealed class SignInSheet : ScrollView
         this._code = new TextField(this._texts["signIn.code"], null, Keyboard.Numeric);
         this._submit = new Button(this._texts["signIn.submit"]) { HorizontalOptions = LayoutOptions.End };
         this._submit.Clicked += async (_, _) => await this.SubmitAsync();
-        body.Add(new Label { Text = this._texts["signIn.title"] }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
+        body.Add(new TaperTitle { Text = this._texts["signIn.title"] });
         body.Add(this._password);
         body.Add(this._code);
         body.Add(this._submit);

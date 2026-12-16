@@ -8,7 +8,8 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The state of a list or of a page while it has nothing to show. Loading: the loading thread across the top. Empty:
-/// the empty state, a thread of <c>line</c> that reaches an idle chip from which no light leaves, and the text under it.
+/// the empty state, a thread of <c>line</c> that reaches an idle chip from which no light leaves, and the tapered title
+/// under it.
 /// Failed: the same with a dead chip, the message, the cause when there is one, and «Riprova»; a failure the user
 /// resolves outside the app tells it in <c>type.body</c>, without a button. The empty state stands at the left, in the
 /// middle of the height it is given.
@@ -77,9 +78,9 @@ public sealed class ListStatus : NativeView
     private ChipView? _chip;
 
     /// <summary>
-    /// The text of the empty state, once built
+    /// The title of the empty state, or the message of a failure resolved outside the app, once built
     /// </summary>
-    private TextView? _title;
+    private Android.Views.View? _title;
 
     /// <summary>
     /// The cause of the failure, once built
@@ -130,7 +131,6 @@ public sealed class ListStatus : NativeView
         LinearLayout mark = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         Android.Views.View line = new Android.Views.View(android);
         double reach = ChipView.Reach(CHIP_SIDE);
-        int side = android.Px(LuxSpace.Space16);
 
         this._thread = new LoadingThreadView(android, Palette.Accent, Palette.Rule, glow: true);
         status.AddView(this._thread, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.Top));
@@ -142,10 +142,18 @@ public sealed class ListStatus : NativeView
         mark.AddView(this._chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = android.Px(LuxSpace.Space4 - reach) });
         empty.AddView(mark);
 
-        this._title = new TextView(android);
-        Typography.Apply(this._title, this._retry is null ? LuxType.Body : LuxType.DisplaySm);
-        this._title.SetTextColor(Natives.Native(Palette.Text1));
-        empty.AddView(this._title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(TITLE_GAP - reach) });
+        if (this._retry is null)
+        {
+            TextView message = new TextView(android);
+            Typography.Apply(message, LuxType.Body);
+            message.SetTextColor(Natives.Native(Palette.Text1));
+            this._title = message;
+        }
+        else
+        {
+            this._title = new TaperTitleView(android, LuxType.DisplaySm);
+        }
+        empty.AddView(this._title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(TITLE_GAP - reach) });
 
         this._causeText = new TextView(android);
         Typography.Apply(this._causeText, LuxType.Secondary);
@@ -158,7 +166,6 @@ public sealed class ListStatus : NativeView
             empty.AddView(this._retryView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(LuxSpace.Space24), MarginStart = -android.Px(Button.RING_ROOM) });
         }
 
-        empty.SetPadding(side, 0, side, 0);
         status.AddView(empty, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.CenterVertical));
         this._empty = empty;
         this.Show();
@@ -181,7 +188,10 @@ public sealed class ListStatus : NativeView
         this._thread!.Visibility = this._loading ? ViewStates.Visible : ViewStates.Gone;
         this._empty.Visibility = this._message is null ? ViewStates.Gone : ViewStates.Visible;
         this._chip!.State = this._failed ? ChipState.Dead : ChipState.Idle;
-        this._title!.Text = this._message;
+        if (this._title is TaperTitleView title)
+            title.Text = this._message ?? string.Empty;
+        else
+            ((TextView)this._title!).Text = this._message;
         this._causeText!.Text = this._cause;
         this._causeText.Visibility = this._failed && this._cause is not null ? ViewStates.Visible : ViewStates.Gone;
         if (this._retryView is not null)

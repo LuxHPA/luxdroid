@@ -26,7 +26,7 @@ public sealed class AlbumInfoSheet : ScrollView
     {
         VerticalStackLayout body = new VerticalStackLayout { Spacing = 12 };
 
-        body.Add(new Label { Text = title }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
+        body.Add(new TaperTitle { Text = title });
         foreach (AlbumFact row in rows)
         {
             body.Add(new VerticalStackLayout

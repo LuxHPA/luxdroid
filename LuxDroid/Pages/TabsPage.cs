@@ -10,23 +10,14 @@ using LuxHPA.Design.Icons;
 namespace LuxDroid.Pages;
 
 /// <summary>
-/// The app after the first run: the bar of the tabs at the bottom, Home, Library, Search, DSP and Settings, each
-/// tab with its own pages. The bar shows only the icons, each tab keeping its name for accessibility, and hides on DSP,
-/// which takes the whole screen. The pages of the tabs end above the bar as it is laid out, with the room of the
-/// navigation bar of Android it covers. Back goes back in the tab in front; from DSP it goes to the tab shown before,
-/// from the first page of another tab to Home, and from Home it puts the app in the background.
+/// The app after the first run: Home, Library, Search, DSP and Settings, each tab with its own pages, as the
+/// destinations on the stem of the frame, each with its name for accessibility. The frame hides on DSP, which takes the
+/// whole screen. The bar of the tabs of Android stays hidden, and the pages take the whole window. Back goes back in the
+/// tab in front; from DSP it goes to the tab shown before, from the first page of another tab to Home, and from Home it
+/// puts the app in the background.
 /// </summary>
 public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
 {
-    #region Constants
-
-    /// <summary>
-    /// The height of the bar of the tabs without labels, in dp, above the navigation bar of Android
-    /// </summary>
-    private const int BAR_HEIGHT = 56;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -45,6 +36,11 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     private readonly NavigationPage _dsp;
 
     /// <summary>
+    /// The frame of the window, with the destinations
+    /// </summary>
+    private readonly LFrame _frame;
+
+    /// <summary>
     /// The tab in front
     /// </summary>
     private Page _shown;
@@ -55,9 +51,14 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     private Page _beforeDsp;
 
     /// <summary>
-    /// The bar of the tabs of Android, once built
+    /// The bar of the tabs of Android, hidden, once built
     /// </summary>
     private BottomNavigationView? _bar;
+
+    /// <summary>
+    /// The layout of the pages, next to the room of the bar, once found
+    /// </summary>
+    private Android.Views.View? _pages;
 
     #endregion
 
@@ -71,33 +72,40 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     {
         IStringLocalizer<AppTexts> texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         LibraryPages library = services.GetRequiredService<LibraryPages>();
+        (NavigationPage Tab, LuxIcon Icon)[] tabs;
 
         // The cards of Home scroll sideways: a swipe does not change the tab
         this.On<Microsoft.Maui.Controls.PlatformConfiguration.Android>()
             .SetToolbarPlacement(ToolbarPlacement.Bottom)
             .SetIsSwipePagingEnabled(false)
             .SetIsSmoothScrollEnabled(false);
-        this.Themed(BarBackgroundColorProperty, Palette.Surface1);
-        this._home = new NavigationPage(services.GetRequiredService<HomePage>()) { Title = texts["tabs.home"], IconImageSource = Icons.Source(LuxIcons.Home) };
-        this._library = new NavigationPage(library.LibraryPage()) { Title = texts["tabs.library"], IconImageSource = Icons.Source(LuxIcons.Library) };
-        this._dsp = new NavigationPage(LuxDspAdminPage.Tab(services)) { Title = texts["tabs.dsp"], IconImageSource = Icons.Source(LuxIcons.Dsp) };
-        this.Children.Add(this._home);
-        this.Children.Add(this._library);
-        this.Children.Add(new NavigationPage(library.SearchPage()) { Title = texts["tabs.search"], IconImageSource = Icons.Source(LuxIcons.Search) });
-        this.Children.Add(this._dsp);
-        this.Children.Add(new NavigationPage(services.GetRequiredService<SettingsPage>()) { Title = texts["tabs.settings"], IconImageSource = Icons.Source(LuxIcons.Settings) });
+        this._frame = services.GetRequiredService<LFrame>();
+        this._home = new NavigationPage(services.GetRequiredService<HomePage>()) { Title = texts["tabs.home"] };
+        this._library = new NavigationPage(library.LibraryPage()) { Title = texts["tabs.library"] };
+        this._dsp = new NavigationPage(LuxDspAdminPage.Tab(services)) { Title = texts["tabs.dsp"] };
+        tabs =
+        [
+            (this._home, LuxIcons.Home),
+            (this._library, LuxIcons.Library),
+            (new NavigationPage(library.SearchPage()) { Title = texts["tabs.search"] }, LuxIcons.Search),
+            (this._dsp, LuxIcons.Dsp),
+            (new NavigationPage(services.GetRequiredService<SettingsPage>()) { Title = texts["tabs.settings"] }, LuxIcons.Settings),
+        ];
+        foreach ((NavigationPage tab, LuxIcon _) in tabs)
+            this.Children.Add(tab);
         this._shown = this._home;
         this._beforeDsp = this._home;
+        this._frame.Destinations = tabs.Select(tab => new FrameDestination(tab.Icon, tab.Tab.Title, () => this.CurrentPage = tab.Tab)).ToList();
+        this.ShowInFrame();
         this.CurrentPageChanged += (_, _) =>
         {
             if (this.CurrentPage == this._dsp)
                 this._beforeDsp = this._shown;
             this._shown = this.CurrentPage;
-            this.FitBar();
+            this.ShowInFrame();
         };
-        // MAUI puts back its own room under the pages each time the tabs appear again, also with the bar hidden: the
-        // room of the bar goes back after MAUI's
-        this.Appearing += (_, _) => this.Dispatcher.Dispatch(this.FitBar);
+        // The layout of the pages is there once the tabs appear
+        this.Appearing += (_, _) => this.Dispatcher.Dispatch(this.HideBar);
         this.HandlerChanged += (_, _) => this.TakeBar();
     }
 
@@ -167,8 +175,16 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     #region Private methods
 
     /// <summary>
-    /// Takes the bar of Android, which comes with the handler: MAUI makes it with the labels, at the height of
-    /// Material 3, and keeps for the pages only the room of a bar of 56 dp, so the pages end under the bar
+    /// Shows in the frame the tab in front: no frame on DSP, which draws its own
+    /// </summary>
+    private void ShowInFrame()
+    {
+        this._frame.Mode = this.CurrentPage == this._dsp ? FrameMode.Hidden : FrameMode.Tabs;
+        this._frame.Selected = this.Children.IndexOf(this.CurrentPage);
+    }
+
+    /// <summary>
+    /// Takes the bar of Android, which comes with the handler, to keep it hidden
     /// </summary>
     private void TakeBar()
     {
@@ -176,44 +192,36 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
             return;
 
         this._bar = this.TabbedPageManager.BottomNavigationView;
-        this._bar.LabelVisibilityMode = LabelVisibilityMode.LabelVisibilityUnlabeled;
-        // The indicator of the tab shown marks the touch
-        this._bar.ItemRippleColor = null;
-        this._bar.SetMinimumHeight(this._bar.Context!.Px(BAR_HEIGHT));
-        // Without labels the icon stands in the middle of the bar
-        this._bar.ItemPaddingTop = 0;
-        this._bar.LayoutChange += (_, _) => this.FitBar();
-        this.FitBar();
+        this._pages = null;
+        this._bar.LayoutChange += (_, _) => this.HideBar();
+        this.HideBar();
     }
 
     /// <summary>
-    /// Hides the bar of the tabs on DSP and shows it on the other tabs, and gives the pages the bottom margin of the
-    /// whole height of the bar shown, the room of the navigation bar of Android included; MAUI keeps a smaller room for
-    /// it
+    /// Hides the bar of the tabs and gives the pages the whole window, without the room MAUI keeps for the bar. MAUI puts
+    /// that room back as the tabs appear again, as after a modal page, also with the bar hidden: the layout of the pages
+    /// takes it away again each time it changes.
     /// </summary>
-    private void FitBar()
+    private void HideBar()
     {
-        Android.Views.ViewStates wanted = this.CurrentPage == this._dsp ? Android.Views.ViewStates.Gone : Android.Views.ViewStates.Visible;
-        Android.Views.View? content;
-        int room;
-
         if (this._bar is null)
             return;
 
-        if (this._bar.Visibility != wanted)
-            this._bar.Visibility = wanted;
-        room = wanted == Android.Views.ViewStates.Visible ? this._bar.Height : 0;
-        // A bar not laid out yet tells its height with its first layout
-        if (wanted == Android.Views.ViewStates.Visible && room == 0)
+        if (this._bar.Visibility != Android.Views.ViewStates.Gone)
+            this._bar.Visibility = Android.Views.ViewStates.Gone;
+        if (this._pages is null)
+        {
+            this._pages = (this._bar.Parent?.Parent as Android.Views.View)?.FindViewById(Resource.Id.navigationlayout_content);
+            if (this._pages is null)
+                return;
+
+            this._pages.LayoutChange += (_, _) => this.HideBar();
+        }
+        if (this._pages.LayoutParameters is not Android.Views.ViewGroup.MarginLayoutParams margins || margins.BottomMargin == 0)
             return;
 
-        // The pages lie in the layout of the tabs, next to the room of the bar
-        content = (this._bar.Parent?.Parent as Android.Views.View)?.FindViewById(Resource.Id.navigationlayout_content);
-        if (content?.LayoutParameters is not Android.Views.ViewGroup.MarginLayoutParams margins || margins.BottomMargin == room)
-            return;
-
-        margins.BottomMargin = room;
-        content.RequestLayout();
+        margins.BottomMargin = 0;
+        this._pages.RequestLayout();
     }
 
     #endregion

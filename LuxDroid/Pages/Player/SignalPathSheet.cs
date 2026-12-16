@@ -335,7 +335,7 @@ public sealed class SignalPathSheet : ScrollView
         VerticalStackLayout body = new VerticalStackLayout();
 
         this._rows.Clear();
-        body.Add(new Label { Text = this._texts["signalPath.sheetTitle"] }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
+        body.Add(new TaperTitle { Text = this._texts["signalPath.sheetTitle"] });
         this._stateDot = new Ellipse { WidthRequest = 10, HeightRequest = 10, VerticalOptions = LayoutOptions.Center, Fill = new SolidColorBrush(this._status.StateColor) };
         this._state = new Label { Text = this._status.State }.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._route = new Label { Text = path?.Route ?? string.Empty }.Typed(LuxType.Title).Themed(Label.TextColorProperty, Palette.Text1);

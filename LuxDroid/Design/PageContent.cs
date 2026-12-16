@@ -1,0 +1,296 @@
+using Android.Graphics.Drawables;
+using LuxHPA.Design.Tokens;
+
+namespace LuxDroid.Design;
+
+/// <summary>
+/// What a page shows: its header and its body, inside the margins of the frame (<c>content.left</c> and
+/// <c>content.right</c> of the class of the window, past the bars of the system and the display cutout), from under the
+/// status bar down to the room of the foot, or to 12 above the keyboard, which covers the frame. A page or a pane hosts
+/// it as it is. Over the top of the body, once it is scrolled, a fade of <c>surface.bg</c> 24 high; over its bottom,
+/// above the foot, a fade 40 high. Without a header the content takes the whole room between the bars of the system,
+/// for the pages that draw their own frame. The content keeps clear of the bars by itself, from the insets
+/// of the window as they are when it lays out: the safe area of MAUI reaches a page pushed only after its first frames,
+/// which then draw under the navigation bar and move up at the end of the transition.
+/// </summary>
+public sealed class PageContent : Grid
+{
+    #region Constants
+
+    /// <summary>
+    /// The height of the fade over the top of the body scrolled
+    /// </summary>
+    private const double TOP_FADE = 24;
+
+    /// <summary>
+    /// The height of the fade over the bottom of the body, above the foot
+    /// </summary>
+    private const double BOTTOM_FADE = 40;
+
+    /// <summary>
+    /// The distance of the end of the content from the keyboard
+    /// </summary>
+    private const double KEYBOARD_GAP = LuxSpace.Space12;
+
+    #endregion
+
+    #region Class fields
+
+    /// <summary>
+    /// The measures of the window
+    /// </summary>
+    private readonly WindowMetrics _metrics;
+
+    /// <summary>
+    /// The header; null for content in the whole room between the bars
+    /// </summary>
+    private readonly PageHeader? _header;
+
+    /// <summary>
+    /// The fade over the top of the body scrolled
+    /// </summary>
+    private readonly Fade _fade = new Fade(GradientDrawable.Orientation.TopBottom!) { HeightRequest = TOP_FADE, VerticalOptions = LayoutOptions.Start, InputTransparent = true, IsVisible = false };
+
+    /// <summary>
+    /// The fade over the bottom of the body, above the foot
+    /// </summary>
+    private readonly Fade _bottomFade = new Fade(GradientDrawable.Orientation.BottomTop!) { HeightRequest = BOTTOM_FADE, VerticalOptions = LayoutOptions.End, InputTransparent = true };
+
+    /// <summary>
+    /// The body, under the header
+    /// </summary>
+    private View? _body;
+
+    /// <summary>
+    /// The margins of the frame at the sides of the content
+    /// </summary>
+    private Thickness _sides;
+
+    /// <summary>
+    /// The body reaches the right edge of the window
+    /// </summary>
+    private bool _bodyToEdge;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the content
+    /// </summary>
+    /// <param name="header">The header; null for content in the whole room between the bars of the system, without the
+    /// margins of the frame</param>
+    public PageContent(PageHeader? header)
+    {
+        this._metrics = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>();
+        this._header = header;
+        this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
+        this.SafeAreaEdges = SafeAreaEdges.None;
+        // On the first frame of a push every view at the edges would pad itself again
+        this.DescendantAdded += (_, added) =>
+        {
+            switch (added.Element)
+            {
+                case Layout layout:
+                    layout.SafeAreaEdges = SafeAreaEdges.None;
+                    break;
+                case ScrollView scroll:
+                    scroll.SafeAreaEdges = SafeAreaEdges.None;
+                    break;
+                case ContentView view:
+                    view.SafeAreaEdges = SafeAreaEdges.None;
+                    break;
+                case Border border:
+                    border.SafeAreaEdges = SafeAreaEdges.None;
+                    break;
+            }
+        };
+        if (header is not null)
+        {
+            // The header of a detail lies over the body, under the fade it brings down with it
+            this.Add(header, 0, header.OverBody ? 1 : 0);
+            this.Add(this._fade, 0, 1);
+            this.Add(this._bottomFade, 0, 1);
+        }
+        this.Fit();
+        // A turn of the screen moves the bars and changes the class of the window, the keyboard takes the bottom; both
+        // lay the window out again
+        WindowEdges.Follow(this, this.Fit);
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Follows the scrolling of the body in <paramref name="scroll"/>: the header steps down and the fade shows
+    /// </summary>
+    /// <param name="scroll">The view that scrolls the body</param>
+    public void Follow(ScrollView scroll)
+    {
+        scroll.Scrolled += (_, scrolled) => this.Scrolled(scrolled.ScrollY);
+    }
+
+    /// <summary>
+    /// Follows the scrolling of the body in <paramref name="list"/>: the header steps down and the fade shows
+    /// </summary>
+    /// <param name="list">The list that scrolls the body</param>
+    public void Follow(ItemsView list)
+    {
+        list.Scrolled += (_, scrolled) => this.Scrolled(scrolled.VerticalOffset);
+    }
+
+    /// <summary>
+    /// Shows the header that lies over the top of the body, with the fade under it, once the title the body carries
+    /// scrolled under it, as in a detail
+    /// </summary>
+    /// <param name="shown">The title of the body is under the header</param>
+    public void ShowHeader(bool shown)
+    {
+        this._header?.IsVisible = shown;
+        this._fade.TranslationY = shown ? PageHeader.SCROLLED_ROW : 0;
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The margins follow the window before its content measures: on a turn of the screen the rows of a list measured
+    /// within the margins of the turn before stay that narrow
+    /// </remarks>
+    protected override Size MeasureOverride(double widthConstraint, double heightConstraint)
+    {
+        this.Fit();
+        return base.MeasureOverride(widthConstraint, heightConstraint);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// The body is scrolled by <paramref name="offset"/>
+    /// </summary>
+    /// <param name="offset">How far the body is scrolled</param>
+    private void Scrolled(double offset)
+    {
+        this._header?.Follow(offset);
+        this._fade.IsVisible = offset > 0;
+    }
+
+    /// <summary>
+    /// Keeps the content within the margins of the frame and clear of the bars of the system, of the foot and of the
+    /// keyboard, as the window has them now
+    /// </summary>
+    private void Fit()
+    {
+        WindowCover? edges = WindowEdges.Read();
+        double bottom;
+
+        if (edges is null)
+            return;
+
+        if (this._header is null)
+        {
+            this.Padding = new Thickness(edges.Bars.Left, edges.Bars.Top, edges.Bars.Right, Math.Max(edges.Bars.Bottom, edges.Keyboard));
+            return;
+        }
+
+        // The class of the window from its size now, together with the bars: rows laid out once with the margins of the
+        // class before stay narrower than their list
+        this._metrics.Refresh();
+        bottom = edges.Keyboard > 0 ? edges.Keyboard + KEYBOARD_GAP : LFrame.Reserved(edges, this._metrics.Frame);
+        this.Padding = new Thickness(edges.Bars.Left, edges.Bars.Top, edges.Bars.Right, bottom);
+        this._sides = new Thickness(this._metrics.Frame.ContentLeft, 0, this._metrics.Frame.ContentRight, 0);
+        this._header.Margin = this._sides;
+        this._fade.Margin = this.BodyMargin;
+        this._bottomFade.Margin = this.BodyMargin;
+        this._bottomFade.IsVisible = edges.Keyboard == 0;
+        this._header.Fit(this._metrics.Class);
+        this._body?.Margin = this.BodyMargin;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The body reaches the right edge of the window past <c>content.right</c>, for rows that run out of the window
+    /// as the shelves, whose ends keep <c>content.right</c> by themselves; false for a body inside the margins
+    /// </summary>
+    public bool BodyToEdge
+    {
+        set
+        {
+            this._bodyToEdge = value;
+            this._body?.Margin = this.BodyMargin;
+            this._fade.Margin = this.BodyMargin;
+            this._bottomFade.Margin = this.BodyMargin;
+        }
+    }
+
+    /// <summary>
+    /// The margin of the body and of its fades: the margins of the frame, without the right one for a body that
+    /// reaches the edge
+    /// </summary>
+    private Thickness BodyMargin
+    {
+        get { return this._bodyToEdge ? new Thickness(this._sides.Left, 0, 0, 0) : this._sides; }
+    }
+
+    /// <summary>
+    /// The header; null for content in the whole room between the bars of the system
+    /// </summary>
+    public PageHeader? Header
+    {
+        get { return this._header; }
+    }
+
+    /// <summary>
+    /// The body, under the header, within the margins of the frame its own margin stands for; a new one replaces the one
+    /// before
+    /// </summary>
+    public View Body
+    {
+        set
+        {
+            if (this._body is not null)
+                this.Remove(this._body);
+            this._body = value;
+            value.Margin = this.BodyMargin;
+            // Under the fade
+            this.Insert(0, value);
+            this.SetRow((IView)value, 1);
+        }
+    }
+
+    #endregion
+
+    #region Nested classes
+
+    /// <summary>
+    /// A fade of <c>surface.bg</c> to transparent
+    /// </summary>
+    /// <param name="from">The direction of the fade, from <c>surface.bg</c> to transparent</param>
+    private sealed class Fade(GradientDrawable.Orientation from) : NativeView
+    {
+        #region Internal methods
+
+        /// <inheritdoc />
+        protected internal override Android.Views.View Build(IMauiContext context)
+        {
+            Android.Graphics.Color background = Natives.Native(Palette.SurfaceBg);
+
+            return new Android.Views.View(context.Context!)
+            {
+                Background = new GradientDrawable(from, [background.ToArgb(), Android.Graphics.Color.Argb(0, background.R, background.G, background.B).ToArgb()]),
+            };
+        }
+
+        #endregion
+    }
+
+    #endregion
+}

@@ -57,14 +57,14 @@ public sealed class BuiltInDacPage : SettingsFormPage
         this._format = new Select<BuiltInDacFormat>(texts["dac.audioFormat"], this.Choices(Enum.GetValues<BuiltInDacFormat>(), "dac.format."), dac.AudioFormat);
         this._buffer = new Select<BuiltInDacBuffer>(texts["dac.buffer"], this.Choices(Enum.GetValues<BuiltInDacBuffer>(), "dac.buffer."), dac.Buffer);
         this._nativeDsd = new ToggleRow(texts["dac.nativeDsd"], dac.NativeDsd);
-        this.AddFields(new GroupHeader(texts["dac.driverFlags"]));
+        // The flags come last, under their header
+        this.AddFields(this._format, this._buffer, this._nativeDsd, new GroupHeader(texts["dac.driverFlags"]));
         foreach (BuiltInDacFlags flag in s_flags)
         {
             ToggleRow field = new ToggleRow(texts["dac.flag." + flag], dac.DriverFlags.HasFlag(flag), checkbox: true);
             this._flags.Add(new FlagCheckbox(flag, field));
             this.AddFields(field);
         }
-        this.AddFields(this._format, this._buffer, this._nativeDsd);
     }
 
     #endregion

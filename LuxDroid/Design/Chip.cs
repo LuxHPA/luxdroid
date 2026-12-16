@@ -26,13 +26,19 @@ public enum ChipState
     /// Dashed in <c>error</c>, empty, without light
     /// </summary>
     Dead,
+
+    /// <summary>
+    /// The active destination on the ribbon: <c>surface.bg</c> scooped into the ribbon, pins in <c>on-ribbon</c>, the
+    /// icon in <c>accent</c>
+    /// </summary>
+    Nav,
 }
 
 /// <summary>
 /// The chip: a squircle with three pins above and three below, the place where something happens. Its shape comes from
 /// <see cref="ChipGeometry"/> for its side; its view keeps around the body the room of the pins and of the glow, so the
-/// body stands at <see cref="Reach"/> from each edge. Pressed it shrinks to 0.94, disabled it fades, focused it has the
-/// ring of <c>accent</c>.
+/// body stands at <see cref="Reach"/> from each edge. An idle chip takes the colour of its outline, <c>text.1</c> unless
+/// told otherwise. Pressed it shrinks to 0.94, disabled it fades, focused it has the ring of <c>accent</c>.
 /// </summary>
 public sealed class ChipView : Android.Views.View
 {
@@ -65,7 +71,7 @@ public sealed class ChipView : Android.Views.View
     /// <summary>
     /// The shape of the chip
     /// </summary>
-    private readonly ChipGeometry _shape;
+    private ChipGeometry _shape;
 
     /// <summary>
     /// The paint of the body and of the pins
@@ -82,6 +88,16 @@ public sealed class ChipView : Android.Views.View
     /// </summary>
     private LuxIcon? _icon;
 
+    /// <summary>
+    /// The side of the icon, in dp
+    /// </summary>
+    private double _iconSide;
+
+    /// <summary>
+    /// The outline and the pins of an idle chip
+    /// </summary>
+    private ThemeColor _outline = Palette.Text1;
+
     #endregion
 
     #region Constructor
@@ -96,6 +112,7 @@ public sealed class ChipView : Android.Views.View
         : base(context)
     {
         this._shape = ChipGeometry.For(side);
+        this._iconSide = side * ICON_RATIO;
         this._state = state;
         LuxPaint.Glowing(this);
     }
@@ -152,7 +169,13 @@ public sealed class ChipView : Android.Views.View
         float pitch = context.Px(this._shape.PinPitch);
         float pinRadius = pinWidth / 2f;
         float centre = this.Width / 2f;
-        ThemeColor pins = this._state switch { ChipState.On => Palette.Accent, ChipState.Idle => Palette.Text1, _ => Palette.Error };
+        ThemeColor pins = this._state switch
+        {
+            ChipState.On => Palette.Accent,
+            ChipState.Idle => this._outline,
+            ChipState.Nav => Palette.OnRibbon,
+            _ => Palette.Error,
+        };
 
         this._paint.SetStyle(Paint.Style.Fill);
         this._paint.Color = Natives.Native(pins);
@@ -175,8 +198,12 @@ public sealed class ChipView : Android.Views.View
                 canvas.DrawRoundRect(left, top, left + side, top + side, radius, radius, this._paint);
                 this._paint.SetStyle(Paint.Style.Stroke);
                 this._paint.StrokeWidth = context.Px(LuxShape.StrokeControl);
-                this._paint.Color = Natives.Native(Palette.Text1);
+                this._paint.Color = Natives.Native(this._outline);
                 canvas.DrawRoundRect(left + half, top + half, left + side - half, top + side - half, radius, radius, this._paint);
+                break;
+            case ChipState.Nav:
+                this._paint.Color = Natives.Native(Palette.SurfaceBg);
+                canvas.DrawRoundRect(left, top, left + side, top + side, radius, radius, this._paint);
                 break;
             default:
                 Paint dead = LuxPaint.Dead(context);
@@ -196,7 +223,8 @@ public sealed class ChipView : Android.Views.View
     #region Private methods
 
     /// <summary>
-    /// Draws the icon at the centre of the body, in <c>on-accent</c> on a lit chip and in <c>text.1</c> otherwise
+    /// Draws the icon at the centre of the body, in <c>on-accent</c> on a lit chip, in <c>accent</c> on the active
+    /// destination and in <c>text.1</c> otherwise
     /// </summary>
     /// <param name="canvas">The canvas</param>
     /// <param name="context">The context of Android</param>
@@ -205,9 +233,9 @@ public sealed class ChipView : Android.Views.View
     private void DrawIcon(Canvas canvas, Context context, float x, float y)
     {
         Android.Graphics.Drawables.Drawable icon = context.GetDrawable(Icons.Drawable(this._icon!))!.Mutate()!;
-        int half = context.Px(this._shape.Side * ICON_RATIO) / 2;
+        int half = context.Px(this._iconSide) / 2;
 
-        icon.SetTint(Natives.Native(this._state == ChipState.On ? Palette.OnAccent : Palette.Text1));
+        icon.SetTint(Natives.Native(this._state switch { ChipState.On => Palette.OnAccent, ChipState.Nav => Palette.Accent, _ => Palette.Text1 }));
         icon.SetBounds((int)x - half, (int)y - half, (int)x + half, (int)y + half);
         icon.Draw(canvas);
     }
@@ -253,6 +281,46 @@ public sealed class ChipView : Android.Views.View
         set
         {
             this._icon = value;
+            this.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// The side of the body in dp, for the window class now: the icon takes 0.46 of it again
+    /// </summary>
+    public double Side
+    {
+        set
+        {
+            if (value == this._shape.Side)
+                return;
+            this._shape = ChipGeometry.For(value);
+            this._iconSide = value * ICON_RATIO;
+            this.RequestLayout();
+            this.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// The side of the icon in dp, 0.46 of the side of the body unless told otherwise
+    /// </summary>
+    public double IconSide
+    {
+        set
+        {
+            this._iconSide = value;
+            this.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// The outline and the pins of an idle chip, <c>text.1</c> unless told otherwise
+    /// </summary>
+    public ThemeColor Outline
+    {
+        set
+        {
+            this._outline = value;
             this.Invalidate();
         }
     }

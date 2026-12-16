@@ -2,6 +2,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Design;
 using LuxDroid.Localization;
 using LuxDroid.Pages;
+using LuxDroid.Pages.Player;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxDroid.Settings;
@@ -61,6 +62,7 @@ public partial class App : Application
                 error: true));
         services.GetRequiredService<PhoneServer>().SignInNeeded += () => SignInSheet.Show(services);
         services.GetRequiredService<PhoneServer>().Start();
+        services.GetRequiredService<FootPlayer>().Start();
     }
 
     #endregion

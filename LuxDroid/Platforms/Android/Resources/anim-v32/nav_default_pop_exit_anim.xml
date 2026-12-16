@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page popped: it leaves to the right with a fade, the way it entered. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="@integer/lux_motion_page"
+    android:interpolator="@interpolator/lux_motion_page">
+    <translate android:fromXDelta="0" android:toXDelta="@dimen/lux_motion_page_offset" />
+    <alpha android:fromAlpha="1" android:toAlpha="0" />
+</set>

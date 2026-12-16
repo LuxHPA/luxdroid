@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The page under a page popped fades in while the popped one leaves. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="@integer/lux_motion_page"
+    android:interpolator="@interpolator/lux_motion_page"
+    android:fromAlpha="0"
+    android:toAlpha="1" />

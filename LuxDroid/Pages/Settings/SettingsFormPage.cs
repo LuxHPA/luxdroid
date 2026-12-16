@@ -41,9 +41,9 @@ public abstract class SettingsFormPage : AppPage
     /// <param name="settings">The settings</param>
     /// <param name="title">The title</param>
     /// <param name="next">In the first run, where «Continue» goes; null for a page of the settings</param>
-    /// <param name="back">The bar has the arrow back: false only for the first page of the first run</param>
+    /// <param name="back">The page has a way back: false only for the first page of the first run</param>
     protected SettingsFormPage(IStringLocalizer<AppTexts> texts, AppSettingsStore settings, string title, Func<Task>? next, bool back = true)
-        : base(texts, title, back)
+        : base(title, back)
     {
         this.Texts = texts;
         this.Settings = settings;
@@ -53,7 +53,7 @@ public abstract class SettingsFormPage : AppPage
         this._submit = new SubmitRow(button);
         this._fields.Add(this._submit);
         ScrollView scroll = new ScrollView { Content = this._fields };
-        scroll.Scrolled += (_, scrolled) => this.Bar.Follow(scrolled.ScrollY);
+        this.Contents.Follow(scroll);
         this.Body = scroll;
     }
 

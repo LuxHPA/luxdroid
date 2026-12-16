@@ -4,7 +4,6 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Collections.ObjectModel;
-using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 
@@ -91,7 +90,6 @@ public sealed class PlaylistSheet : Grid
     private PlaylistSheet(IServiceProvider services, string itemRef, Action added)
     {
         MusicServerImages images = services.GetRequiredService<MusicServerImages>();
-        Label title;
 
         this._client = services.GetRequiredService<LuxDspClient>();
         this._commands = services.GetRequiredService<MusicCommands>();
@@ -102,10 +100,8 @@ public sealed class PlaylistSheet : Grid
         this._added = added;
         this._items.Add(new MediaItem(this._texts["player.newPlaylist"]) { Icon = LuxIcons.Add, Open = this.CreateAsync });
 
-        title = new Label { Text = this._texts["player.addToPlaylist"], Padding = new Thickness(0, 0, 0, 8) }.Typed(LuxType.DisplaySm);
-        title.Themed(Label.TextColorProperty, Palette.Text1);
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
-        this.Add(title, 0, 0);
+        this.Add(new TaperTitle { Text = this._texts["player.addToPlaylist"], Margin = new Thickness(0, 0, 0, 8) }, 0, 0);
         this.Add(new CollectionView { ItemsSource = this._items, ItemTemplate = new DataTemplate(() => new MediaRow(images)) }, 0, 1);
     }
 

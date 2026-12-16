@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page pushed: it enters from the right with a fade, on the motion of a page of the design system; the frame stays
+     still. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="@integer/lux_motion_page"
+    android:interpolator="@interpolator/lux_motion_page">
+    <translate android:fromXDelta="@dimen/lux_motion_page_offset" android:toXDelta="0" />
+    <alpha android:fromAlpha="0" android:toAlpha="1" />
+</set>

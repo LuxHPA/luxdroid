@@ -15,7 +15,7 @@ public static class Typography
     /// <summary>
     /// The feature of the tabular figures, always on
     /// </summary>
-    private const string TABULAR_FIGURES = "'tnum'";
+    internal const string TABULAR_FIGURES = "'tnum'";
 
     #endregion
 

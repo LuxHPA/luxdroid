@@ -34,9 +34,9 @@ public interface IReloadable
 }
 
 /// <summary>
-/// A page of the music tabs: the bar of the app with the arrow, the title and the order of a list that offers more than
-/// one, the search field of a search, the heading of a detail, the rows a page of 100 at a time while scrolling, and the
-/// track bar. In an editable list the rows move by dragging. A list of the library the music server indexes has the
+/// A page of the music tabs: the header with the title and the order of a list that offers more than one, or the
+/// search field of a search; the heading of a detail, which carries its title; the rows a page of 100 at a time while
+/// scrolling. In an editable list the rows move by dragging. A list of the library the music server indexes has the
 /// strip of the initial letters, read together with the first rows and shown with them: a letter already read scrolls
 /// to its row, another one reads the rows from it once the finger lifts, and the rows before are read a page at a time,
 /// then while scrolling up. Without rows the page shows the loading thread while it reads, the empty state, or the failure with
@@ -85,11 +85,6 @@ public sealed class ListPage : AppPage, IReloadable
     /// The list of the rows
     /// </summary>
     private readonly CollectionView _list;
-
-    /// <summary>
-    /// The bar of the current track, under the list
-    /// </summary>
-    private readonly TrackBar _trackBar;
 
     /// <summary>
     /// The loading thread of the next page being read, at the end of the rows
@@ -164,14 +159,14 @@ public sealed class ListPage : AppPage, IReloadable
     /// <param name="search">The list is a search: the box stands over it, and the list reads only the matches of its
     /// text, nothing with the box empty</param>
     /// <param name="text">The text searched at the start</param>
-    /// <param name="back">The bar has the arrow back: false for the first page of a tab</param>
+    /// <param name="back">The page has a way back: false for the first page of a tab</param>
     /// <param name="move">Moves a row of an editable list from an index to another</param>
     /// <param name="header">The heading of a detail, from what opened it, which the item read replaces; null for a
-    /// list without one. The title of the bar of a detail shows once the title of the heading scrolled under
+    /// list without one. The heading carries the title of a detail, and the header shows it once it scrolled under
     /// it.</param>
-    /// <param name="sort">The order of a list of the library, which the loader reads; the bar offers the choice when
-    /// the music server sorts the list in more than one way</param>
-    /// <param name="action">A button of the bar for the list, after the order, as the one that creates a
+    /// <param name="sort">The order of a list of the library, which the loader reads; the header offers the choice
+    /// when the music server sorts the list in more than one way</param>
+    /// <param name="action">A button of the header for the list, after the order, as the one that creates a
     /// playlist</param>
     /// <param name="index">Reads where each initial letter starts in the order of the loader, for the strip of the
     /// letters; null for a list without it</param>
@@ -180,10 +175,12 @@ public sealed class ListPage : AppPage, IReloadable
         bool back = true, Func<int, int, Task>? move = null,
         DetailHeader? header = null, SortChoice? sort = null, View? action = null,
         Func<CancellationToken, Task<List<IndexLetter>>>? index = null)
-        : base(services.GetRequiredService<IStringLocalizer<AppTexts>>(), title, back)
+        : base(search ? null : title, back, header is not null)
     {
-        Grid grid = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)] };
+        Grid grid = new Grid();
 
+        // The page keeps its title also when the search field stands in its place
+        this.Title = title;
         this._loader = loader;
         this._sort = sort;
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
@@ -196,36 +193,33 @@ public sealed class ListPage : AppPage, IReloadable
             IconButton? order = null;
             order = new IconButton(LuxIcons.Sort, () => RowMenu.Show(order!, this.SortActions()));
             SemanticProperties.SetDescription(order, this._texts["music.sort"]);
-            this.Bar.AddAction(order);
+            this.Header.AddAction(order);
         }
         if (action is not null)
-            this.Bar.AddAction(action);
+            this.Header.AddAction(action);
 
         if (search)
         {
             this._search = new SearchField(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
-            grid.Add(new ContentView { Padding = new Thickness(16, 0, 16, 8), Content = this._search }, 0, 0);
+            this.Header.Field = this._search;
         }
-        grid.Add(this._list, 0, 1);
+        grid.Add(this._list, 0, 0);
         if (header is not null)
         {
             this._header = new DetailHeaderView(this._images, header, this._status);
             this._list.Header = this._header;
-            this.Bar.TitleShown = false;
         }
         else
         {
-            grid.Add(this._status, 0, 1);
+            grid.Add(this._status, 0, 0);
         }
-        grid.Add(this._paging, 0, 1);
+        grid.Add(this._paging, 0, 0);
         if (index is not null)
         {
             this._indexLoader = index;
             this._index = new LetterIndexView(this._texts["music.letters"], this.JumpTo);
-            grid.Add(this._index, 0, 1);
+            grid.Add(this._index, 0, 0);
         }
-        this._trackBar = new TrackBar(services);
-        grid.Add(this._trackBar, 0, 2);
         this.Body = grid;
         this.Reload();
     }
@@ -242,22 +236,11 @@ public sealed class ListPage : AppPage, IReloadable
 
     #endregion
 
-    #region Protected methods
-
-    /// <inheritdoc />
-    protected override void OnTyping(bool typing)
-    {
-        // The keyboard leaves the room of the bar to the rows found
-        this._trackBar.Typing = typing;
-    }
-
-    #endregion
-
     #region Private methods
 
     /// <summary>
     /// The list of the rows: it reads the next rows near its end and, after a jump to a letter, the rows before near
-    /// its top, and the bar follows its scrolling. An editable list moves a dragged row on the music server, then reads
+    /// its top, and the header follows its scrolling. An editable list moves a dragged row on the music server, then reads
     /// the rows again.
     /// </summary>
     /// <param name="move">Moves a row of an editable list from an index to another; null for a list that is not
@@ -290,11 +273,11 @@ public sealed class ListPage : AppPage, IReloadable
                 this.Reload();
             };
         }
+        this.Contents.Follow(list);
         list.Scrolled += (_, scrolled) =>
         {
-            this.Bar.Follow(scrolled.VerticalOffset);
             if (this._header is not null)
-                this.Bar.TitleShown = scrolled.VerticalOffset > this._header.TitleBottom;
+                this.Contents.ShowHeader(scrolled.VerticalOffset > this._header.TitleBottom - PageHeader.SCROLLED_ROW);
             // The rows before those read come as the first ones near the top, as the next ones near the end
             if (this._first > 0 && scrolled.FirstVisibleItemIndex < list.RemainingItemsThreshold)
                 _ = this.LoadEarlierAsync();
@@ -439,7 +422,7 @@ public sealed class ListPage : AppPage, IReloadable
         {
             // The heading of a detail shows the item read, which comes with the first page
             this._header.Show(page.Header);
-            this.Bar.Title = page.Header.Title;
+            this.Header.Title = page.Header.Title;
         }
         foreach (MediaItem item in page.Items)
             this._items.Add(item);

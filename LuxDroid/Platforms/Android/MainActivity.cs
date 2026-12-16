@@ -6,16 +6,17 @@ using Android.OS;
 using Android.Runtime;
 using Android.Views;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Design;
 using LuxDroid.Playback;
 using LuxDroid.Settings;
 
 namespace LuxDroid;
 
 /// <summary>
-/// The only activity, with the native pages of the app. Android offers it for any USB audio device that is attached;
-/// with the Behavior setting off, the app does not start for it. The player follows the activity: it is on while the
-/// activity is visible, and its state is read meanwhile. In the app the volume keys always act on the music volume,
-/// also with the player idle.
+/// The only activity, with the native pages of the app and the L frame over them. Android offers it for any USB audio
+/// device that is attached; with the Behavior setting off, the app does not start for it. The player follows the
+/// activity: it is on while the activity is visible, and its state is read meanwhile. In the app the volume keys always
+/// act on the music volume, also with the player idle.
 /// </summary>
 [Activity(
     Theme = "@style/LuxDroid.Theme",
@@ -76,6 +77,7 @@ public sealed class MainActivity : MauiAppCompatActivity
             this.Finish();
             return;
         }
+        services.GetRequiredService<LFrame>().Attach(this);
         this.VolumeControlStream = Android.Media.Stream.Music;
         Platform.PlaybackService.HandKeys(this);
         this._host = services.GetRequiredService<LuxDroidHost>();

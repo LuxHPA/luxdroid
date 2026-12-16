@@ -12,17 +12,12 @@ using View = Microsoft.Maui.Controls.View;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// The column of the fields of a form, at the sides of the page: the fields stand 18 dp apart, a group header keeps
-/// its own room above and below it, and a hidden field leaves no room
+/// The column of the fields of a form, within the margins of the page: the fields stand 18 dp apart, a group header
+/// keeps its own room above and below it, and a hidden field leaves no room
 /// </summary>
 public sealed class FormColumn : Layout
 {
     #region Constants
-
-    /// <summary>
-    /// The distance of the content of a page from its sides
-    /// </summary>
-    public const double SIDE = LuxSpace.Space16;
 
     /// <summary>
     /// The distance between two fields, and between two fields side by side
@@ -38,7 +33,7 @@ public sealed class FormColumn : Layout
     /// </summary>
     public FormColumn()
     {
-        this.Padding = new Thickness(SIDE, LuxSpace.Space16);
+        this.Padding = new Thickness(0, LuxSpace.Space16);
     }
 
     #endregion
@@ -147,22 +142,6 @@ public sealed class GroupHeader : Label
         this.Text = text;
         this.Typed(LuxType.Label).Themed(TextColorProperty, Palette.Text2);
         this.Margin = new Thickness(0, LuxSpace.Space16, 0, LuxSpace.Space4);
-    }
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// Whether the header stands among rows that reach the sides of the page, at the start of their text
-    /// </summary>
-    public bool AmongRows
-    {
-        init
-        {
-            double side = value ? FormColumn.SIDE : 0;
-            this.Margin = new Thickness(side, LuxSpace.Space16, side, LuxSpace.Space4);
-        }
     }
 
     #endregion
@@ -487,13 +466,12 @@ public sealed class SettingsRow : NativeView
         LinearLayout column = new LinearLayout(android) { Orientation = Orientation.Vertical };
         LinearLayout value = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         TextView title = new TextView(android) { Text = this._title };
-        int side = android.Px(FormColumn.SIDE);
         int dot = android.Px(LuxShape.NodeSmallSide);
         int gap = android.Px(LuxSpace.Space12);
 
         row.SetMinimumHeight(android.Px(LuxSizes.RowSetting));
         row.SetGravity(GravityFlags.CenterVertical);
-        row.SetPadding(side, android.Px(LuxSpace.Space8), side, android.Px(LuxSpace.Space8));
+        row.SetPadding(0, android.Px(LuxSpace.Space8), 0, android.Px(LuxSpace.Space8));
         Typography.Apply(title, LuxType.Body);
         title.SetTextColor(Natives.Native(Palette.Text1));
         column.AddView(title);

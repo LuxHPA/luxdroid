@@ -4,8 +4,8 @@ using LuxHPA.Design.Tokens;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// The common states of an element without a background of its own: pressed, a veil of <c>text.1</c> at 9% that
-/// fades in and out in <c>motion.press</c>; focused from the keyboard, a ring of <c>accent</c> 2 dp wide, 3 dp out from
+/// The common states of an element without a background of its own: pressed, a veil of <c>text.1</c> at 9%
+/// (<c>on-ribbon</c> on the ribbon) that fades in and out in <c>motion.press</c>; focused from the keyboard, a ring of <c>accent</c> 2 dp wide, 3 dp out from
 /// the veil. Both stay within the bounds: a control keeps the room of the ring around its veil, and a row, whose veil
 /// fills it, has its ring at its edge. The ripple of a background that Android or MAUI gives the element turns
 /// transparent, its fill kept.
@@ -39,7 +39,7 @@ public static class LuxStates
     /// <param name="view">The row</param>
     public static void Row(Android.Views.View view)
     {
-        Give(view, LuxShape.Row.PressedRadius, 0);
+        Give(view, LuxShape.Row.PressedRadius, 0, Palette.Text1);
     }
 
     /// <summary>
@@ -49,7 +49,17 @@ public static class LuxStates
     /// <param name="view">The control</param>
     public static void Control(Android.Views.View view)
     {
-        Give(view, LuxShape.RadiusControl, CONTROL_INSET);
+        Give(view, LuxShape.RadiusControl, CONTROL_INSET, Palette.Text1);
+    }
+
+    /// <summary>
+    /// Gives a control on the ribbon of the frame, such as a destination, its states: those of a control, with the veil
+    /// in <c>on-ribbon</c>
+    /// </summary>
+    /// <param name="view">The control</param>
+    public static void OnRibbon(Android.Views.View view)
+    {
+        Give(view, LuxShape.RadiusControl, CONTROL_INSET, Palette.OnRibbon);
     }
 
     /// <summary>
@@ -81,7 +91,8 @@ public static class LuxStates
     /// <param name="view">The view</param>
     /// <param name="radius">The radius of the veil, in dp</param>
     /// <param name="inset">The inset of the veil from the edge, in dp</param>
-    private static void Give(Android.Views.View view, double radius, double inset)
+    /// <param name="tint">The colour of the veil, at 9%</param>
+    private static void Give(Android.Views.View view, double radius, double inset, ThemeColor tint)
     {
         Android.Content.Context context = view.Context!;
         GradientDrawable veil = new GradientDrawable();
@@ -90,7 +101,7 @@ public static class LuxStates
         int pixels = context.Px(inset);
         int duration = (int)LuxMotion.Press.Duration.TotalMilliseconds;
 
-        veil.SetColor(Natives.Native(Palette.Text1.Faded(VEIL_ALPHA)));
+        veil.SetColor(Natives.Native(tint.Faded(VEIL_ALPHA)));
         veil.SetCornerRadius(context.Px(radius));
         ring.SetStroke(context.Px(LuxShape.StrokeLight), Natives.Native(Palette.Accent));
         ring.SetCornerRadius(context.Px(LuxShape.RadiusControl));

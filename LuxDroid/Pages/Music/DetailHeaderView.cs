@@ -30,7 +30,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// <summary>
     /// The title
     /// </summary>
-    private readonly Label _title = new Label { HorizontalTextAlignment = TextAlignment.Center };
+    private readonly TaperTitle _title = new TaperTitle { Largest = LuxType.DisplayMd, HorizontalOptions = LayoutOptions.Center };
 
     /// <summary>
     /// The subtitle, hidden while there is none
@@ -70,7 +70,6 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this.Padding = new Thickness(16, 8, 16, 8);
         this.Spacing = 6;
         this._cover = new MusicServerImage(images, COVER_SIDE, 12) { WidthRequest = COVER_SIDE, HeightRequest = COVER_SIDE, HorizontalOptions = LayoutOptions.Center };
-        this._title.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1);
         this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._play = new Button(header.PlayNowText) { Icon = LuxIcons.Play };
         this._play.Clicked += (_, _) => _ = this._header.PlayNow?.Invoke();
@@ -112,7 +111,8 @@ public sealed class DetailHeaderView : VerticalStackLayout
     #region Properties
 
     /// <summary>
-    /// Where the title ends, from the top of the heading: past it the bar of the page shows the title
+    /// Where the title ends, from the top of the heading: past it under the header of the page, the header shows the
+    /// title
     /// </summary>
     public double TitleBottom => this._title.Y + this._title.Height;
 

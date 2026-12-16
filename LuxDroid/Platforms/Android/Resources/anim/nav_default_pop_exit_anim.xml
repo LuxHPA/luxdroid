@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page popped: it fades out, the way it entered. Android reads the offset of the exit to the right only from
+     API 32, in anim-v32. -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="@integer/lux_motion_page"
+    android:interpolator="@interpolator/lux_motion_page"
+    android:fromAlpha="1"
+    android:toAlpha="0" />

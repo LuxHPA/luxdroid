@@ -9,9 +9,9 @@ using LuxDroid.Server;
 namespace LuxDroid.Pages;
 
 /// <summary>
-/// Home: the shelves the music server offers, one under the other, and the bar of the track. The shelves are read again
-/// each time Home shows and when the music server changes; a shelf without items stays hidden. While the music tabs
-/// cannot work it is the player of the phone, with why.
+/// Home: the shelves the music server offers, one under the other. The shelves are read again each time Home shows
+/// and when the music server changes; a shelf without items stays hidden. While the music tabs cannot work it is the
+/// player of the phone, with why.
 /// </summary>
 public sealed class HomePage : AppPage, IReloadable
 {
@@ -58,7 +58,7 @@ public sealed class HomePage : AppPage, IReloadable
     private readonly ListStatus _status;
 
     /// <summary>
-    /// The body of Home: the shelves and the bar of the track
+    /// The body of Home: the shelves and their state
     /// </summary>
     private readonly View _home;
 
@@ -99,10 +99,10 @@ public sealed class HomePage : AppPage, IReloadable
     /// <param name="library">The first pages of the music tabs, which give the shelves</param>
     /// <param name="texts">The texts of the app</param>
     public HomePage(IServiceProvider services, PhoneServer server, LibraryPages library, IStringLocalizer<AppTexts> texts)
-        : base(texts, texts["tabs.home"], false)
+        : base(texts["tabs.home"], false)
     {
         ScrollView scroll = new ScrollView { Content = this._shelves };
-        Grid grid = new Grid { RowDefinitions = [new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)] };
+        Grid grid = new Grid();
 
         this._services = services;
         this._server = server;
@@ -111,10 +111,9 @@ public sealed class HomePage : AppPage, IReloadable
         this._images = services.GetRequiredService<MusicServerImages>();
         this._logger = services.GetRequiredService<ILogger<HomePage>>();
         this._status = new ListStatus(texts["common.retry"], this.Reload);
-        scroll.Scrolled += (_, scrolled) => this.Bar.Follow(scrolled.ScrollY);
+        this.Contents.Follow(scroll);
         grid.Add(scroll, 0, 0);
         grid.Add(this._status, 0, 0);
-        grid.Add(new TrackBar(services), 0, 1);
         this._home = grid;
         server.Changed += this.Follow;
         this.Follow();
@@ -156,6 +155,8 @@ public sealed class HomePage : AppPage, IReloadable
         {
             this._ready = this._server.Ready;
             this.Body = this._server.Ready ? this._home : new PlayerView(this._services, null);
+            // The shelves run out of the window at the right
+            this.Contents.BodyToEdge = this._server.Ready;
         }
         if (this._server.Ready && !ReferenceEquals(this._shownInfo, this._server.Info))
         {
