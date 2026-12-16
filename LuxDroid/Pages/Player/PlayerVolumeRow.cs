@@ -4,6 +4,9 @@ using LuxDroid.Server;
 using LuxHPA.Api;
 using Microsoft.Extensions.Logging;
 using ServerVolume = LuxHPA.Api.PlayerVolume;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Player;
 
@@ -60,7 +63,7 @@ public sealed class PlayerVolumeRow : Grid
     /// <summary>
     /// The level of the volume
     /// </summary>
-    private readonly Label _level = new Label { WidthRequest = 72, HorizontalTextAlignment = TextAlignment.End, VerticalTextAlignment = TextAlignment.Center }.Typed(TypeRole.LabelMedium);
+    private readonly Label _level = new Label { WidthRequest = 72, HorizontalTextAlignment = TextAlignment.End, VerticalTextAlignment = TextAlignment.Center }.Typed(LuxType.Mono);
 
     /// <summary>
     /// A step down of a volume by steps
@@ -103,8 +106,8 @@ public sealed class PlayerVolumeRow : Grid
         this._commands = commands;
         this._formats = formats;
         this._logger = logger;
-        this._level.Themed(Label.TextColorProperty, Palette.OnSurface);
-        this._volume.Themed(Slider.MinimumTrackColorProperty, Palette.Primary).Themed(Slider.ThumbColorProperty, Palette.Primary);
+        this._level.Themed(Label.TextColorProperty, Palette.Text1);
+        this._volume.Themed(Slider.MinimumTrackColorProperty, Palette.Accent).Themed(Slider.ThumbColorProperty, Palette.Accent);
         this._volume.DragStarted += (_, _) => this._sliding = true;
         this._volume.ValueChanged += (_, change) =>
         {
@@ -122,7 +125,7 @@ public sealed class PlayerVolumeRow : Grid
                 await this._commands.RunAsync("player.volumeFailed", () => target.SetLevelAsync(scale[(int)Math.Round(this._volume.Value)]));
         };
 
-        this._mute = new IconButton("ic_volume_up", 48, () =>
+        this._mute = new IconButton(LuxIcons.Volume, 48, () =>
         {
             PhoneVolume? target = this._phoneVolume;
             ServerVolume? shown = target?.Volume;
@@ -132,8 +135,8 @@ public sealed class PlayerVolumeRow : Grid
         {
             HorizontalOptions = LayoutOptions.Start,
         };
-        this._stepDown = new IconButton("ic_remove", 48, () => _ = this._commands.RunAsync("player.volumeFailed", () => this._server.SendAsync(new PlayerCommand.StepVolume(-1))));
-        this._stepUp = new IconButton("ic_add", 48, () => _ = this._commands.RunAsync("player.volumeFailed", () => this._server.SendAsync(new PlayerCommand.StepVolume(1))));
+        this._stepDown = new IconButton(LuxIcons.Decrease, 48, () => _ = this._commands.RunAsync("player.volumeFailed", () => this._server.SendAsync(new PlayerCommand.StepVolume(-1))));
+        this._stepUp = new IconButton(LuxIcons.Increase, 48, () => _ = this._commands.RunAsync("player.volumeFailed", () => this._server.SendAsync(new PlayerCommand.StepVolume(1))));
 
         this.ColumnDefinitions = [new ColumnDefinition(this._level.WidthRequest), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(this._level.WidthRequest)];
         this.Add(this._mute, 0);
@@ -194,7 +197,7 @@ public sealed class PlayerVolumeRow : Grid
         }
 
         this.IsVisible = shown.Kind != VolumeKind.Fixed;
-        this._mute.Icon = shown.Muted ? "ic_volume_off" : "ic_volume_up";
+        this._mute.Icon = shown.Muted ? LuxIcons.Muted : LuxIcons.Volume;
         bar = shown.Kind == VolumeKind.Absolute && shown.Scale is not null && shown.Scale.Count > 1;
         this._volume.IsVisible = bar;
         this._level.IsVisible = bar;

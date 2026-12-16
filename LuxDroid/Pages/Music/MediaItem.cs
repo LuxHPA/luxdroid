@@ -1,3 +1,5 @@
+using LuxHPA.Design.Icons;
+
 namespace LuxDroid.Pages.Music;
 
 /// <summary>
@@ -23,9 +25,9 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public string? ImageKey { get; init; }
 
     /// <summary>
-    /// The drawable shown without the image; null for a row without an image, as a track of an album
+    /// The icon shown without the image; null for a row without an image, as a track of an album
     /// </summary>
-    public string? Icon { get; init; } = "ic_music_note";
+    public LuxIcon? Icon { get; init; } = LuxIcons.TrackPlaceholder;
 
     /// <summary>
     /// The text at the right: the duration of a track
@@ -85,10 +87,10 @@ public sealed record Shelf(string Title, Func<CancellationToken, Task<List<Media
 /// <param name="Title">The name</param>
 /// <param name="Subtitle">The artist and the year of an album, or what else describes the item</param>
 /// <param name="ImageKey">The cover or the image</param>
-/// <param name="Icon">The drawable shown without the image</param>
+/// <param name="Icon">The icon shown without the image</param>
 /// <param name="PlayNowText">The text of the button that plays the item now</param>
 /// <param name="PlayNow">Plays the item now; null when it does not play</param>
 /// <param name="Actions">The entries of its «…» menu</param>
 public sealed record DetailHeader(
-    string Title, string? Subtitle, string? ImageKey, string Icon, string PlayNowText, Func<Task>? PlayNow,
+    string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, string PlayNowText, Func<Task>? PlayNow,
     IReadOnlyList<RowAction> Actions);

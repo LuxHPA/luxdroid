@@ -3,6 +3,9 @@ using LuxDroid.Pages.Music;
 using LuxDroid.Platform;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Player;
 
@@ -149,35 +152,35 @@ public sealed class TrackBar : NativeView
         Android.Widget.FrameLayout play = new Android.Widget.FrameLayout(android);
         Android.Graphics.Drawables.GradientDrawable dot = new Android.Graphics.Drawables.GradientDrawable();
 
-        bar.SetBackgroundColor(Natives.Native(Palette.SurfaceContainer));
+        bar.SetBackgroundColor(Natives.Native(Palette.Surface1));
         row.SetPadding(android.Px(12), android.Px(8), android.Px(4), android.Px(8));
         this._cover = new CoverView(android, this._images, MusicServerImages.ROW_SIDE, 6);
         row.AddView(this._cover, new Android.Widget.LinearLayout.LayoutParams(android.Px(44), android.Px(44)) { MarginEnd = android.Px(12) });
 
-        this._title = android.Line(14, true);
-        this._title.SetTextColor(Natives.Native(Palette.OnSurface));
-        this._artist = android.Line(14);
-        this._artist.SetTextColor(Natives.Native(Palette.OnSurfaceVariant));
+        this._title = android.Text(LuxType.BodyStrong);
+        this._title.SetTextColor(Natives.Native(Palette.Text1));
+        this._artist = android.Text(LuxType.Secondary);
+        this._artist.SetTextColor(Natives.Native(Palette.Text2));
         texts.AddView(this._title);
         texts.AddView(this._artist);
         row.AddView(texts, new Android.Widget.LinearLayout.LayoutParams(0, Android.Views.ViewGroup.LayoutParams.WrapContent, 1) { MarginEnd = android.Px(12) });
 
         dot.SetShape(Android.Graphics.Drawables.ShapeType.Oval);
-        dot.SetColor(Palette.Warning.ToPlatform());
+        dot.SetColor(Natives.Native(Palette.Warning));
         this._reconnecting = new Android.Views.View(android) { Background = dot };
         row.AddView(this._reconnecting, new Android.Widget.LinearLayout.LayoutParams(android.Px(8), android.Px(8)) { MarginEnd = android.Px(12) });
 
-        this._playPause = android.IconButton(Resource.Drawable.ic_play, () => _ = this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(
+        this._playPause = android.IconButton(LuxIcons.Play, () => _ = this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(
             this._server.Current?.Player.State == PlayState.Playing ? new PlayerCommand.Pause() : new PlayerCommand.Play())));
         play.AddView(this._playPause, new Android.Widget.FrameLayout.LayoutParams(android.Px(48), android.Px(48)));
         this._loading = new Android.Widget.ProgressBar(android) { Indeterminate = true };
-        this._loading.IndeterminateTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Primary));
+        this._loading.IndeterminateTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Accent));
         play.AddView(this._loading, new Android.Widget.FrameLayout.LayoutParams(android.Px(28), android.Px(28), Android.Views.GravityFlags.Center));
         row.AddView(play, new Android.Widget.LinearLayout.LayoutParams(android.Px(48), android.Px(48)));
         bar.AddView(row);
 
         this._progress = new Android.Widget.ProgressBar(android, null, Android.Resource.Attribute.ProgressBarStyleHorizontal) { Max = PROGRESS_STEPS };
-        this._progress.ProgressTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Primary));
+        this._progress.ProgressTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Accent));
         bar.AddView(this._progress, new Android.Widget.FrameLayout.LayoutParams(Android.Views.ViewGroup.LayoutParams.MatchParent, android.Px(2), Android.Views.GravityFlags.Top));
 
         // The bar shows the track from its first frame
@@ -211,12 +214,12 @@ public sealed class TrackBar : NativeView
             return;
 
         this._reconnecting!.Visibility = this._status.Reconnecting ? Android.Views.ViewStates.Visible : Android.Views.ViewStates.Gone;
-        this._cover!.Show(track?.ImageKey, CoverView.ICON);
+        this._cover!.Show(track?.ImageKey, LuxIcons.TrackPlaceholder);
         this._title!.Text = track?.Line1;
         this._artist!.Text = track?.Line2;
         this._playPause.Enabled = track is not null;
         this._playPause.Alpha = track is not null ? 1 : (float)DisabledFade.OPACITY;
-        this._playPause.SetImageResource(state == PlayState.Playing ? Resource.Drawable.ic_pause : Resource.Drawable.ic_play);
+        this._playPause.Show(state == PlayState.Playing ? LuxIcons.Pause : LuxIcons.Play, Palette.Text1);
         this._playPause.Visibility = state == PlayState.Loading ? Android.Views.ViewStates.Invisible : Android.Views.ViewStates.Visible;
         this._loading!.Visibility = state == PlayState.Loading ? Android.Views.ViewStates.Visible : Android.Views.ViewStates.Gone;
         this.ShowProgress();

@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Settings;
 using LuxDroid.Server;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages;
 
@@ -79,8 +81,8 @@ public sealed class SignInSheet : ScrollView
         this._submit = new FilledButton(this._texts["signIn.submit"]) { HeightRequest = 48, Margin = new Thickness(0, 8, 0, 0) };
         this._submit.Clicked += async (_, _) => await this.SubmitAsync();
         body.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center }
-            .Themed(BoxView.ColorProperty, Palette.Outline));
-        body.Add(new Label { Text = this._texts["signIn.title"], Margin = new Thickness(0, 8, 0, 0) }.Typed(TypeRole.TitleMedium).Themed(Label.TextColorProperty, Palette.OnSurface));
+            .Themed(BoxView.ColorProperty, Palette.Line));
+        body.Add(new Label { Text = this._texts["signIn.title"], Margin = new Thickness(0, 8, 0, 0) }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
         body.Add(this._password);
         body.Add(this._code);
         body.Add(this._submit);

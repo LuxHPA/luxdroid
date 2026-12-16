@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using System.Net;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages;
 
@@ -16,7 +17,7 @@ namespace LuxDroid.Pages;
 public sealed record SnackbarAction(string Text, Action Run);
 
 /// <summary>
-/// The Material 3 Snackbar of the app, over the page in front and above the bars of the system
+/// The Snackbar of the app, on <c>ribbon.1</c> with its text in <c>on-ribbon</c>, over the page in front and above the bars of the system
 /// </summary>
 public static class Snackbars
 {
@@ -37,6 +38,9 @@ public static class Snackbars
             return;
 
         snackbar = Snackbar.Make(content, text, error ? Snackbar.LengthLong : Snackbar.LengthShort)!;
+        snackbar.SetBackgroundTint(Natives.Native(Palette.Ribbon1));
+        snackbar.SetTextColor(Natives.Native(Palette.OnRibbon));
+        snackbar.SetActionTextColor(Natives.Native(Palette.OnRibbon));
         if (action is not null)
             snackbar.SetAction(action.Text, _ => action.Run());
 

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
@@ -80,7 +81,7 @@ public sealed class CatalogPages
                 string path = $"services/{Uri.EscapeDataString(service.Ref)}";
                 rows.Add(new MediaItem(service.Name)
                 {
-                    Icon = "ic_apps",
+                    Icon = LuxIcons.Services,
                     Opens = true,
                     Open = () => this.OpenCatalogAsync(service.Name, path),
                 });
@@ -138,7 +139,7 @@ public sealed class CatalogPages
     {
         List<RowAction> actions;
         bool folder;
-        string icon;
+        LuxIcon icon;
 
         if (item.Kind == CatalogKind.Section)
             return new MediaItem(item.Title) { Heading = true };
@@ -157,13 +158,13 @@ public sealed class CatalogPages
         switch (item.Kind)
         {
             case CatalogKind.Folder:
-                icon = "ic_folder";
+                icon = LuxIcons.Folder;
                 break;
             case CatalogKind.Station:
-                icon = "ic_radio";
+                icon = LuxIcons.Radio;
                 break;
             default:
-                icon = "ic_music_note";
+                icon = LuxIcons.TrackPlaceholder;
                 break;
         }
         return new MediaItem(item.Title, item.Subtitle)

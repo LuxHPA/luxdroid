@@ -4,6 +4,7 @@ using LuxDroid.Pages;
 using LuxDroid.Pages.Player;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxDroid.Design;
 
 namespace LuxDroid.Platform;
 

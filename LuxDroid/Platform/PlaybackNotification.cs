@@ -7,6 +7,8 @@ using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Numerics;
 using PlayState = LuxHPA.Api.PlayState;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Platform;
 
@@ -108,10 +110,10 @@ internal sealed class PlaybackNotification
         this._context = context;
         this._session = session;
         this._notifications = notifications;
-        this._previousButton = this.Button(Android.Resource.Drawable.IcMediaPrevious, Resource.String.luxdroid_playback_previous, ACTION_PREVIOUS);
-        this._pauseButton = this.Button(Android.Resource.Drawable.IcMediaPause, Resource.String.luxdroid_playback_pause, ACTION_PAUSE);
-        this._playButton = this.Button(Android.Resource.Drawable.IcMediaPlay, Resource.String.luxdroid_playback_play, ACTION_PLAY);
-        this._nextButton = this.Button(Android.Resource.Drawable.IcMediaNext, Resource.String.luxdroid_playback_next, ACTION_NEXT);
+        this._previousButton = this.Button(Icons.Drawable(LuxIcons.Previous), Resource.String.luxdroid_playback_previous, ACTION_PREVIOUS);
+        this._pauseButton = this.Button(Icons.Drawable(LuxIcons.Pause), Resource.String.luxdroid_playback_pause, ACTION_PAUSE);
+        this._playButton = this.Button(Icons.Drawable(LuxIcons.Play), Resource.String.luxdroid_playback_play, ACTION_PLAY);
+        this._nextButton = this.Button(Icons.Drawable(LuxIcons.Next), Resource.String.luxdroid_playback_next, ACTION_NEXT);
     }
 
     #endregion

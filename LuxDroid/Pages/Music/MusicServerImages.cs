@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Server;
 using System.Security.Cryptography;
 using System.Text;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
@@ -347,7 +348,7 @@ public sealed class MusicServerImage : NativeView
     /// The icon shown without the image
     /// </summary>
     public static readonly BindableProperty IconProperty = BindableProperty.Create(
-        nameof(Icon), typeof(string), typeof(MusicServerImage), CoverView.ICON, propertyChanged: (view, _, _) => ((MusicServerImage)view).Show());
+        nameof(Icon), typeof(LuxIcon), typeof(MusicServerImage), LuxIcons.TrackPlaceholder, propertyChanged: (view, _, _) => ((MusicServerImage)view).Show());
 
     #endregion
 
@@ -438,11 +439,11 @@ public sealed class MusicServerImage : NativeView
     }
 
     /// <summary>
-    /// The drawable shown without the image
+    /// The icon shown without the image
     /// </summary>
-    public string Icon
+    public LuxIcon Icon
     {
-        get { return (string)this.GetValue(IconProperty); }
+        get { return (LuxIcon)this.GetValue(IconProperty); }
         set { this.SetValue(IconProperty, value); }
     }
 

@@ -2,6 +2,8 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxHPA.Api;
 using System.Globalization;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Music;
 
@@ -25,8 +27,8 @@ public sealed class AlbumInfoSheet : ScrollView
         VerticalStackLayout body = new VerticalStackLayout { Padding = new Thickness(16, 8, 16, 32), Spacing = 12 };
 
         body.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center }
-            .Themed(BoxView.ColorProperty, Palette.Outline));
-        body.Add(new Label { Text = title, Margin = new Thickness(0, 8, 0, 0) }.Typed(TypeRole.TitleMedium).Themed(Label.TextColorProperty, Palette.OnSurface));
+            .Themed(BoxView.ColorProperty, Palette.Line));
+        body.Add(new Label { Text = title, Margin = new Thickness(0, 8, 0, 0) }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
         foreach (AlbumFact row in rows)
         {
             body.Add(new VerticalStackLayout
@@ -34,8 +36,8 @@ public sealed class AlbumInfoSheet : ScrollView
                 Spacing = 2,
                 Children =
                 {
-                    new Label { Text = row.Label }.Typed(TypeRole.BodySmall).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant),
-                    new Label { Text = row.Value, LineBreakMode = LineBreakMode.CharacterWrap }.Typed(TypeRole.BodyLarge).Themed(Label.TextColorProperty, Palette.OnSurface),
+                    new Label { Text = row.Label }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, Palette.Text2),
+                    new Label { Text = row.Value, LineBreakMode = LineBreakMode.CharacterWrap }.Typed(LuxType.Body).Themed(Label.TextColorProperty, Palette.Text1),
                 },
             });
         }

@@ -8,6 +8,9 @@ using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Player;
 
@@ -89,22 +92,22 @@ public sealed class PlayerView : Grid
     /// <summary>
     /// The title of the track, or why the music tabs cannot work
     /// </summary>
-    private readonly Label _title = new Label { MaxLines = 2, LineBreakMode = LineBreakMode.TailTruncation }.Typed(TypeRole.HeadlineSmall);
+    private readonly Label _title = new Label { MaxLines = 2, LineBreakMode = LineBreakMode.TailTruncation }.Typed(LuxType.DisplaySm);
 
     /// <summary>
     /// The artist of the track; a tap opens the artist
     /// </summary>
-    private readonly Label _artist = new Label { MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }.Typed(TypeRole.BodyLarge);
+    private readonly Label _artist = new Label { MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }.Typed(LuxType.Body);
 
     /// <summary>
     /// The text of the indicator of the signal path
     /// </summary>
-    private readonly Label _indicator = new Label { VerticalTextAlignment = TextAlignment.Center }.Typed(TypeRole.LabelLarge);
+    private readonly Label _indicator = new Label { VerticalTextAlignment = TextAlignment.Center }.Typed(LuxType.BodyStrong);
 
     /// <summary>
     /// The dot of the indicator while the hub is opening again
     /// </summary>
-    private readonly Ellipse _indicatorDot = new Ellipse { WidthRequest = 8, HeightRequest = 8, Fill = new SolidColorBrush(Palette.Warning) };
+    private readonly Ellipse _indicatorDot = new Ellipse { WidthRequest = 8, HeightRequest = 8, Fill = new SolidColorBrush(Palette.Current(Palette.Warning)) };
 
     /// <summary>
     /// The position of the track
@@ -114,12 +117,12 @@ public sealed class PlayerView : Grid
     /// <summary>
     /// The time played
     /// </summary>
-    private readonly Label _elapsed = new Label().Typed(TypeRole.BodySmall);
+    private readonly Label _elapsed = new Label().Typed(LuxType.Mono);
 
     /// <summary>
     /// The duration of the track
     /// </summary>
-    private readonly Label _duration = new Label { HorizontalTextAlignment = TextAlignment.End }.Typed(TypeRole.BodySmall);
+    private readonly Label _duration = new Label { HorizontalTextAlignment = TextAlignment.End }.Typed(LuxType.Mono);
 
     /// <summary>
     /// The repeat mode
@@ -222,16 +225,16 @@ public sealed class PlayerView : Grid
         this._commands = services.GetRequiredService<MusicCommands>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._host = services.GetRequiredService<LuxDroidHost>();
-        this.Themed(BackgroundColorProperty, Palette.Surface);
+        this.Themed(BackgroundColorProperty, Palette.SurfaceBg);
 
         this._cover = new MusicServerImage(services.GetRequiredService<MusicServerImages>(), CoverSide, 16);
         this._cover.Fetched += this.Tint;
         this._coverCell.Content = this._cover;
-        this._loading.Themed(ActivityIndicator.ColorProperty, Palette.Primary);
+        this._loading.Themed(ActivityIndicator.ColorProperty, Palette.Accent);
 
         foreach (Label label in new Label[] { this._title, this._elapsed, this._duration, this._indicator })
-            label.Themed(Label.TextColorProperty, Palette.OnSurface);
-        this._artist.Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
+            label.Themed(Label.TextColorProperty, Palette.Text1);
+        this._artist.Themed(Label.TextColorProperty, Palette.Text2);
         // Without a server, the cause that asks for the sign-in opens it, and the one that asks for the local network
         // asks for it, or opens the settings of Android once Android no longer asks
         this._title.GestureRecognizers.Add(new TapGestureRecognizer
@@ -255,7 +258,7 @@ public sealed class PlayerView : Grid
                     _ = this._navigator.GoToArtistAsync(track);
             }),
         });
-        this._position.Themed(Slider.MinimumTrackColorProperty, Palette.Primary).Themed(Slider.ThumbColorProperty, Palette.Primary);
+        this._position.Themed(Slider.MinimumTrackColorProperty, Palette.Accent).Themed(Slider.ThumbColorProperty, Palette.Accent);
         this._position.DragStarted += (_, _) => this._seeking = true;
         this._position.DragCompleted += (_, _) =>
         {
@@ -263,21 +266,20 @@ public sealed class PlayerView : Grid
             this.Send(new PlayerCommand.Seek(this._position.Value), "player.commandFailed");
         };
 
-        this._repeat = new IconButton("ic_repeat", 48, () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat switch
+        this._repeat = new IconButton(LuxIcons.Repeat, 48, () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat switch
         {
             RepeatMode.Off => RepeatMode.All,
             RepeatMode.All => RepeatMode.One,
             _ => RepeatMode.Off,
         }), "player.commandFailed")) { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        this._previous = new IconButton("ic_skip_previous", 56, () => this.Send(new PlayerCommand.Previous(), "player.commandFailed")) { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        this._playPause = new IconButton("ic_play_on_primary", 72, () => this.Send(
-            this._server.Current?.Player.State == PlayState.Playing ? new PlayerCommand.Pause() : new PlayerCommand.Play(), "player.commandFailed"));
-        this._playPause.Themed(BackgroundColorProperty, Palette.Primary);
-        this._next = new IconButton("ic_skip_next", 56, () => this.Send(new PlayerCommand.Next(), "player.commandFailed")) { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        this._shuffle = new IconButton("ic_shuffle", 48, () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true), "player.commandFailed")) { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-        this._favorite = new IconButton("ic_favorite_border", 48, () => this.Send(
+        this._previous = new IconButton(LuxIcons.Previous, 56, () => this.Send(new PlayerCommand.Previous(), "player.commandFailed")) { Tint = Palette.Text1, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        this._playPause = new IconButton(LuxIcons.Play, 72, () => this.Send(
+            this._server.Current?.Player.State == PlayState.Playing ? new PlayerCommand.Pause() : new PlayerCommand.Play(), "player.commandFailed")) { Filled = true };
+        this._next = new IconButton(LuxIcons.Next, 56, () => this.Send(new PlayerCommand.Next(), "player.commandFailed")) { Tint = Palette.Text1, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        this._shuffle = new IconButton(LuxIcons.Shuffle, 48, () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true), "player.commandFailed")) { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        this._favorite = new IconButton(LuxIcons.Favorite, 48, () => this.Send(
             this._server.Current?.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite(), "player.commandFailed"));
-        this._more = new IconButton("ic_more_vert", 48, this.ShowMenu);
+        this._more = new IconButton(LuxIcons.More, 48, this.ShowMenu);
 
         times = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)], Padding = new Thickness(16, 0) };
         times.Add(this._elapsed, 0);
@@ -292,7 +294,7 @@ public sealed class PlayerView : Grid
         {
             JustifyContent = Microsoft.Maui.Layouts.FlexJustify.SpaceAround,
             AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center,
-            Children = { new IconButton("ic_queue", 48, () => QueueSheet.Show(services)), this._favorite, Settings.LuxDspAdminPage.Button(this._texts), this._more },
+            Children = { new IconButton(LuxIcons.Queue, 48, () => QueueSheet.Show(services)), this._favorite, Settings.LuxDspAdminPage.Button(this._texts), this._more },
         };
         top = this.Top(services, close);
         this._controls.Add(new VerticalStackLayout { Spacing = 2, Padding = new Thickness(8, 0), Children = { this._title, this._artist } });
@@ -371,12 +373,12 @@ public sealed class PlayerView : Grid
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
             Content = new HorizontalStackLayout { Spacing = 8, Children = { this._indicatorDot, this._indicator } },
-        }.Themed(BackgroundColorProperty, Palette.SurfaceContainerHigh);
+        }.Themed(BackgroundColorProperty, Palette.Surface2);
         Grid top = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)], HeightRequest = 56, Padding = new Thickness(4, 0) };
 
         pill.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => SignalPathSheet.Show(services)) });
         if (close is not null)
-            top.Add(new IconButton("ic_expand_more", 48, close) { HorizontalOptions = LayoutOptions.Start }, 0);
+            top.Add(new IconButton(LuxIcons.ClosePlayer, 48, close) { HorizontalOptions = LayoutOptions.Start }, 0);
         top.Add(pill, 1);
         return top;
     }
@@ -471,7 +473,7 @@ public sealed class PlayerView : Grid
             this._cover.Key = null;
             this._title.Text = this._status.Cause;
             this._title.Themed(Label.TextColorProperty,
-                this._server.Link == ServerLink.LoginNeeded || this._status.Problem == PhoneProblem.WaitingForLocalNetwork ? Palette.Primary : Palette.OnSurface);
+                this._server.Link == ServerLink.LoginNeeded || this._status.Problem == PhoneProblem.WaitingForLocalNetwork ? Palette.Accent : Palette.Text1);
             this._artist.Text = null;
             this.Background = null;
             return;
@@ -491,16 +493,18 @@ public sealed class PlayerView : Grid
         state = current?.Player.State;
         this._playPause.IsVisible = state != PlayState.Loading;
         this._loading.IsVisible = state == PlayState.Loading;
-        this._playPause.Icon = state == PlayState.Playing ? "ic_pause_on_primary" : "ic_play_on_primary";
+        this._playPause.Icon = state == PlayState.Playing ? LuxIcons.Pause : LuxIcons.Play;
         this._playPause.IsEnabled = commands?.Contains(state == PlayState.Playing ? TransportCommand.Pause : TransportCommand.Play) == true;
         this._previous.IsEnabled = commands?.Contains(TransportCommand.Previous) == true;
         this._next.IsEnabled = commands?.Contains(TransportCommand.Next) == true;
 
         repeat = current?.Player.Repeat;
-        this._repeat.Icon = repeat == RepeatMode.One ? "ic_repeat_one_on" : repeat == RepeatMode.All ? "ic_repeat_on" : "ic_repeat";
-        this._shuffle.Icon = current?.Player.Shuffle == true ? "ic_shuffle_on" : "ic_shuffle";
+        this._repeat.Icon = repeat == RepeatMode.One ? LuxIcons.RepeatOne : LuxIcons.Repeat;
+        this._repeat.Selected = repeat != RepeatMode.Off;
+        this._shuffle.Selected = current?.Player.Shuffle == true;
         this._favorite.IsVisible = this._server.Info is not null && track?.Favorite is not null;
-        this._favorite.Icon = track?.Favorite == true ? "ic_favorite" : "ic_favorite_border";
+        this._favorite.Icon = track?.Favorite == true ? LuxIcons.FavoriteSelected : LuxIcons.Favorite;
+        this._favorite.Selected = track?.Favorite == true;
         radio = current?.Player.Radio;
         this._more.IsVisible = track is not null || radio == RadioState.On || radio == RadioState.Off;
         this.ShowPosition();
@@ -575,7 +579,7 @@ public sealed class PlayerView : Grid
     {
         using Android.Graphics.Bitmap pixel = Android.Graphics.Bitmap.CreateScaledBitmap(image, 1, 1, true);
         Android.Graphics.Color average = new Android.Graphics.Color(pixel.GetPixel(0, 0));
-        Color surface = Palette.Current(Palette.Surface);
+        Color surface = Palette.Current(Palette.SurfaceBg);
         Color tint = Color.FromRgb(average.R, average.G, average.B);
         Color top = new Color(
             (float)(tint.Red * 0.6 + surface.Red * 0.4), (float)(tint.Green * 0.6 + surface.Green * 0.4), (float)(tint.Blue * 0.6 + surface.Blue * 0.4));

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
+using LuxDroid.Design;
 using LuxDroid.Host;
 using LuxDroid.Pages;
 using LuxDroid.Pages.Music;
@@ -32,6 +33,7 @@ public static class MauiProgram
         {
             handlers.AddHandler<NativeView, NativeViewHandler>();
         });
+        LuxHandlers.Register();
         builder.ConfigureLifecycleEvents(events => events.AddAndroid(android => android.OnActivityResult(
             (activity, requestCode, resultCode, data) =>
                 IPlatformApplication.Current?.Services.GetRequiredService<DocumentSaver>().Picked(requestCode, resultCode, data))));
@@ -40,6 +42,7 @@ public static class MauiProgram
         builder.Services.AddSingleton(Preferences.Default);
         builder.Services.AddSingleton(SecureStorage.Default);
         builder.Services.AddSingleton(FileSystem.Current);
+        builder.Services.AddSingleton<WindowMetrics>();
         builder.Services.AddSingleton<AppSettingsStore>();
         builder.Services.AddSingleton<LuxDspCookies>();
         builder.Services.AddSingleton<LuxDspTrust>();

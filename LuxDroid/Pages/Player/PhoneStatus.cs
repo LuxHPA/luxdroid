@@ -8,6 +8,7 @@ using LuxHPA.Player.App;
 using LuxHPA.Protocol;
 using LuxHPA.Api;
 using LuxHPA.Api.Json;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Player;
 
@@ -173,16 +174,16 @@ public sealed class PhoneStatus
             switch (this._host.State.State)
             {
                 case PlayerState.Playing:
-                    return Palette.Good;
+                    return Palette.Current(Palette.Good);
                 case PlayerState.Paused:
                 case PlayerState.Idle:
                 case PlayerState.Starting:
-                    return Palette.Current(Palette.Primary);
+                    return Palette.Current(Palette.Accent);
                 case PlayerState.NotReaching:
                 case PlayerState.NoSource:
                     return Palette.Current(Palette.Error);
                 default:
-                    return Palette.Warning;
+                    return Palette.Current(Palette.Warning);
             }
         }
     }

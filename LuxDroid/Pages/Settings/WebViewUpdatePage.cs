@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -18,7 +20,7 @@ public sealed class WebViewUpdatePage : AppPage
     /// <param name="installed">The version of the WebView of the phone</param>
     public WebViewUpdatePage(IStringLocalizer<AppTexts> texts, int minimum, int installed)
     {
-        this.Body = new Label { Text = texts["webview.message", minimum, installed], Margin = new Thickness(16) }.Typed(TypeRole.BodyLarge).Themed(Label.TextColorProperty, Palette.OnSurface);
+        this.Body = new Label { Text = texts["webview.message", minimum, installed], Margin = new Thickness(16) }.Typed(LuxType.Body).Themed(Label.TextColorProperty, Palette.Text1);
     }
 
     /// <inheritdoc />

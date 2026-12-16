@@ -1,3 +1,7 @@
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
+
 namespace LuxDroid.Pages.Music;
 
 /// <summary>
@@ -66,16 +70,16 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this.Padding = new Thickness(16, 8, 16, 8);
         this.Spacing = 6;
         this._cover = new MusicServerImage(images, COVER_SIDE, 12) { WidthRequest = COVER_SIDE, HeightRequest = COVER_SIDE, HorizontalOptions = LayoutOptions.Center };
-        this._title.Typed(TypeRole.HeadlineSmall).Themed(Label.TextColorProperty, Palette.OnSurface);
-        this._subtitle.Typed(TypeRole.BodyMedium).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
+        this._title.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1);
+        this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._play = new FilledButton(header.PlayNowText)
         {
-            ImageSource = "ic_play_on_primary",
+            ImageSource = Icons.Source(LuxIcons.Play),
             HeightRequest = 40,
             Padding = new Thickness(16, 0, 24, 0),
             Command = new Command(() => _ = this._header.PlayNow?.Invoke()),
         };
-        this._more = new IconButton("ic_more_vert", 48, () => RowMenu.Show(this._more!, this._header.Actions));
+        this._more = new IconButton(LuxIcons.More, 48, () => RowMenu.Show(this._more!, this._header.Actions));
         buttons.Add(this._play);
         buttons.Add(this._more);
         this.Add(this._cover);

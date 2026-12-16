@@ -1,27 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The theme of the activity: Material 3, with the teal of the app and its neutral tones in place of the purple of Material. -->
+    <!-- The theme of the activity: the attributes of Material 3 that the controls of Android still draw with, on the
+         colours of the design system generated in lux_colors.xml. -->
     <style name="LuxDroid.Theme" parent="Maui.Material3.Theme.NoActionBar">
-        <item name="colorPrimary">@color/luxdroid_primary</item>
-        <item name="colorOnPrimary">@color/luxdroid_on_primary</item>
-        <item name="colorPrimaryContainer">@color/luxdroid_primary_container</item>
-        <item name="colorOnPrimaryContainer">@color/luxdroid_on_primary_container</item>
-        <item name="colorSecondaryContainer">@color/luxdroid_secondary_container</item>
-        <item name="colorOnSecondaryContainer">@color/luxdroid_on_secondary_container</item>
-        <item name="colorSurface">@color/luxdroid_surface</item>
-        <item name="colorSurfaceContainerLowest">@color/luxdroid_surface_container_lowest</item>
-        <item name="colorSurfaceContainerLow">@color/luxdroid_surface_container_low</item>
-        <item name="colorSurfaceContainer">@color/luxdroid_surface_container</item>
-        <item name="colorSurfaceContainerHigh">@color/luxdroid_surface_container_high</item>
-        <item name="colorSurfaceContainerHighest">@color/luxdroid_surface_container_highest</item>
-        <item name="colorOnSurface">@color/luxdroid_on_surface</item>
-        <item name="colorOnSurfaceVariant">@color/luxdroid_on_surface_variant</item>
-        <item name="colorOutline">@color/luxdroid_outline</item>
-        <item name="colorOutlineVariant">@color/luxdroid_outline_variant</item>
-        <item name="colorError">@color/luxdroid_error</item>
-        <item name="android:colorBackground">@color/luxdroid_surface</item>
-        <!-- The status bar on the surface, with dark icons in the light theme and light icons in the dark one. -->
-        <item name="android:statusBarColor">@color/luxdroid_surface</item>
+        <!-- Buttons, switches, sliders, progress, cursors and the buttons of the system dialogs. -->
+        <item name="colorPrimary">@color/lux_accent</item>
+        <item name="colorOnPrimary">@color/lux_on_accent</item>
+        <item name="colorPrimaryContainer">@color/lux_surface_2</item>
+        <item name="colorOnPrimaryContainer">@color/lux_accent</item>
+        <!-- The indicator of the tab shown and its icon. -->
+        <item name="colorSecondaryContainer">@color/lux_surface_2</item>
+        <item name="colorOnSecondaryContainer">@color/lux_accent</item>
+        <!-- The window, the bottom sheets, the menus, the dialogs and the track of a switch that is off. -->
+        <item name="colorSurface">@color/lux_surface_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/lux_surface_bg</item>
+        <item name="colorSurfaceContainerLow">@color/lux_surface_1</item>
+        <item name="colorSurfaceContainer">@color/lux_surface_1</item>
+        <item name="colorSurfaceContainerHigh">@color/lux_surface_1</item>
+        <item name="colorSurfaceContainerHighest">@color/lux_surface_2</item>
+        <item name="colorOnSurface">@color/lux_text_1</item>
+        <item name="colorOnSurfaceVariant">@color/lux_text_2</item>
+        <item name="colorOutline">@color/lux_line</item>
+        <item name="colorOutlineVariant">@color/lux_rule</item>
+        <item name="colorError">@color/lux_error</item>
+        <item name="android:colorBackground">@color/lux_surface_bg</item>
+        <!-- The status bar on the page, with dark icons in the light theme and light icons in the dark one. -->
+        <item name="android:statusBarColor">@color/lux_surface_bg</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
     </style>
 </resources>

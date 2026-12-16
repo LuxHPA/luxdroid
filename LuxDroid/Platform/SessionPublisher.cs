@@ -9,6 +9,8 @@ using LuxDroid.Server;
 using LuxHPA.Api;
 using MediaPlaybackState = Android.Media.Session.PlaybackState;
 using PlayState = LuxHPA.Api.PlayState;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Platform;
 
@@ -251,19 +253,19 @@ internal sealed class SessionPublisher
             state.SetActiveQueueItemId(snapshot.Queue.CurrentIndex.Value);
         // The car draws the icons in one color: the icons of the off states carry their own transparency
         state.AddCustomAction(snapshot.Player.Shuffle
-            ? new MediaPlaybackState.CustomAction.Builder(ACTION_SHUFFLE_ON, this._texts["car.shuffleOn"], Resource.Drawable.ic_car_shuffle_on).Build()
-            : new MediaPlaybackState.CustomAction.Builder(ACTION_SHUFFLE_OFF, this._texts["car.shuffleOff"], Resource.Drawable.ic_car_shuffle_off).Build());
+            ? new MediaPlaybackState.CustomAction.Builder(ACTION_SHUFFLE_ON, this._texts["car.shuffleOn"], Icons.Drawable(LuxIcons.Shuffle)).Build()
+            : new MediaPlaybackState.CustomAction.Builder(ACTION_SHUFFLE_OFF, this._texts["car.shuffleOff"], Icons.Drawable(LuxIcons.Shuffle, off: true)).Build());
         state.AddCustomAction(snapshot.Player.Repeat switch
         {
-            RepeatMode.One => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_ONE, this._texts["car.repeatOne"], Resource.Drawable.ic_car_repeat_one).Build(),
-            RepeatMode.All => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_ALL, this._texts["car.repeatAll"], Resource.Drawable.ic_car_repeat_all).Build(),
-            _ => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_OFF, this._texts["car.repeatOff"], Resource.Drawable.ic_car_repeat_off).Build(),
+            RepeatMode.One => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_ONE, this._texts["car.repeatOne"], Icons.Drawable(LuxIcons.RepeatOne)).Build(),
+            RepeatMode.All => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_ALL, this._texts["car.repeatAll"], Icons.Drawable(LuxIcons.Repeat)).Build(),
+            _ => new MediaPlaybackState.CustomAction.Builder(ACTION_REPEAT_OFF, this._texts["car.repeatOff"], Icons.Drawable(LuxIcons.Repeat, off: true)).Build(),
         });
         // The favorite, as the player of the app offers it: with the control of the music server, for a track that can be one
         if (snapshot.NowPlaying?.Favorite is not null && feed.Favorites)
         {
             state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(
-                ACTION_FAVORITE, this._texts["car.favorite"], snapshot.NowPlaying.Favorite.Value ? Resource.Drawable.ic_favorite : Resource.Drawable.ic_favorite_border).Build());
+                ACTION_FAVORITE, this._texts["car.favorite"], Icons.Drawable(snapshot.NowPlaying.Favorite.Value ? LuxIcons.FavoriteSelected : LuxIcons.Favorite)).Build());
         }
         return state;
     }

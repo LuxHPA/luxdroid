@@ -4,6 +4,8 @@ using Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Settings;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages;
 
@@ -75,15 +77,15 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
             .SetToolbarPlacement(ToolbarPlacement.Bottom)
             .SetIsSwipePagingEnabled(false)
             .SetIsSmoothScrollEnabled(false);
-        this.Themed(BarBackgroundColorProperty, Palette.SurfaceContainer);
-        this._home = new NavigationPage(services.GetRequiredService<HomePage>()) { Title = texts["tabs.home"], IconImageSource = "ic_home" };
-        this._library = new NavigationPage(library.LibraryPage()) { Title = texts["tabs.library"], IconImageSource = "ic_library" };
-        this._dsp = new NavigationPage(LuxDspAdminPage.Tab(services)) { Title = texts["tabs.dsp"], IconImageSource = "ic_luxdsp" };
+        this.Themed(BarBackgroundColorProperty, Palette.Surface1);
+        this._home = new NavigationPage(services.GetRequiredService<HomePage>()) { Title = texts["tabs.home"], IconImageSource = Icons.Source(LuxIcons.Home) };
+        this._library = new NavigationPage(library.LibraryPage()) { Title = texts["tabs.library"], IconImageSource = Icons.Source(LuxIcons.Library) };
+        this._dsp = new NavigationPage(LuxDspAdminPage.Tab(services)) { Title = texts["tabs.dsp"], IconImageSource = Icons.Source(LuxIcons.Dsp) };
         this.Children.Add(this._home);
         this.Children.Add(this._library);
-        this.Children.Add(new NavigationPage(library.SearchPage()) { Title = texts["tabs.search"], IconImageSource = "ic_search" });
+        this.Children.Add(new NavigationPage(library.SearchPage()) { Title = texts["tabs.search"], IconImageSource = Icons.Source(LuxIcons.Search) });
         this.Children.Add(this._dsp);
-        this.Children.Add(new NavigationPage(services.GetRequiredService<SettingsPage>()) { Title = texts["tabs.settings"], IconImageSource = "ic_settings" });
+        this.Children.Add(new NavigationPage(services.GetRequiredService<SettingsPage>()) { Title = texts["tabs.settings"], IconImageSource = Icons.Source(LuxIcons.Settings) });
         this._shown = this._home;
         this._beforeDsp = this._home;
         this.CurrentPageChanged += (_, _) =>
@@ -175,6 +177,8 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
 
         this._bar = this.TabbedPageManager.BottomNavigationView;
         this._bar.LabelVisibilityMode = LabelVisibilityMode.LabelVisibilityUnlabeled;
+        // The indicator of the tab shown marks the touch
+        this._bar.ItemRippleColor = null;
         this._bar.SetMinimumHeight(this._bar.Context!.Px(BAR_HEIGHT));
         // Without labels the icon stands in the middle of the bar
         this._bar.ItemPaddingTop = 0;

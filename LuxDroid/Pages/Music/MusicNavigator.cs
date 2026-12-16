@@ -4,6 +4,7 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Globalization;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
@@ -135,7 +136,7 @@ public sealed class MusicNavigator
         return new MediaItem(artist.Name)
         {
             ImageKey = artist.ImageKey,
-            Icon = "ic_person",
+            Icon = LuxIcons.Artist,
             Opens = true,
             Open = () => this.OpenArtistAsync(artist.Ref, this.Header(artist)),
             Actions = this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService),
@@ -157,7 +158,7 @@ public sealed class MusicNavigator
         return new MediaItem(album.Title, album.Artist)
         {
             ImageKey = album.ImageKey,
-            Icon = "ic_album",
+            Icon = LuxIcons.Album,
             Opens = true,
             Open = () => this.OpenAlbumAsync(album.Ref, this.Header(album)),
             Actions = actions,
@@ -197,7 +198,7 @@ public sealed class MusicNavigator
     {
         return new MediaItem(genre.Name)
         {
-            Icon = "ic_genre",
+            Icon = LuxIcons.Genre,
             Opens = true,
             Open = () => this.OpenGenreAsync(genre.Ref, this.Header(genre)),
             Actions = this._commands.PlayActions(genre.Ref, genre.StartsRadio),
@@ -217,7 +218,7 @@ public sealed class MusicNavigator
         return new MediaItem(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null)
         {
             ImageKey = playlist.ImageKey,
-            Icon = "ic_playlist",
+            Icon = LuxIcons.Playlist,
             Opens = true,
             Open = () => this.OpenPlaylistAsync(playlist),
             Actions = actions,
@@ -364,7 +365,7 @@ public sealed class MusicNavigator
     /// <returns>The heading</returns>
     private DetailHeader Header(Artist artist)
     {
-        return new DetailHeader(artist.Name, null, artist.ImageKey, "ic_person", this._texts["player.actions.play_now"],
+        return new DetailHeader(artist.Name, null, artist.ImageKey, LuxIcons.Artist, this._texts["player.actions.play_now"],
             () => this._commands.PlayAsync(artist.Ref, ItemAction.PlayNow), this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService));
     }
 
@@ -383,7 +384,7 @@ public sealed class MusicNavigator
             actions.Add(this._commands.AlbumInfoAction(album));
         return new DetailHeader(
             album.Title, string.Join(" · ", new string?[] { album.Artist, album.Year?.ToString(CultureInfo.CurrentCulture) }.Where(part => part is not null)),
-            album.ImageKey, "ic_album", this._texts["player.actions.play_now"], () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow), actions);
+            album.ImageKey, LuxIcons.Album, this._texts["player.actions.play_now"], () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow), actions);
     }
 
     /// <summary>
@@ -393,7 +394,7 @@ public sealed class MusicNavigator
     /// <returns>The heading</returns>
     private DetailHeader Header(Genre genre)
     {
-        return new DetailHeader(genre.Name, null, null, "ic_genre", this._texts["player.actions.play_now"],
+        return new DetailHeader(genre.Name, null, null, LuxIcons.Genre, this._texts["player.actions.play_now"],
             () => this._commands.PlayAsync(genre.Ref, ItemAction.PlayNow), this._commands.PlayActions(genre.Ref, genre.StartsRadio));
     }
 
@@ -412,7 +413,7 @@ public sealed class MusicNavigator
             await TabsPage.Shown.TabNavigation.PopAsync();
             (TabsPage.Shown.FrontPage as IReloadable)?.Reload();
         });
-        return new DetailHeader(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null, playlist.ImageKey, "ic_playlist",
+        return new DetailHeader(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null, playlist.ImageKey, LuxIcons.Playlist,
             this._texts["player.actions.play_now"], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow), actions);
     }
 

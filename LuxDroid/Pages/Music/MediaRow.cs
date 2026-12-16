@@ -1,6 +1,9 @@
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Music;
 
@@ -172,35 +175,35 @@ public sealed class MediaRowView : FrameLayout
         this._row = new WideRow(context) { Clickable = true };
         this._row.SetMinimumHeight(context.Px(HEIGHT));
         this._row.SetPadding(context.Px(16), context.Px(6), context.Px(4), context.Px(6));
-        this._row.Foreground = context.Themed(Android.Resource.Attribute.SelectableItemBackground);
+        LuxStates.Row(this._row);
         this._row.Click += (_, _) => this._item?.Open?.Invoke();
 
         this._image = new CoverView(context, images, MusicServerImages.ROW_SIDE, 6);
         this._row.AddView(this._image, new LinearLayout.LayoutParams(context.Px(IMAGE), context.Px(IMAGE)) { MarginEnd = context.Px(COLUMN_SPACING) });
 
-        this._title = context.Line(16);
-        this._subtitle = context.Line(14);
+        this._title = context.Text(LuxType.BodyStrong);
+        this._subtitle = context.Text(LuxType.Secondary);
         texts.AddView(this._title);
         texts.AddView(this._subtitle);
         this._row.AddView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginEnd = context.Px(COLUMN_SPACING - SPACING) });
 
-        this._trailing = context.Line(11, true);
+        this._trailing = context.Text(LuxType.Mono);
         this._row.AddView(this._trailing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = context.Px(SPACING) });
 
         this._chevron = new ImageView(context);
-        this._chevron.SetImageResource(Resource.Drawable.ic_chevron_right);
+        this._chevron.Show(LuxIcons.OpensPage, Palette.Text2);
         this._row.AddView(this._chevron, new LinearLayout.LayoutParams(context.Px(ARROW), context.Px(ARROW)) { MarginStart = context.Px(SPACING) });
 
-        this._remove = context.IconButton(Resource.Drawable.ic_delete, () => _ = this._item?.Remove?.Invoke());
+        this._remove = context.IconButton(LuxIcons.Delete, () => _ = this._item?.Remove?.Invoke());
         this._row.AddView(this._remove, new LinearLayout.LayoutParams(context.Px(BUTTON), context.Px(BUTTON)) { MarginStart = context.Px(SPACING) });
-        this._more = context.IconButton(Resource.Drawable.ic_more_vert, () =>
+        this._more = context.IconButton(LuxIcons.More, () =>
         {
             if (this._item is not null)
                 RowMenu.Show(this._more!, this._item.Actions);
         });
         this._row.AddView(this._more, new LinearLayout.LayoutParams(context.Px(BUTTON), context.Px(BUTTON)) { MarginStart = context.Px(SPACING) });
 
-        this._heading = context.Line(14, true);
+        this._heading = context.Text(LuxType.Label);
         this._heading.SetPadding(context.Px(16), context.Px(16), context.Px(16), context.Px(4));
 
         this.AddView(this._row, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
@@ -224,25 +227,25 @@ public sealed class MediaRowView : FrameLayout
         this._heading.Visibility = item.Heading ? ViewStates.Visible : ViewStates.Gone;
         this._row.Visibility = item.Heading ? ViewStates.Gone : ViewStates.Visible;
         this._heading.Text = item.Title;
-        this._heading.SetTextColor(Natives.Native(Palette.Primary));
+        this._heading.SetTextColor(Natives.Native(Palette.Text2));
         if (item.Heading)
             return;
 
         this._title.Text = item.Title;
-        this._title.Typeface = item.Current ? Natives.Medium : Android.Graphics.Typeface.Default;
-        this._title.SetTextColor(Natives.Native(Palette.OnSurface));
+        Typography.Apply(this._title, LuxType.BodyStrong, item.Current);
+        this._title.SetTextColor(Natives.Native(Palette.Text1));
         this._subtitle.Text = item.Subtitle;
         this._subtitle.Visibility = string.IsNullOrEmpty(item.Subtitle) ? ViewStates.Gone : ViewStates.Visible;
-        this._subtitle.SetTextColor(Natives.Native(Palette.OnSurfaceVariant));
+        this._subtitle.SetTextColor(Natives.Native(Palette.Text2));
         this._trailing.Text = item.Trailing;
         this._trailing.Visibility = item.Trailing is null ? ViewStates.Gone : ViewStates.Visible;
-        this._trailing.SetTextColor(Natives.Native(Palette.OnSurfaceVariant));
+        this._trailing.SetTextColor(Natives.Native(Palette.Text2));
         this._chevron.Visibility = item.Opens ? ViewStates.Visible : ViewStates.Gone;
         this._more.Visibility = item.Actions.Count > 0 ? ViewStates.Visible : ViewStates.Gone;
         this._remove.Visibility = item.Remove is not null ? ViewStates.Visible : ViewStates.Gone;
         this._image.Visibility = item.Icon is not null || item.ImageKey is not null ? ViewStates.Visible : ViewStates.Gone;
-        this._image.Show(item.ImageKey, item.Icon ?? CoverView.ICON);
-        this._row.SetBackgroundColor(item.Current ? Natives.Native(Palette.SecondaryContainer) : Android.Graphics.Color.Transparent);
+        this._image.Show(item.ImageKey, item.Icon ?? LuxIcons.TrackPlaceholder);
+        this._row.SetBackgroundColor(item.Current ? Natives.Native(Palette.Surface2) : Android.Graphics.Color.Transparent);
     }
 
     #endregion

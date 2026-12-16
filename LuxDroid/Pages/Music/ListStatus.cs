@@ -1,6 +1,8 @@
 using Android.Views;
 using Android.Widget;
 using ProgressBar = Android.Widget.ProgressBar;
+using LuxDroid.Design;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Music;
 
@@ -85,7 +87,7 @@ public sealed class ListStatus : NativeView
         int margin = android.Px(24);
 
         this._wheel = new ProgressBar(android) { Indeterminate = true };
-        this._wheel.IndeterminateTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Primary));
+        this._wheel.IndeterminateTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Accent));
         status.AddView(this._wheel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
         {
             Gravity = GravityFlags.CenterHorizontal,
@@ -94,8 +96,8 @@ public sealed class ListStatus : NativeView
         });
 
         this._text = new TextView(android);
-        this._text.SetTextSize(Android.Util.ComplexUnitType.Sp, 16);
-        this._text.SetTextColor(Natives.Native(Palette.OnSurfaceVariant));
+        Typography.Apply(this._text, LuxType.Body);
+        this._text.SetTextColor(Natives.Native(Palette.Text2));
         this._text.SetPadding(android.Px(16), android.Px(16), android.Px(16), android.Px(16));
         status.AddView(this._text);
 
@@ -127,6 +129,8 @@ public sealed class ListStatus : NativeView
             android = this._status.Context!;
             this._button = new Google.Android.Material.Button.MaterialButton(android) { Text = this._retryText };
             this._button.SetPadding(android.Px(24), 0, android.Px(24), 0);
+            Typography.ApplyFamily(this._button, LuxType.BodyStrong.Weight);
+            LuxStates.Control(this._button);
             this._button.Click += (_, _) => this._retry();
             this._status.AddView(this._button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, android.Px(40)) { MarginStart = android.Px(16) });
         }

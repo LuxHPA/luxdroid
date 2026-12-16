@@ -5,6 +5,8 @@ using Android.Views;
 using Android.Widget;
 using LuxDroid.Core;
 using Paint = Android.Graphics.Paint;
+using LuxDroid.Design;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Music;
 
@@ -115,15 +117,15 @@ public sealed class LetterIndexView : NativeView
     {
         Context android = context.Context!;
         FrameLayout frame = new FrameLayout(android);
-        TextView bubble = new TextView(android) { Gravity = GravityFlags.Center, Visibility = ViewStates.Gone, Typeface = Natives.Medium };
+        TextView bubble = new TextView(android) { Gravity = GravityFlags.Center, Visibility = ViewStates.Gone };
         GradientDrawable round = new GradientDrawable();
         int bubbleSize = android.Px(BUBBLE_SIZE);
 
         round.SetShape(ShapeType.Oval);
-        round.SetColor(Natives.Native(Palette.Primary));
+        round.SetColor(Natives.Native(Palette.Accent));
         bubble.Background = round;
-        bubble.SetTextColor(Natives.Native(Palette.OnPrimary));
-        bubble.SetTextSize(Android.Util.ComplexUnitType.Sp, 32);
+        bubble.SetTextColor(Natives.Native(Palette.OnAccent));
+        Typography.Apply(bubble, LuxType.DisplayMd);
         frame.AddView(bubble, new FrameLayout.LayoutParams(bubbleSize, bubbleSize, GravityFlags.Top | GravityFlags.Start));
 
         this._strip = new LetterStripView(android, this._present, (letter, centre) =>
@@ -151,15 +153,6 @@ public sealed class LetterIndexView : NativeView
 /// </summary>
 public sealed class LetterStripView : Android.Views.View
 {
-    #region Constants
-
-    /// <summary>
-    /// The size of the letters in sp, smaller when the strip is too short for them
-    /// </summary>
-    private const float TEXT_SIZE = 11;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -209,8 +202,9 @@ public sealed class LetterStripView : Android.Views.View
         this._present = present;
         this._touched = touched;
         this._released = released;
-        this._textSize = Android.Util.TypedValue.ApplyDimension(Android.Util.ComplexUnitType.Sp, TEXT_SIZE, context.Resources!.DisplayMetrics);
-        this._paint.SetTypeface(Natives.Medium);
+        // The letters are in type.index, smaller when the strip is too short for them
+        this._textSize = Android.Util.TypedValue.ApplyDimension(Android.Util.ComplexUnitType.Sp, (float)LuxType.Index.Size, context.Resources!.DisplayMetrics);
+        this._paint.SetTypeface(LuxFonts.Get(LuxType.Index.Family, LuxType.Index.Weight));
     }
 
     #endregion
@@ -251,8 +245,8 @@ public sealed class LetterStripView : Android.Views.View
     protected override void OnDraw(Canvas canvas)
     {
         float part = this.Height / (float)LetterJumps.LETTERS.Length;
-        Android.Graphics.Color present = Natives.Native(Palette.OnSurfaceVariant);
-        Android.Graphics.Color absent = Natives.Native(Palette.Outline);
+        Android.Graphics.Color present = Natives.Native(Palette.Text2);
+        Android.Graphics.Color absent = Natives.Native(Palette.Text2.Faded((float)DisabledFade.OPACITY));
         float baseline;
 
         this._paint.TextSize = Math.Min(this._textSize, part * 0.9f);

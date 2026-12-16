@@ -1,65 +1,12 @@
 using Microsoft.Maui.Layouts;
+using LuxDroid.Design;
 using LuxDroid.Pages.Music;
 
 namespace LuxDroid.Pages;
 
 /// <summary>
-/// A round icon button of Material 3, without text
-/// </summary>
-public sealed class IconButton : ImageButton
-{
-    #region Class fields
-
-    /// <summary>
-    /// The drawable shown
-    /// </summary>
-    private string? _icon;
-
-    #endregion
-
-    #region Constructor
-
-    /// <summary>
-    /// Creates the button
-    /// </summary>
-    /// <param name="icon">The drawable</param>
-    /// <param name="size">The side of the button; the icon takes half of it</param>
-    /// <param name="tapped">What a tap does</param>
-    public IconButton(string icon, double size, Action tapped)
-    {
-        this.Icon = icon;
-        this.WidthRequest = size;
-        this.HeightRequest = size;
-        this.Padding = new Thickness(size / 4);
-        this.CornerRadius = (int)(size / 2);
-        this.BackgroundColor = Colors.Transparent;
-        this.Clicked += (_, _) => tapped();
-        DisabledFade.Apply(this);
-    }
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// The drawable; the image is set again only for another one, since each setting loads it anew
-    /// </summary>
-    public string Icon
-    {
-        set
-        {
-            if (value == this._icon)
-                return;
-            this._icon = value;
-            this.Source = value;
-        }
-    }
-
-    #endregion
-}
-
-/// <summary>
-/// A filled button of Material 3, in the primary color of the theme; a disabled one fades
+/// A filled button in the accent of the design system, its icon in <c>on-accent</c> as its text, with the common states of
+/// <see cref="LuxStates"/>; a disabled one fades
 /// </summary>
 public sealed class FilledButton : Button
 {
@@ -71,56 +18,17 @@ public sealed class FilledButton : Button
     {
         this.Text = text;
         this.CornerRadius = 20;
-        this.Themed(BackgroundColorProperty, Palette.Primary).Themed(TextColorProperty, Palette.OnPrimary);
+        this.Themed(BackgroundColorProperty, Palette.Accent).Themed(TextColorProperty, Palette.OnAccent);
+        this.HandlerChanged += (_, _) =>
+        {
+            if (this.Handler?.PlatformView is Google.Android.Material.Button.MaterialButton button)
+            {
+                button.IconTint = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.OnAccent));
+                button.IconTintMode = Android.Graphics.PorterDuff.Mode.SrcIn;
+                LuxStates.Control(button);
+            }
+        };
         DisabledFade.Apply(this);
-    }
-}
-
-/// <summary>
-/// The fading of a disabled control of Material 3
-/// </summary>
-public static class DisabledFade
-{
-    /// <summary>
-    /// The opacity of a disabled control
-    /// </summary>
-    public const double OPACITY = 0.38;
-
-    /// <summary>
-    /// Gives <paramref name="control"/> the opacity of a disabled control while it is disabled
-    /// </summary>
-    /// <param name="control">The control</param>
-    public static void Apply(VisualElement control)
-    {
-        control.PropertyChanged += (_, change) =>
-        {
-            if (change.PropertyName == nameof(VisualElement.IsEnabled))
-                control.Opacity = control.IsEnabled ? 1 : OPACITY;
-        };
-    }
-}
-
-/// <summary>
-/// The tap of a row with the ripple of Android: the view of Android takes the click itself, so it shows as pressed
-/// </summary>
-public static class Ripple
-{
-    /// <summary>
-    /// Makes <paramref name="view"/> clickable with the ripple of the theme over its content
-    /// </summary>
-    /// <param name="view">The row</param>
-    /// <param name="tapped">What a tap does</param>
-    public static void OnTap(View view, Action tapped)
-    {
-        view.HandlerChanged += (_, _) =>
-        {
-            if (view.Handler?.PlatformView is not Android.Views.View native)
-                return;
-
-            native.Foreground = native.Context!.Themed(Android.Resource.Attribute.SelectableItemBackground);
-            native.Clickable = true;
-            native.Click += (_, _) => tapped();
-        };
     }
 }
 
@@ -362,7 +270,7 @@ public sealed class WideRow : Android.Widget.LinearLayout
 }
 
 /// <summary>
-/// The wheel of Material 3 of something that loads, in the primary colour of the theme
+/// The wheel of something that loads, in the accent of the design system
 /// </summary>
 public sealed class Spinner : NativeView
 {
@@ -373,92 +281,9 @@ public sealed class Spinner : NativeView
     {
         Android.Widget.ProgressBar wheel = new Android.Widget.ProgressBar(context.Context) { Indeterminate = true };
 
-        wheel.IndeterminateTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Primary));
+        wheel.IndeterminateTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(Palette.Accent));
         return wheel;
     }
 
     #endregion
-}
-
-/// <summary>
-/// Native views of Android in the measures and colours of the app
-/// </summary>
-public static class Natives
-{
-    /// <summary>
-    /// The font of weight medium
-    /// </summary>
-    public static readonly Android.Graphics.Typeface Medium = Android.Graphics.Typeface.Create("sans-serif-medium", Android.Graphics.TypefaceStyle.Normal)!;
-
-    /// <summary>
-    /// The pixels of <paramref name="dp"/>
-    /// </summary>
-    /// <param name="context">The context of Android</param>
-    /// <param name="dp">The length in dp</param>
-    /// <returns>The pixels</returns>
-    public static int Px(this Android.Content.Context context, double dp)
-    {
-        return (int)Microsoft.Maui.Platform.ContextExtensions.ToPixels(context, dp);
-    }
-
-    /// <summary>
-    /// The colour of Android of the theme in use
-    /// </summary>
-    /// <param name="color">The colour in the two themes</param>
-    /// <returns>The colour</returns>
-    public static Android.Graphics.Color Native(ThemeColor color)
-    {
-        return Microsoft.Maui.Platform.ColorExtensions.ToPlatform(Palette.Current(color));
-    }
-
-    /// <summary>
-    /// The drawable of an attribute of the theme
-    /// </summary>
-    /// <param name="context">The context of Android</param>
-    /// <param name="attribute">The attribute</param>
-    /// <returns>The drawable</returns>
-    public static Android.Graphics.Drawables.Drawable? Themed(this Android.Content.Context context, int attribute)
-    {
-        Android.Util.TypedValue value = new Android.Util.TypedValue();
-
-        context.Theme!.ResolveAttribute(attribute, value, true);
-        return context.GetDrawable(value.ResourceId);
-    }
-
-    /// <summary>
-    /// A line of text cut at the end, in sp
-    /// </summary>
-    /// <param name="context">The context of Android</param>
-    /// <param name="sp">The size of the text in sp</param>
-    /// <param name="medium">The weight is medium; false for regular</param>
-    /// <returns>The text</returns>
-    public static Android.Widget.TextView Line(this Android.Content.Context context, float sp, bool medium = false)
-    {
-        Android.Widget.TextView text = new Android.Widget.TextView(context) { Ellipsize = Android.Text.TextUtils.TruncateAt.End };
-
-        text.SetMaxLines(1);
-        text.SetTextSize(Android.Util.ComplexUnitType.Sp, sp);
-        if (medium)
-            text.Typeface = Medium;
-        return text;
-    }
-
-    /// <summary>
-    /// A round icon button of 48 dp with the ripple of the theme
-    /// </summary>
-    /// <param name="context">The context of Android</param>
-    /// <param name="icon">The drawable</param>
-    /// <param name="tapped">What a tap does</param>
-    /// <returns>The button</returns>
-    public static Android.Widget.ImageButton IconButton(this Android.Content.Context context, int icon, Action tapped)
-    {
-        int padding = context.Px(12);
-        Android.Widget.ImageButton button = new Android.Widget.ImageButton(context);
-
-        button.SetImageResource(icon);
-        button.SetPadding(padding, padding, padding, padding);
-        button.Background = context.Themed(Android.Resource.Attribute.SelectableItemBackgroundBorderless);
-        button.Click += (_, _) => tapped();
-        return button;
-    }
 }

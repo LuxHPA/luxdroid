@@ -3,6 +3,8 @@ using Android.Graphics;
 using Android.Graphics.Drawables;
 using Android.Widget;
 using Microsoft.Maui.Platform;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
@@ -16,28 +18,9 @@ public sealed class CoverView : ImageView
     #region Constants
 
     /// <summary>
-    /// The icon of an image without its own
-    /// </summary>
-    public const string ICON = "ic_music_note";
-
-    /// <summary>
-    /// The opacity of the icon, out of 255
-    /// </summary>
-    private const int ICON_ALPHA = 153;
-
-    /// <summary>
     /// The margin of the icon in dp
     /// </summary>
     private const int ICON_MARGIN = 8;
-
-    #endregion
-
-    #region Static fields
-
-    /// <summary>
-    /// The drawables of the icons, by name
-    /// </summary>
-    private static readonly Dictionary<string, int> s_icons = new Dictionary<string, int>();
 
     #endregion
 
@@ -113,8 +96,8 @@ public sealed class CoverView : ImageView
     /// Shows the image of <paramref name="key"/>, or the icon without one
     /// </summary>
     /// <param name="key">The key of the image; null for none</param>
-    /// <param name="icon">The drawable of the kind of the image</param>
-    public async void Show(string? key, string icon)
+    /// <param name="icon">The icon of the kind of the image</param>
+    public async void Show(string? key, LuxIcon icon)
     {
         int showing;
         Bitmap? bitmap;
@@ -125,7 +108,7 @@ public sealed class CoverView : ImageView
 
         this._shown = new ShownImage(key, icon);
         showing = ++this._showing;
-        this._square.SetColor(Palette.Current(Palette.SurfaceContainerHigh).ToPlatform());
+        this._square.SetColor(Palette.Current(Palette.Surface2).ToPlatform());
         if (key is null)
         {
             this.ShowIcon(icon);
@@ -167,30 +150,23 @@ public sealed class CoverView : ImageView
     {
         this.SetScaleType(ScaleType.CenterCrop);
         this.SetPadding(0, 0, 0, 0);
-        this.ImageAlpha = 255;
+        this.ImageTintList = null;
         this.SetImageBitmap(bitmap);
         if (asked)
             this.Fetched?.Invoke(bitmap);
     }
 
     /// <summary>
-    /// Shows the icon of the kind, faded, in the middle of the square
+    /// Shows the icon of the kind in <c>text.2</c>, in the middle of the square
     /// </summary>
-    /// <param name="icon">The drawable</param>
-    private void ShowIcon(string icon)
+    /// <param name="icon">The icon</param>
+    private void ShowIcon(LuxIcon icon)
     {
-        Context context = this.Context!;
-        int margin = (int)context.ToPixels(ICON_MARGIN);
+        int margin = (int)this.Context!.ToPixels(ICON_MARGIN);
 
-        if (!s_icons.TryGetValue(icon, out int drawable))
-        {
-            drawable = context.Resources!.GetIdentifier(icon, "drawable", context.PackageName);
-            s_icons[icon] = drawable;
-        }
         this.SetScaleType(ScaleType.FitCenter);
         this.SetPadding(margin, margin, margin, margin);
-        this.ImageAlpha = ICON_ALPHA;
-        this.SetImageResource(drawable);
+        this.Show(icon, Palette.Text2);
     }
 
     #endregion
@@ -202,7 +178,7 @@ public sealed class CoverView : ImageView
     /// </summary>
     /// <param name="Key">The key of the image; null for none</param>
     /// <param name="Icon">The drawable of the kind of the image</param>
-    private readonly record struct ShownImage(string? Key, string Icon);
+    private readonly record struct ShownImage(string? Key, LuxIcon Icon);
 
     #endregion
 }

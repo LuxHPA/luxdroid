@@ -1,3 +1,6 @@
+using LuxDroid.Design;
+using LuxHPA.Design.Tokens;
+
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
@@ -9,7 +12,7 @@ namespace LuxDroid.Pages.Settings;
 public sealed record Choice<T>(T Value, string Label);
 
 /// <summary>
-/// The look shared by the controls of the settings, in the Material 3 tones of the theme
+/// The look shared by the controls of the settings, in the tokens of the design system
 /// </summary>
 public static class FormLook
 {
@@ -19,7 +22,7 @@ public static class FormLook
     /// <param name="text">The text</param>
     /// <returns>The label</returns>
     public static Label Secondary(string? text = null) =>
-        new Label { Text = text }.Typed(TypeRole.BodyMedium).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
+        new Label { Text = text }.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
 
     /// <summary>
     /// A title of a row
@@ -27,7 +30,7 @@ public static class FormLook
     /// <param name="text">The text</param>
     /// <returns>The label</returns>
     public static Label Title(string? text = null) =>
-        new Label { Text = text }.Typed(TypeRole.BodyLarge).Themed(Label.TextColorProperty, Palette.OnSurface);
+        new Label { Text = text }.Typed(LuxType.Body).Themed(Label.TextColorProperty, Palette.Text1);
 
     /// <summary>
     /// The header of a group of rows, at the left edge of the fields of its page
@@ -35,11 +38,11 @@ public static class FormLook
     /// <param name="text">The text</param>
     /// <returns>The label</returns>
     public static Label Group(string text) =>
-        new Label { Text = text, Margin = new Thickness(0, 20, 0, 4) }.Typed(TypeRole.TitleSmall).Themed(Label.TextColorProperty, Palette.Primary);
+        new Label { Text = text, Margin = new Thickness(0, 20, 0, 4) }.Typed(LuxType.Label).Themed(Label.TextColorProperty, Palette.Text2);
 }
 
 /// <summary>
-/// A field of Android in the Material 3 theme, with its label above and its error below
+/// A field of Android, with its label above and its error below
 /// </summary>
 public abstract class FormField : VerticalStackLayout
 {
@@ -48,7 +51,7 @@ public abstract class FormField : VerticalStackLayout
     /// <summary>
     /// The error under the input, hidden while there is none
     /// </summary>
-    private readonly Label _error = new Label { IsVisible = false }.Typed(TypeRole.BodySmall).Themed(Label.TextColorProperty, Palette.Error);
+    private readonly Label _error = new Label { IsVisible = false }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, Palette.Error);
 
     #endregion
 
@@ -276,7 +279,7 @@ public sealed class SwitchField : Grid
         this.Switch = new Switch { IsToggled = on, VerticalOptions = LayoutOptions.Center };
         this.Add(this._label);
         this.Add(this.Switch, 1);
-        Ripple.OnTap(this, () =>
+        LuxStates.OnTap(this, () =>
         {
             if (this.Switch.IsEnabled)
                 this.Switch.IsToggled = !this.Switch.IsToggled;
@@ -348,7 +351,7 @@ public sealed class SettingsRow : Grid
             end.VerticalOptions = LayoutOptions.Center;
             this.Add(end, 1);
         }
-        Ripple.OnTap(this, () => _ = open());
+        LuxStates.OnTap(this, () => _ = open());
     }
 
     #endregion

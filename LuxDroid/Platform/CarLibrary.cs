@@ -11,6 +11,8 @@ using LuxHPA.Api;
 using System.Text.Json.Serialization.Metadata;
 using AndroidUri = Android.Net.Uri;
 using CarItem = Android.Support.V4.Media.MediaBrowserCompat.MediaItem;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Platform;
 
@@ -108,10 +110,10 @@ public sealed class CarLibrary
                 {
                     items.Add(tab switch
                     {
-                        CarNode.Home => this.Node(new CarMediaId(tab), this._texts["tabs.home"], "ic_home", MediaConstants.DescriptionExtrasValueContentStyleGridItem),
-                        CarNode.Library => this.Node(new CarMediaId(tab), this._texts["player.roots.library"], "ic_library"),
-                        CarNode.Favorites => this.Node(new CarMediaId(tab), this._texts["player.roots.favorites"], "ic_favorite"),
-                        _ => this.Node(new CarMediaId(tab), this._texts["car.servicesAndRadio"], "ic_apps"),
+                        CarNode.Home => this.Node(new CarMediaId(tab), this._texts["tabs.home"], LuxIcons.Home, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        CarNode.Library => this.Node(new CarMediaId(tab), this._texts["player.roots.library"], LuxIcons.Library),
+                        CarNode.Favorites => this.Node(new CarMediaId(tab), this._texts["player.roots.favorites"], LuxIcons.Favorite),
+                        _ => this.Node(new CarMediaId(tab), this._texts["car.servicesAndRadio"], LuxIcons.Services),
                     });
                 }
                 break;
@@ -120,11 +122,11 @@ public sealed class CarLibrary
                 {
                     items.Add(list switch
                     {
-                        CarNode.Artists => this.Node(new CarMediaId(list), this._texts["player.library.artists"], "ic_person"),
-                        CarNode.Albums => this.Node(new CarMediaId(list), this._texts["player.library.albums"], "ic_album", MediaConstants.DescriptionExtrasValueContentStyleGridItem),
-                        CarNode.Tracks => this.Node(new CarMediaId(list), this._texts["player.library.tracks"], "ic_music_note"),
-                        CarNode.Genres => this.Node(new CarMediaId(list), this._texts["player.library.genres"], "ic_genre"),
-                        _ => this.Node(new CarMediaId(list), this._texts["player.library.playlists"], "ic_playlist", MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        CarNode.Artists => this.Node(new CarMediaId(list), this._texts["player.library.artists"], LuxIcons.Artist),
+                        CarNode.Albums => this.Node(new CarMediaId(list), this._texts["player.library.albums"], LuxIcons.Album, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        CarNode.Tracks => this.Node(new CarMediaId(list), this._texts["player.library.tracks"], LuxIcons.TrackPlaceholder),
+                        CarNode.Genres => this.Node(new CarMediaId(list), this._texts["player.library.genres"], LuxIcons.Genre),
+                        _ => this.Node(new CarMediaId(list), this._texts["player.library.playlists"], LuxIcons.Playlist, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
                     });
                 }
                 break;
@@ -185,8 +187,8 @@ public sealed class CarLibrary
                 {
                     foreach (Service service in await ReadFirstAsync((offset, count) =>
                                  this._client.BrowseAsync(playerId, "services", null, offset, count, ServerJsonContext.Default.PageService, cancellationToken)))
-                        items.Add(this.Node(new CarMediaId(CarNode.Service, service.Ref), service.Name, "ic_apps"));
-                    items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], "ic_radio"));
+                        items.Add(this.Node(new CarMediaId(CarNode.Service, service.Ref), service.Name, LuxIcons.Services));
+                    items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], LuxIcons.Radio));
                 }
                 break;
             case CarNode.Service:
@@ -576,15 +578,15 @@ public sealed class CarLibrary
     /// </summary>
     /// <param name="id">The id</param>
     /// <param name="title">The title</param>
-    /// <param name="icon">The drawable of the app shown with it; null for none</param>
+    /// <param name="icon">The icon shown with it; null for none</param>
     /// <param name="childStyle">How the car shows its children, as <see cref="MediaConstants"/> names it; null for a
     /// list</param>
     /// <param name="style">How the car shows the item itself, as <see cref="MediaConstants"/> names it; null for the
     /// style its parent gives its children</param>
     /// <returns>The item</returns>
-    private CarItem Node(CarMediaId id, string title, string? icon, int? childStyle = null, int? style = null)
+    private CarItem Node(CarMediaId id, string title, LuxIcon? icon, int? childStyle = null, int? style = null)
     {
-        return Item(id, title, null, icon is null ? null : AndroidUri.Parse($"android.resource://{this._package}/drawable/{icon}"), CarItem.FlagBrowsable,
+        return Item(id, title, null, icon is null ? null : AndroidUri.Parse($"android.resource://{this._package}/drawable/{Icons.Name(icon)}"), CarItem.FlagBrowsable,
             childStyle: childStyle, style: style);
     }
 

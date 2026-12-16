@@ -2,11 +2,14 @@ using AndroidX.Core.View;
 using Microsoft.Extensions.Localization;
 using Microsoft.Maui.Platform;
 using LuxDroid.Localization;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages;
 
 /// <summary>
-/// A page of the app with the top app bar of Material 3 inside its own content: the arrow, the title and the actions
+/// A page of the app with the top app bar inside its own content: the arrow, the title and the actions
 /// of the page are one view with its body, so a push or a pop draws and animates the whole page at once. The bar of
 /// NavigationPage stays hidden: it lives outside the pages, changes as soon as a page appears and does not take part in
 /// the animation. The page keeps clear of the bars of the system and of the keyboard by itself, from the insets of the
@@ -63,7 +66,7 @@ public abstract class AppPage : ContentPage
     protected AppPage()
     {
         NavigationPage.SetHasNavigationBar(this, false);
-        this.Themed(BackgroundColorProperty, Palette.Surface);
+        this.Themed(BackgroundColorProperty, Palette.SurfaceBg);
         this._frame.SafeAreaEdges = SafeAreaEdges.None;
         // On the first frame of a push every view at the edges would pad itself again
         this._frame.DescendantAdded += (_, added) =>
@@ -165,9 +168,9 @@ public abstract class AppPage : ContentPage
 }
 
 /// <summary>
-/// The small top app bar of Material 3: 64 dp tall, the arrow back in a 48 dp button 4 dp from the edge, the title in
-/// Title Large and the action buttons at the end. Over content scrolled under it the bar takes the tone of a surface
-/// container, as the elevation of Material 3 on scroll.
+/// The top app bar: 64 dp tall, the arrow back in a 48 dp button 4 dp from the edge, the title in
+/// <c>type.display-sm</c> and the action buttons at the end. Over content scrolled under it the bar takes
+/// <c>surface.1</c>.
 /// </summary>
 public sealed class TopAppBar : NativeView
 {
@@ -258,7 +261,7 @@ public sealed class TopAppBar : NativeView
     }
 
     /// <summary>
-    /// Follows the scrolling of the content under the bar: scrolled, the bar takes the tone of a surface container
+    /// Follows the scrolling of the content under the bar: scrolled, the bar takes <c>surface.1</c>
     /// </summary>
     /// <param name="offset">How far the content is scrolled</param>
     public void Follow(double offset)
@@ -268,7 +271,7 @@ public sealed class TopAppBar : NativeView
         if (lifted == this._lifted)
             return;
         this._lifted = lifted;
-        this._row?.SetBackgroundColor(Natives.Native(lifted ? Palette.SurfaceContainer : Palette.Surface));
+        this._row?.SetBackgroundColor(Natives.Native(lifted ? Palette.Surface1 : Palette.SurfaceBg));
     }
 
     #endregion
@@ -283,17 +286,17 @@ public sealed class TopAppBar : NativeView
         this._context = context;
         this._row = new WideRow(android);
         this._row.SetPadding(android.Px(4), 0, android.Px(4), 0);
-        this._row.SetBackgroundColor(Natives.Native(this._lifted ? Palette.SurfaceContainer : Palette.Surface));
+        this._row.SetBackgroundColor(Natives.Native(this._lifted ? Palette.Surface1 : Palette.SurfaceBg));
         if (this._back is not null)
         {
-            Android.Widget.ImageButton arrow = android.IconButton(Resource.Drawable.ic_arrow_back, () => _ = this._back());
+            Android.Widget.ImageButton arrow = android.IconButton(LuxIcons.Back, () => _ = this._back());
             arrow.ContentDescription = this._texts["common.back"];
             this._row.AddView(arrow, new Android.Widget.LinearLayout.LayoutParams(android.Px(48), android.Px(48)) { MarginEnd = android.Px(4) });
         }
 
-        this._titleView = android.Line(22);
+        this._titleView = android.Text(LuxType.DisplaySm);
         this._titleView.Text = this._title;
-        this._titleView.SetTextColor(Natives.Native(Palette.OnSurface));
+        this._titleView.SetTextColor(Natives.Native(Palette.Text1));
         this._titleView.Alpha = this._titleShown ? 1 : 0;
         // Without the arrow the title starts 16 dp from the edge
         this._row.AddView(this._titleView, new Android.Widget.LinearLayout.LayoutParams(0, Android.Views.ViewGroup.LayoutParams.WrapContent, 1)

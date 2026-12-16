@@ -6,6 +6,8 @@ using LuxDroid.Server;
 using LuxDroid.Settings;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -133,8 +135,8 @@ public sealed partial class LuxDspAdminPage : AppPage
         // The page ends above the keyboard, as in a browser: the WebView shrinks by its room and scrolls the focused
         // field into view
         ActivityIndicator loading = new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center }
-            .Themed(ActivityIndicator.ColorProperty, Palette.Primary);
-        this._view = new WebView { Opacity = 0 }.Themed(BackgroundColorProperty, Palette.Surface);
+            .Themed(ActivityIndicator.ColorProperty, Palette.Accent);
+        this._view = new WebView { Opacity = 0 }.Themed(BackgroundColorProperty, Palette.SurfaceBg);
         this._view.Navigated += (_, navigated) =>
         {
             // Pages that did not load, as with LuxDSP unreachable, load again when the tab shows again
@@ -183,7 +185,7 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// <returns>The button</returns>
     public static IconButton Button(IStringLocalizer<AppTexts> texts)
     {
-        IconButton button = new IconButton("ic_luxdsp", 48, () => _ = TabsPage.Shown.ShowDspAsync());
+        IconButton button = new IconButton(LuxIcons.Dsp, 48, () => _ = TabsPage.Shown.ShowDspAsync());
 
         SemanticProperties.SetDescription(button, texts["source.luxdsp"]);
         return button;

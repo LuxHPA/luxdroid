@@ -3,6 +3,8 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Text.Json.Serialization.Metadata;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
@@ -173,15 +175,15 @@ public sealed class LibraryPages
     /// <returns>The rows of the roots</returns>
     private IReadOnlyList<MediaItem> Roots()
     {
-        List<MediaItem> roots = new List<MediaItem> { this.Root("player.roots.library", "ic_library", this.OpenLibraryAsync) };
+        List<MediaItem> roots = new List<MediaItem> { this.Root("player.roots.library", LuxIcons.Library, this.OpenLibraryAsync) };
 
         if (this._server.Info is null)
             return roots;
-        roots.Add(this.Root("player.roots.favorites", "ic_favorite", () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.favorites"], "favorites")));
-        roots.Add(this.Root("player.roots.recently_added", "ic_new", () => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music")));
-        roots.Add(this.Root("player.roots.recently_played", "ic_history", () => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played")));
-        roots.Add(this.Root("player.roots.services", "ic_apps", this._catalogs.OpenServicesAsync));
-        roots.Add(this.Root("player.roots.radio", "ic_radio", () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.radio"], "radio")));
+        roots.Add(this.Root("player.roots.favorites", LuxIcons.Favorite, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.favorites"], "favorites")));
+        roots.Add(this.Root("player.roots.recently_added", LuxIcons.RecentlyAdded, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music")));
+        roots.Add(this.Root("player.roots.recently_played", LuxIcons.RecentlyPlayed, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played")));
+        roots.Add(this.Root("player.roots.services", LuxIcons.Services, this._catalogs.OpenServicesAsync));
+        roots.Add(this.Root("player.roots.radio", LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.radio"], "radio")));
         return roots;
     }
 
@@ -189,10 +191,10 @@ public sealed class LibraryPages
     /// The row of a root or of a fixed list, which opens it; a failure comes as a Snackbar
     /// </summary>
     /// <param name="title">The key of the title</param>
-    /// <param name="icon">The drawable</param>
+    /// <param name="icon">The icon</param>
     /// <param name="open">Opens the page</param>
     /// <returns>The row</returns>
-    private MediaItem Root(string title, string icon, Func<Task> open)
+    private MediaItem Root(string title, LuxIcon icon, Func<Task> open)
     {
         return new MediaItem(this._texts[title]) { Icon = icon, Opens = true, Open = () => this._commands.RunAsync("player.browseFailed", open) };
     }
@@ -206,15 +208,15 @@ public sealed class LibraryPages
         bool control = this._server.Info is not null;
         List<MediaItem> lists = new List<MediaItem>
         {
-            this.Root("player.library.artists", "ic_person", () => this.OpenLibraryListAsync("player.library.artists", "artists", ServerJsonContext.Default.PageArtist, this._navigator.Row)),
-            this.Root("player.library.albums", "ic_album", () => this.OpenLibraryListAsync("player.library.albums", "albums", ServerJsonContext.Default.PageAlbum, this._navigator.Row)),
+            this.Root("player.library.artists", LuxIcons.Artist, () => this.OpenLibraryListAsync("player.library.artists", "artists", ServerJsonContext.Default.PageArtist, this._navigator.Row)),
+            this.Root("player.library.albums", LuxIcons.Album, () => this.OpenLibraryListAsync("player.library.albums", "albums", ServerJsonContext.Default.PageAlbum, this._navigator.Row)),
         };
 
         if (control)
-            lists.Add(this.Root("player.library.tracks", "ic_music_note", () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ServerJsonContext.Default.PageTrack, track => this._navigator.Row(track))));
-        lists.Add(this.Root("player.library.genres", "ic_genre", () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)));
+            lists.Add(this.Root("player.library.tracks", LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ServerJsonContext.Default.PageTrack, track => this._navigator.Row(track))));
+        lists.Add(this.Root("player.library.genres", LuxIcons.Genre, () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)));
         if (control)
-            lists.Add(this.Root("player.library.playlists", "ic_playlist", () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)));
+            lists.Add(this.Root("player.library.playlists", LuxIcons.Playlist, () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)));
         return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(
             this._services, this._texts["player.roots.library"], (_, _, _, _) => Task.FromResult(new MediaPage(lists, lists.Count))));
     }
@@ -284,7 +286,7 @@ public sealed class LibraryPages
         // The button reads the page again once the playlist is created
         if (kind == "playlists" && this._server.Info is not null)
         {
-            create = new IconButton("ic_add", 48, () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
+            create = new IconButton(LuxIcons.Add, 48, () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
             SemanticProperties.SetDescription(create, this._texts["player.newPlaylist"]);
         }
         page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,

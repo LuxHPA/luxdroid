@@ -2,6 +2,9 @@ using Android.Content;
 using Android.Views;
 using Android.Widget;
 using AndroidX.RecyclerView.Widget;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Music;
 
@@ -88,22 +91,22 @@ public sealed class ShelfView : NativeView
         Context android = context.Context!;
         LinearLayout shelf = new LinearLayout(android) { Orientation = Orientation.Vertical };
         WideRow heading = new WideRow(android);
-        TextView seeAll = android.Line(14, true);
+        TextView seeAll = android.Text(LuxType.BodyStrong);
         RecyclerView cards = new RecyclerView(android);
 
         heading.SetMinimumHeight(android.Px(48));
         heading.SetPadding(android.Px(16), 0, android.Px(4), 0);
-        this._title = android.Line(16, true);
+        this._title = android.Text(LuxType.Label);
         this._title.Text = this._shelf.Title;
-        this._title.SetTextColor(Natives.Native(Palette.OnSurface));
+        this._title.SetTextColor(Natives.Native(Palette.Text2));
         heading.AddView(this._title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
-        // The text button of Material 3: 40 dp tall, 12 dp of room at the sides
+        // A text button 40 dp tall, 12 dp of room at the sides
         seeAll.Text = this._seeAllText;
         seeAll.Gravity = GravityFlags.Center;
-        seeAll.SetTextColor(Natives.Native(Palette.Primary));
+        seeAll.SetTextColor(Natives.Native(Palette.Accent));
         seeAll.SetPadding(android.Px(12), 0, android.Px(12), 0);
-        seeAll.Background = android.Themed(Android.Resource.Attribute.SelectableItemBackground);
+        LuxStates.Row(seeAll);
         seeAll.Click += (_, _) => _ = this._shelf.SeeAll();
         heading.AddView(seeAll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, android.Px(40)));
         shelf.AddView(heading);
@@ -269,7 +272,6 @@ public sealed class MediaCardView : LinearLayout
         this.Orientation = Orientation.Vertical;
         this.Clickable = true;
         this.LongClickable = true;
-        this.Foreground = context.Themed(Android.Resource.Attribute.SelectableItemBackground);
         this.SetPadding(0, 0, 0, context.Px(8));
         this.LayoutParameters = new RecyclerView.LayoutParams(side, ViewGroup.LayoutParams.WrapContent) { MarginEnd = context.Px(SPACING) };
         this.Click += (_, _) => this._item?.Open?.Invoke();
@@ -281,8 +283,9 @@ public sealed class MediaCardView : LinearLayout
 
         this._image = new CoverView(context, images, MusicServerImages.CARD_SIDE, 12);
         this.AddView(this._image, new LayoutParams(side, side) { BottomMargin = context.Px(8) });
-        this._title = context.Line(14, true);
-        this._subtitle = context.Line(12);
+        LuxStates.Row(this);
+        this._title = context.Text(LuxType.BodyStrong);
+        this._subtitle = context.Text(LuxType.Caption);
         this.AddView(this._title);
         this.AddView(this._subtitle);
     }
@@ -299,11 +302,11 @@ public sealed class MediaCardView : LinearLayout
     {
         this._item = item;
         this._title.Text = item.Title;
-        this._title.SetTextColor(Natives.Native(Palette.OnSurface));
+        this._title.SetTextColor(Natives.Native(Palette.Text1));
         this._subtitle.Text = item.Subtitle;
         this._subtitle.Visibility = string.IsNullOrEmpty(item.Subtitle) ? ViewStates.Invisible : ViewStates.Visible;
-        this._subtitle.SetTextColor(Natives.Native(Palette.OnSurfaceVariant));
-        this._image.Show(item.ImageKey, item.Icon ?? CoverView.ICON);
+        this._subtitle.SetTextColor(Natives.Native(Palette.Text2));
+        this._image.Show(item.ImageKey, item.Icon ?? LuxIcons.TrackPlaceholder);
     }
 
     #endregion

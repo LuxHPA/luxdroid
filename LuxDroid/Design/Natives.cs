@@ -1,0 +1,81 @@
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
+
+namespace LuxDroid.Design;
+
+/// <summary>
+/// Native views of Android in the measures, colours and type of the design system
+/// </summary>
+public static class Natives
+{
+    #region Public methods
+
+    /// <summary>
+    /// The pixels of <paramref name="dp"/>
+    /// </summary>
+    /// <param name="context">The context of Android</param>
+    /// <param name="dp">The length in dp</param>
+    /// <returns>The pixels</returns>
+    public static int Px(this Android.Content.Context context, double dp)
+    {
+        return (int)Microsoft.Maui.Platform.ContextExtensions.ToPixels(context, dp);
+    }
+
+    /// <summary>
+    /// The colour of Android of the theme in use
+    /// </summary>
+    /// <param name="color">The colour in the two themes</param>
+    /// <returns>The colour</returns>
+    public static Android.Graphics.Color Native(ThemeColor color)
+    {
+        return Microsoft.Maui.Platform.ColorExtensions.ToPlatform(Palette.Current(color));
+    }
+
+    /// <summary>
+    /// A line of text cut at the end, in the type token <paramref name="style"/>
+    /// </summary>
+    /// <param name="context">The context of Android</param>
+    /// <param name="style">The type token</param>
+    /// <returns>The text</returns>
+    public static Android.Widget.TextView Text(this Android.Content.Context context, LuxTypeStyle style)
+    {
+        Android.Widget.TextView text = new Android.Widget.TextView(context) { Ellipsize = Android.Text.TextUtils.TruncateAt.End };
+
+        text.SetMaxLines(1);
+        Typography.Apply(text, style);
+        return text;
+    }
+
+    /// <summary>
+    /// An image of <paramref name="icon"/> tinted <paramref name="color"/>
+    /// </summary>
+    /// <param name="image">The image</param>
+    /// <param name="icon">The icon</param>
+    /// <param name="color">The colour of the icon</param>
+    public static void Show(this Android.Widget.ImageView image, LuxIcon icon, ThemeColor color)
+    {
+        image.SetImageResource(Icons.Drawable(icon));
+        image.ImageTintList = Android.Content.Res.ColorStateList.ValueOf(Native(color));
+    }
+
+    /// <summary>
+    /// An icon button of 48 dp in <c>text.2</c>, with the common states
+    /// </summary>
+    /// <param name="context">The context of Android</param>
+    /// <param name="icon">The icon</param>
+    /// <param name="tapped">What a tap does</param>
+    /// <returns>The button</returns>
+    public static Android.Widget.ImageButton IconButton(this Android.Content.Context context, LuxIcon icon, Action tapped)
+    {
+        int padding = context.Px((LuxSizes.TouchMin - LuxSizes.Icon) / 2);
+        Android.Widget.ImageButton button = new Android.Widget.ImageButton(context) { Background = null };
+
+        button.Show(icon, Palette.Text2);
+        button.SetPadding(padding, padding, padding, padding);
+        LuxStates.Control(button);
+        button.Click += (_, _) => tapped();
+        return button;
+    }
+
+    #endregion
+}

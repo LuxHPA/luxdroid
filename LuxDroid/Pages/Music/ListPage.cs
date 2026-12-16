@@ -6,6 +6,8 @@ using LuxDroid.Pages.Player;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Collections.ObjectModel;
+using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
@@ -192,7 +194,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (sort is not null && sort.Offered.Count > 1)
         {
             IconButton? order = null;
-            order = new IconButton("ic_sort", 48, () => RowMenu.Show(order!, this.SortActions()));
+            order = new IconButton(LuxIcons.Sort, 48, () => RowMenu.Show(order!, this.SortActions()));
             SemanticProperties.SetDescription(order, this._texts["music.sort"]);
             this.Bar.AddAction(order);
         }

@@ -3,11 +3,14 @@ using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Views.InputMethods;
 using Android.Widget;
+using LuxDroid.Design;
+using LuxHPA.Design.Tokens;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
 
 /// <summary>
-/// The search bar of Material 3: the magnifier, the box and the cross that empties it while it has text. The search
+/// The search bar, a pill in <c>surface.2</c>: the magnifier, the box and the cross that empties it while it has text. The search
 /// starts after a short pause in the typing, or at once with the key of the keyboard.
 /// </summary>
 public sealed class SearchBox : NativeView
@@ -76,19 +79,19 @@ public sealed class SearchBox : NativeView
         GradientDrawable fill = new GradientDrawable();
         ImageView magnifier = new ImageView(android);
         EditText box = new EditText(android) { Hint = this._placeholder, Background = null, ImeOptions = ImeAction.Search };
-        Android.Widget.ImageButton clear = android.IconButton(Resource.Drawable.ic_close, () => box.Text = string.Empty);
+        Android.Widget.ImageButton clear = android.IconButton(LuxIcons.Clear, () => box.Text = string.Empty);
 
         fill.SetCornerRadius(android.Px(28));
-        fill.SetColor(Natives.Native(Palette.SurfaceContainerHigh));
+        fill.SetColor(Natives.Native(Palette.Surface2));
         row.Background = fill;
         row.SetPadding(android.Px(16), 0, android.Px(4), 0);
-        magnifier.SetImageResource(Resource.Drawable.ic_search);
+        magnifier.Show(LuxIcons.Search, Palette.Text2);
         row.AddView(magnifier, new LinearLayout.LayoutParams(android.Px(24), android.Px(24)) { MarginEnd = android.Px(8) });
 
         box.SetSingleLine(true);
-        box.SetTextSize(Android.Util.ComplexUnitType.Sp, 16);
-        box.SetTextColor(Natives.Native(Palette.OnSurface));
-        box.SetHintTextColor(Natives.Native(Palette.OnSurfaceVariant));
+        Typography.Apply(box, LuxType.Title);
+        box.SetTextColor(Natives.Native(Palette.Text1));
+        box.SetHintTextColor(Natives.Native(Palette.Text2));
         box.SetPadding(0, 0, 0, 0);
         box.Text = this._text;
         box.AfterTextChanged += async (_, _) =>

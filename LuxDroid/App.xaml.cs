@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using LuxDroid.Design;
 using LuxDroid.Localization;
 using LuxDroid.Pages;
 using LuxDroid.Playback;
@@ -70,12 +71,15 @@ public partial class App : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         Page root;
+        Window window;
 
         // A new theme of Android creates the activity again, and MAUI reads the theme of Android only at start or on a
         // configuration change the activity handles
         ((IApplication)this).ThemeChanged();
         root = this._settings.Source.Chosen ? new TabsPage(this._services) : new NavigationPage(FirstRun.Start(this._services));
-        return new Window(root) { Title = "LuxDroid" };
+        window = new Window(root) { Title = "LuxDroid" };
+        this._services.GetRequiredService<WindowMetrics>().Follow(window);
+        return window;
     }
 
     #endregion

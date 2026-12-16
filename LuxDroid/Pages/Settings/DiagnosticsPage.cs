@@ -7,6 +7,8 @@ using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Output;
 using System.Text;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -299,7 +301,7 @@ public sealed class DiagnosticsPage : AppPage
 
         row.Add(FormLook.Secondary(name), 0);
         row.Add(new Label { Text = value, HorizontalTextAlignment = TextAlignment.End }
-            .Typed(TypeRole.BodyMedium).Themed(Label.TextColorProperty, Palette.OnSurface), 1);
+            .Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text1), 1);
         return row;
     }
 
@@ -353,7 +355,7 @@ public sealed class DiagnosticsPage : AppPage
                 foreach (SpecSection section in AndroidLibrary.Specs(this._chosen.Value.Output.Id))
                 {
                     this._specs.Add(new Label { Text = section.Title, Margin = new Thickness(0, 12, 0, 2) }
-                        .Typed(TypeRole.TitleSmall).Themed(Label.TextColorProperty, Palette.OnSurface));
+                        .Typed(LuxType.Label).Themed(Label.TextColorProperty, Palette.Text2));
                     foreach (SpecItem item in section.Items)
                         this._specs.Add(SpecRow(item.Key, item.Value));
                 }

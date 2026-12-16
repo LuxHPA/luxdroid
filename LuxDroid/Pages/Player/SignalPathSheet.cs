@@ -9,6 +9,8 @@ using LuxHPA.Api;
 using System.Diagnostics;
 using System.Text;
 using Path = Microsoft.Maui.Controls.Shapes.Path;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Player;
 
@@ -334,11 +336,11 @@ public sealed class SignalPathSheet : ScrollView
 
         this._rows.Clear();
         body.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(0, 0, 0, 12) }
-            .Themed(BoxView.ColorProperty, Palette.Outline));
-        body.Add(new Label { Text = this._texts["signalPath.sheetTitle"] }.Typed(TypeRole.TitleLarge).Themed(Label.TextColorProperty, Palette.OnSurface));
+            .Themed(BoxView.ColorProperty, Palette.Line));
+        body.Add(new Label { Text = this._texts["signalPath.sheetTitle"] }.Typed(LuxType.DisplaySm).Themed(Label.TextColorProperty, Palette.Text1));
         this._stateDot = new Ellipse { WidthRequest = 10, HeightRequest = 10, VerticalOptions = LayoutOptions.Center, Fill = new SolidColorBrush(this._status.StateColor) };
-        this._state = new Label { Text = this._status.State }.Typed(TypeRole.BodyMedium).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
-        this._route = new Label { Text = path?.Route ?? string.Empty }.Typed(TypeRole.TitleMedium).Themed(Label.TextColorProperty, Palette.OnSurface);
+        this._state = new Label { Text = this._status.State }.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
+        this._route = new Label { Text = path?.Route ?? string.Empty }.Typed(LuxType.Title).Themed(Label.TextColorProperty, Palette.Text1);
         this._route.Margin = new Thickness(0, 4, 0, 12);
         body.Add(new HorizontalStackLayout { Spacing = 8, Margin = new Thickness(0, 4, 0, 12), Children = { this._stateDot, this._state } });
         if (path is not null)
@@ -363,7 +365,7 @@ public sealed class SignalPathSheet : ScrollView
                     Padding = new Thickness(8, 4),
                     Margin = new Thickness(-8, 4),
                     Content = band,
-                }.Themed(Border.StrokeProperty, Palette.Outline));
+                }.Themed(Border.StrokeProperty, Palette.Line));
             }
             else
             {
@@ -384,9 +386,9 @@ public sealed class SignalPathSheet : ScrollView
     private View Row(SignalPathRow row, string? second)
     {
         VerticalStackLayout main = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
-        Label title = new Label { Text = row.Title }.Typed(row.Band ? TypeRole.TitleSmall : TypeRole.BodyLarge).Themed(Label.TextColorProperty, Palette.OnSurface);
-        Label? fact = !string.IsNullOrEmpty(row.Fact) ? new Label { Text = row.Fact }.Typed(TypeRole.BodySmall).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant) : null;
-        Label? under = second is not null ? new Label { Text = second }.Typed(TypeRole.BodySmall).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant) : null;
+        Label title = new Label { Text = row.Title }.Typed(row.Band ? LuxType.Label : LuxType.Body).Themed(Label.TextColorProperty, Palette.Text1);
+        Label? fact = !string.IsNullOrEmpty(row.Fact) ? new Label { Text = row.Fact }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, Palette.Text2) : null;
+        Label? under = second is not null ? new Label { Text = second }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, Palette.Text2) : null;
         VerticalStackLayout chips = new VerticalStackLayout { VerticalOptions = LayoutOptions.Center };
         List<Label> chipLabels = new List<Label>();
         Grid line = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 12, MinimumHeightRequest = 52 };
@@ -454,7 +456,7 @@ public sealed class SignalPathSheet : ScrollView
             HeightRequest = 20,
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
-        }.Themed(Shape.StrokeProperty, row.Problem ? Palette.Error : accent ? Palette.OnPrimary : Palette.OnSurfaceVariant);
+        }.Themed(Shape.StrokeProperty, row.Problem ? Palette.Error : accent ? Palette.OnAccent : Palette.Text2);
         Border node = new Border
         {
             WidthRequest = 36,
@@ -463,20 +465,20 @@ public sealed class SignalPathSheet : ScrollView
             StrokeShape = new Ellipse(),
             VerticalOptions = LayoutOptions.Start,
             Content = icon,
-        }.Themed(BackgroundColorProperty, accent ? Palette.Primary : Palette.SurfaceContainerHigh);
+        }.Themed(BackgroundColorProperty, accent ? Palette.Accent : Palette.Surface2);
         Grid rail = new Grid { WidthRequest = 36 };
 
         if (row.Key != PHONE_KEY)
         {
             rail.Add(new BoxView { WidthRequest = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Fill }
-                .Themed(BoxView.ColorProperty, Palette.Outline));
+                .Themed(BoxView.ColorProperty, Palette.Line));
         }
         rail.Add(node);
         return rail;
     }
 
     /// <summary>
-    /// The open details of a step: a line for each parameter or measurement, then its SoX command in monospace
+    /// The open details of a step: a line for each parameter or measurement, then its SoX command in Geist Mono
     /// </summary>
     /// <param name="row">The step</param>
     /// <returns>The labels of the details</returns>
@@ -485,12 +487,10 @@ public sealed class SignalPathSheet : ScrollView
         List<Label> labels = new List<Label>();
 
         foreach (SignalPathFact detail in row.Details)
-            labels.Add(new Label { Text = $"{detail.Label}: {detail.Value}" }.Typed(TypeRole.BodySmall).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant));
+            labels.Add(new Label { Text = $"{detail.Label}: {detail.Value}" }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, Palette.Text2));
         if (!string.IsNullOrEmpty(row.Code))
         {
-            Label code = new Label { Text = row.Code }.Typed(TypeRole.BodySmall).Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
-            code.FontFamily = "monospace";
-            labels.Add(code);
+            labels.Add(new Label { Text = row.Code }.Typed(LuxType.MonoLg).Themed(Label.TextColorProperty, Palette.Text2));
         }
         return labels;
     }
@@ -502,11 +502,11 @@ public sealed class SignalPathSheet : ScrollView
     /// <returns>The view of the value, with the label of its text</returns>
     private static ChipView Chip(SignalPathChip chip)
     {
-        Label label = new Label { Text = chip.Text }.Typed(TypeRole.LabelMedium).Themed(Label.TextColorProperty, chip.Danger ? Palette.Error : Palette.OnSurface);
+        Label label = new Label { Text = chip.Text }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, chip.Danger ? Palette.Error : Palette.Text1);
         HorizontalStackLayout content = new HorizontalStackLayout { Spacing = 4, Children = { label } };
 
         if (chip.Pulse)
-            content.Insert(0, new Ellipse { WidthRequest = 6, HeightRequest = 6, VerticalOptions = LayoutOptions.Center, Fill = new SolidColorBrush(Palette.Good) });
+            content.Insert(0, new Ellipse { WidthRequest = 6, HeightRequest = 6, VerticalOptions = LayoutOptions.Center, Fill = new SolidColorBrush(Palette.Current(Palette.Good)) });
         return new ChipView(new Border
         {
             StrokeThickness = 0,
@@ -515,7 +515,7 @@ public sealed class SignalPathSheet : ScrollView
             Margin = new Thickness(4, 2, 0, 2),
             HorizontalOptions = LayoutOptions.End,
             Content = content,
-        }.Themed(BackgroundColorProperty, Palette.SurfaceContainerHigh), label);
+        }.Themed(BackgroundColorProperty, Palette.Surface2), label);
     }
 
     #endregion

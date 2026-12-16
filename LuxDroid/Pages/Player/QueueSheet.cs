@@ -6,6 +6,8 @@ using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Collections.ObjectModel;
+using LuxHPA.Design.Tokens;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Player;
 
@@ -71,12 +73,12 @@ public sealed class QueueSheet : Grid
     /// <summary>
     /// «N tracks · X min left»
     /// </summary>
-    private readonly Label _summary = new Label { VerticalTextAlignment = TextAlignment.Center }.Typed(TypeRole.TitleMedium);
+    private readonly Label _summary = new Label { VerticalTextAlignment = TextAlignment.Center }.Typed(LuxType.Title);
 
     /// <summary>
     /// The text of the empty queue
     /// </summary>
-    private readonly Label _empty = new Label { VerticalOptions = LayoutOptions.Start, Margin = new Thickness(16) }.Typed(TypeRole.BodyLarge);
+    private readonly Label _empty = new Label { VerticalOptions = LayoutOptions.Start, Margin = new Thickness(16) }.Typed(LuxType.Body);
 
     /// <summary>
     /// Saves the queue as a playlist
@@ -141,8 +143,8 @@ public sealed class QueueSheet : Grid
         this._formats = services.GetRequiredService<Formats>();
         this._logger = services.GetRequiredService<ILogger<QueueSheet>>();
         editable = this._server.Info?.EditableQueue == true;
-        this._summary.Themed(Label.TextColorProperty, Palette.OnSurface);
-        this._empty.Themed(Label.TextColorProperty, Palette.OnSurfaceVariant);
+        this._summary.Themed(Label.TextColorProperty, Palette.Text1);
+        this._empty.Themed(Label.TextColorProperty, Palette.Text2);
         this._empty.Text = this._texts["player.queueEmpty"];
 
         this._save = TextButton(this._texts["player.saveQueue"], this.SaveAsync);
@@ -177,7 +179,7 @@ public sealed class QueueSheet : Grid
 
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
         this.Add(new BoxView { WidthRequest = 32, HeightRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 8) }
-            .Themed(BoxView.ColorProperty, Palette.Outline), 0, 0);
+            .Themed(BoxView.ColorProperty, Palette.Line), 0, 0);
         this.Add(header, 0, 0);
         this.Add(list, 0, 1);
         // Over the list: CollectionView of Android loses rows inserted while a footer view changes
@@ -223,7 +225,7 @@ public sealed class QueueSheet : Grid
             BackgroundColor = Colors.Transparent,
             Padding = new Thickness(12, 0),
             Command = new Command(() => _ = tapped()),
-        }.Themed(Button.TextColorProperty, Palette.Primary);
+        }.Themed(Button.TextColorProperty, Palette.Accent);
     }
 
     /// <summary>

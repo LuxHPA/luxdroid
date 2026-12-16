@@ -1,6 +1,7 @@
 using AndroidX.Core.View;
 using Google.Android.Material.BottomSheet;
 using Microsoft.Maui.Platform;
+using LuxDroid.Design;
 
 namespace LuxDroid.Pages;
 
@@ -33,7 +34,7 @@ public static class Sheet
         if (activity is null || context is null)
             return () => { };
 
-        content.Themed(VisualElement.BackgroundColorProperty, Palette.SurfaceContainer);
+        content.Themed(VisualElement.BackgroundColorProperty, Palette.Surface1);
         dialog = new BottomSheetDialog(activity);
 
         // The window runs under the bars of the system, and the sheet stays between them
