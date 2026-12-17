@@ -199,6 +199,7 @@ public sealed class ActionSheet : NativeView
         head.AddView(cover, new LinearLayout.LayoutParams(android.Px(COVER), android.Px(COVER)) { MarginEnd = android.Px(HEAD_GAP) });
         texts.AddView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         subtitle.Text = this._head.Subtitle;
+        subtitle.Marquee();
         subtitle.SetTextColor(Natives.Native(Palette.Text2));
         subtitle.Visibility = string.IsNullOrEmpty(this._head.Subtitle) ? ViewStates.Gone : ViewStates.Visible;
         texts.AddView(subtitle);
@@ -285,7 +286,7 @@ public sealed class ActionSheet : NativeView
         row.AddView(icon, new LinearLayout.LayoutParams(context.Px(LuxSizes.Icon), context.Px(LuxSizes.Icon)) { MarginEnd = context.Px(ICON_GAP) });
         label.Text = action.Text;
         label.SetTextColor(Natives.Native(color));
-        // A datum at the end takes the room the label leaves, and a long one ends with an ellipsis
+        // A datum at the end takes the room the label leaves, and a long one scrolls
         row.AddView(label, string.IsNullOrEmpty(action.Detail) || action.Checked is not null
             ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1)
             : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
@@ -300,9 +301,8 @@ public sealed class ActionSheet : NativeView
             TextView detail = context.Text(LuxType.Secondary);
             detail.Text = action.Detail;
             detail.SetTextColor(Natives.Native(Palette.Text2));
-            detail.SetMaxLines(1);
-            detail.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
             detail.Gravity = GravityFlags.End;
+            detail.Marquee();
             row.AddView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginStart = context.Px(ICON_GAP) });
         }
         LuxStates.Row(row);

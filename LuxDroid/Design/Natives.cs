@@ -8,6 +8,16 @@ namespace LuxDroid.Design;
 /// </summary>
 public static class Natives
 {
+    #region Constants
+
+    /// <summary>
+    /// How long a line waits on the screen before its text starts scrolling, in milliseconds: the sheet or the page
+    /// that shows it has opened and the eye has read the start
+    /// </summary>
+    private const long MARQUEE_PAUSE = 1200;
+
+    #endregion
+
     #region Public methods
 
     /// <summary>
@@ -54,6 +64,22 @@ public static class Natives
         text.SetMaxLines(1);
         Typography.Apply(text, style);
         return text;
+    }
+
+    /// <summary>
+    /// Makes a line whose text does not fit scroll in a loop, once its view has shown for <see cref="MARQUEE_PAUSE"/>
+    /// milliseconds, without focus; a text that fits stands still. With reduced motion the line stays cut at the end
+    /// </summary>
+    /// <param name="text">The line, as <see cref="Text"/> creates it</param>
+    public static void Marquee(this Android.Widget.TextView text)
+    {
+        if (!Android.Animation.ValueAnimator.AreAnimatorsEnabled())
+            return;
+
+        text.SetSingleLine(true);
+        text.Ellipsize = Android.Text.TextUtils.TruncateAt.Marquee;
+        text.SetMarqueeRepeatLimit(-1);
+        text.ViewAttachedToWindow += (_, _) => text.PostDelayed(() => text.Selected = true, MARQUEE_PAUSE);
     }
 
     /// <summary>
