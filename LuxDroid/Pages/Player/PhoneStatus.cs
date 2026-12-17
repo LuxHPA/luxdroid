@@ -218,15 +218,14 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The format the player of the phone receives and the output it plays on, as «32/192 · Topping G5» or «DSD128 ·
-    /// USB Audio»; null without a signal path or while the hub is down
+    /// The format the player of the phone receives and the output it plays on, as «32/192» and «Topping G5»; null
+    /// without a signal path or while the hub is down
     /// </summary>
-    public string? OutputFormat
+    public SignalOutput? SignalOutput
     {
         get
         {
             SignalStep? transport;
-            OutputChoice? chosen;
             string format;
 
             if (this.Reconnecting)
@@ -241,9 +240,7 @@ public sealed class PhoneStatus
                 StepFormat.Pcm pcm => this._formats.Source(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
                 _ => string.Empty,
             };
-            chosen = this._host.OutputList.ChosenOutput();
-            format = string.Join(" · ", new[] { format, chosen?.Output.Name }.Where(part => !string.IsNullOrEmpty(part)));
-            return format.Length > 0 ? format : null;
+            return new SignalOutput(format.Length > 0 ? format : null, this._host.OutputList.ChosenOutput()?.Output.Name);
         }
     }
 

@@ -6,10 +6,18 @@ using LuxHPA.Design.Tokens;
 namespace LuxDroid.Design;
 
 /// <summary>
+/// What the signal line shows at the output
+/// </summary>
+/// <param name="Format">The format at the output, as «32/192»; null for none</param>
+/// <param name="Device">The device that plays, as «Topping G5»; null for none</param>
+public sealed record SignalOutput(string? Format, string? Device);
+
+/// <summary>
 /// The line of the signal path of the player, in <c>type.mono</c>: the time played in <c>text.1</c> and the duration
 /// at the start, the indicator of the signal path after a dot of <c>warning</c> while LuxDSP is coming back, and the
-/// format at the output in <c>accent</c> at the end; without the output the indicator stands at the end. The parts keep
-/// a gap between them; when they do not fit, the format at the output gives way, cut at its end.
+/// format at the output and the device that plays in <c>accent</c> at the end; without the output the indicator stands
+/// at the end. The parts keep a gap between them; when they do not fit, the format at the output gives way first, then
+/// the name of the device, cut with an ellipsis, as the device is what tells where the music goes.
 /// It is the way to the signal path: a tap anywhere on it opens it. As a tag, without the times, it carries the state
 /// of the player in <c>type.caption</c> at the start.
 /// </summary>
@@ -62,9 +70,14 @@ public sealed class SignalLine : NativeView
     private TextView? _indicator;
 
     /// <summary>
-    /// The format at the output
+    /// The format at the output, with the dot before the device
     /// </summary>
-    private TextView? _output;
+    private TextView? _format;
+
+    /// <summary>
+    /// The device that plays
+    /// </summary>
+    private TextView? _device;
 
     /// <summary>
     /// The room between the indicator and the output
@@ -72,9 +85,9 @@ public sealed class SignalLine : NativeView
     private Android.Views.View? _outputRoom;
 
     /// <summary>
-    /// The format at the output shown; null for none
+    /// What the line shows at the output; null for nothing
     /// </summary>
-    private string? _outputText;
+    private SignalOutput? _shownOutput;
 
     /// <summary>
     /// The time played shown
@@ -133,10 +146,14 @@ public sealed class SignalLine : NativeView
         this._indicator.SetTextColor(Natives.Native(Palette.Text2));
         this._indicator.SetSingleLine(true);
         this._indicator.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
-        this._output = android.Text(LuxType.Mono);
-        this._output.SetTextColor(Natives.Native(Palette.Accent));
-        this._output.SetSingleLine(true);
-        row = new LineRow(android, this._output) { Clickable = true, Focusable = true };
+        this._format = android.Text(LuxType.Mono);
+        this._format.SetTextColor(Natives.Native(Palette.Accent));
+        this._format.SetSingleLine(true);
+        this._device = android.Text(LuxType.Mono);
+        this._device.SetTextColor(Natives.Native(Palette.Accent));
+        this._device.SetSingleLine(true);
+        this._device.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+        row = new LineRow(android, this._format, this._device) { Clickable = true, Focusable = true };
 
         row.AddView(this._elapsed, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
         row.AddView(this._duration, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
@@ -146,7 +163,8 @@ public sealed class SignalLine : NativeView
         row.AddView(this._indicator, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { Weight = this._tag ? 1 : 0 });
         this._outputRoom = new Android.Views.View(android);
         row.AddView(this._outputRoom, new LinearLayout.LayoutParams(0, 0, 1) { MarginStart = gap });
-        row.AddView(this._output, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        row.AddView(this._format, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        row.AddView(this._device, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
         LuxStates.Row(row);
         row.Click += (_, _) => this._tapped();
         this.Show();
@@ -162,6 +180,9 @@ public sealed class SignalLine : NativeView
     /// </summary>
     private void Show()
     {
+        string? format = this._shownOutput?.Format;
+        string? device = this._shownOutput?.Device;
+
         if (this._indicator is null)
             return;
 
@@ -171,9 +192,11 @@ public sealed class SignalLine : NativeView
         this._duration.Visibility = this._tag || this._durationText is null ? ViewStates.Gone : ViewStates.Visible;
         this._dot!.Visibility = this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
         this._indicator.Text = this._indicatorText;
-        this._output!.Text = this._outputText;
-        this._output.Visibility = this._tag || this._outputText is null ? ViewStates.Gone : ViewStates.Visible;
-        this._outputRoom!.Visibility = this._output.Visibility;
+        this._format!.Text = device is null ? format : $"{format} · ";
+        this._format.Visibility = this._tag || format is null ? ViewStates.Gone : ViewStates.Visible;
+        this._device!.Text = device;
+        this._device.Visibility = this._tag || device is null ? ViewStates.Gone : ViewStates.Visible;
+        this._outputRoom!.Visibility = this._tag || (format is null && device is null) ? ViewStates.Gone : ViewStates.Visible;
     }
 
     #endregion
@@ -221,15 +244,15 @@ public sealed class SignalLine : NativeView
     }
 
     /// <summary>
-    /// The format at the output, as «32/192 · USB»; null for none
+    /// The format at the output and the device that plays; null for none
     /// </summary>
-    public string? Output
+    public SignalOutput? Output
     {
         set
         {
-            if (value == this._outputText)
+            if (value == this._shownOutput)
                 return;
-            this._outputText = value;
+            this._shownOutput = value;
             this.Show();
         }
     }
@@ -251,17 +274,22 @@ public sealed class SignalLine : NativeView
     #region Nested classes
 
     /// <summary>
-    /// The row of the line: the times and the indicator keep their width, and the format at the output takes what they
-    /// leave of the row, cut at its end
+    /// The row of the line: the times and the indicator keep their width, and the output takes what they leave of the
+    /// row: the format gives way first, then the device, cut with an ellipsis
     /// </summary>
     private sealed class LineRow : WideLayout
     {
         #region Class fields
 
         /// <summary>
-        /// The format at the output
+        /// The format at the output, the part that gives way first
         /// </summary>
-        private readonly TextView _output;
+        private readonly TextView _format;
+
+        /// <summary>
+        /// The device that plays, the part that gives way last
+        /// </summary>
+        private readonly TextView _device;
 
         #endregion
 
@@ -271,11 +299,13 @@ public sealed class SignalLine : NativeView
         /// Creates the row
         /// </summary>
         /// <param name="context">The context of Android</param>
-        /// <param name="output">The format at the output, the part that gives way</param>
-        public LineRow(Context context, TextView output)
+        /// <param name="format">The format at the output</param>
+        /// <param name="device">The device that plays</param>
+        public LineRow(Context context, TextView format, TextView device)
             : base(context)
         {
-            this._output = output;
+            this._format = format;
+            this._device = device;
         }
 
         #endregion
@@ -284,13 +314,14 @@ public sealed class SignalLine : NativeView
 
         /// <inheritdoc />
         /// <remarks>
-        /// A row of Android with weighted rooms measures each part on the whole row: the parts beyond its end narrow
-        /// the format at the output by as much
+        /// A row of Android with weighted rooms measures each part on the whole row: the parts beyond its end take the
+        /// format away, then narrow the device by as much as is still over
         /// </remarks>
         protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
         {
             int used = this.PaddingLeft + this.PaddingRight;
             int over;
+            TextView last;
 
             base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
             for (int index = 0; index < this.ChildCount; index++)
@@ -302,11 +333,20 @@ public sealed class SignalLine : NativeView
                 used += child.MeasuredWidth + margins.LeftMargin + margins.RightMargin;
             }
             over = used - this.MeasuredWidth;
-            if (over <= 0 || this._output.Visibility == ViewStates.Gone)
+            if (over <= 0)
                 return;
-            this._output.Measure(
-                MeasureSpec.MakeMeasureSpec(Math.Max(0, this._output.MeasuredWidth - over), Android.Views.MeasureSpecMode.Exactly),
-                MeasureSpec.MakeMeasureSpec(this._output.MeasuredHeight, Android.Views.MeasureSpecMode.Exactly));
+            if (this._format.Visibility != ViewStates.Gone && this._device.Visibility != ViewStates.Gone)
+            {
+                over -= this._format.MeasuredWidth;
+                this._format.Measure(MeasureSpec.MakeMeasureSpec(0, Android.Views.MeasureSpecMode.Exactly),
+                    MeasureSpec.MakeMeasureSpec(this._format.MeasuredHeight, Android.Views.MeasureSpecMode.Exactly));
+            }
+            last = this._device.Visibility != ViewStates.Gone ? this._device : this._format;
+            if (over <= 0 || last.Visibility == ViewStates.Gone)
+                return;
+            last.Measure(
+                MeasureSpec.MakeMeasureSpec(Math.Max(0, last.MeasuredWidth - over), Android.Views.MeasureSpecMode.Exactly),
+                MeasureSpec.MakeMeasureSpec(last.MeasuredHeight, Android.Views.MeasureSpecMode.Exactly));
         }
 
         #endregion
