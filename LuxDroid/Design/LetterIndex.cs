@@ -10,7 +10,7 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The letter index at the right of a list the music server indexes: <c>#</c> and A to Z in <c>type.index</c> spread
-/// over its height, a letter without items dimmed, in a column 28 dp wide that the list leaves to it. A touch or a drag
+/// over its height down to the fade above the foot, a letter without items dimmed, in a column 28 dp wide that the list leaves to it. A touch or a drag
 /// on a letter lights it in <c>accent</c> 700, shows it in the letter bubble, an action chip 16 dp at the left of the
 /// column level with the finger, and jumps to where the letter starts: while the finger moves to the rows already
 /// read, once it lifts to any. Without a touch the letter of the first row in view is lit, following the scrolling. Only
@@ -96,6 +96,8 @@ public sealed class LetterIndexView : NativeView
         this._jump = jump;
         this._list = list;
         this.HorizontalOptions = LayoutOptions.End;
+        // The column ends above the fade over the bottom of the list, where its last letters would fade
+        this.Margin = new Thickness(0, 0, 0, PageContent.BOTTOM_FADE);
         this.WidthRequest = LuxChips.LetterBubble + ChipView.Reach(LuxChips.LetterBubble) + BUBBLE_GAP + STRIP_WIDTH;
         this.Shown = false;
     }
