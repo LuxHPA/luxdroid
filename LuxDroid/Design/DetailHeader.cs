@@ -217,7 +217,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
         while (parent is not null and not PageContent)
             parent = parent.Parent;
         beside = parent is PageContent { Pane: PanePart.Detail };
-        side = beside ? PANE_COVER : this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
+        side = beside ? PANE_COVER : this._metrics.IsTablet ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
 
         if (this._cover.WidthRequest == side && this._beside == beside && this._top.RowDefinitions.Count > 0)
             return;

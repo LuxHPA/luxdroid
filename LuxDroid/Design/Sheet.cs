@@ -68,7 +68,8 @@ public static class Sheet
         int tallest;
         int side;
         float radius;
-        WindowClass window;
+        WindowMetrics metrics;
+        LuxFrame frame;
         bool tablet;
 
         if (activity is null || context is null)
@@ -76,8 +77,9 @@ public static class Sheet
 
         // On a tablet the sheet stands at content.left: its margin at the start is the one of the frame, not the one of
         // the bars of the system that Material gives it
-        window = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>().Class;
-        tablet = window is WindowClass.TabletPortrait or WindowClass.TabletLandscape;
+        metrics = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>();
+        tablet = metrics.IsTablet;
+        frame = metrics.Frame;
         dialog = tablet ? new BottomSheetDialog(activity, Resource.Style.LuxDroid_TabletSheetDialog) : new BottomSheetDialog(activity);
 
         // The window runs under the bars of the system, and the sheet stays between them
@@ -129,7 +131,7 @@ public static class Sheet
             {
                 dialog.Behavior.MaxWidth = activity.Px(TABLET_WIDTH);
                 place.Gravity = (int)(GravityFlags.Top | GravityFlags.Start);
-                place.MarginStart = activity.Px(LuxFrame.For(window).ContentLeft);
+                place.MarginStart = activity.Px(frame.ContentLeft);
                 container.LayoutParameters = place;
             }
             container.LayoutChange += (_, _) =>

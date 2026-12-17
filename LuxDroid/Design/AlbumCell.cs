@@ -233,7 +233,7 @@ public sealed class CellGrid : GridItemsLayout
     /// <param name="width">The width the columns fit, in dp</param>
     public void Fit(double width)
     {
-        bool tablet = this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape;
+        bool tablet = this._metrics.IsTablet;
         double gap = tablet ? LuxSizes.GridGapXTablet : LuxSizes.GridGapX;
         double cell = tablet ? LuxSizes.GridCellMinTablet : LuxSizes.GridCellMin;
         int span = this._metrics.Class switch

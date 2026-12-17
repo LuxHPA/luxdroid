@@ -288,7 +288,7 @@ public sealed class ShelfView : NativeView
         /// <returns>The side, in dp</returns>
         private double Side()
         {
-            return this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape ? LuxSizes.ShelfCoverTablet : LuxSizes.ShelfCover;
+            return this._metrics.IsTablet ? LuxSizes.ShelfCoverTablet : LuxSizes.ShelfCover;
         }
 
         #endregion

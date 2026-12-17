@@ -98,6 +98,14 @@ public sealed class WindowMetrics
     public WindowClass Class { get; private set; } = WindowClass.PhonePortrait;
 
     /// <summary>
+    /// The window is a tablet, upright or sideways
+    /// </summary>
+    public bool IsTablet
+    {
+        get { return this.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape; }
+    }
+
+    /// <summary>
     /// The measures of the frame for the class of the window
     /// </summary>
     public LuxFrame Frame
