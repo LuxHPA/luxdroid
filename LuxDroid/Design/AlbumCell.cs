@@ -166,11 +166,16 @@ public sealed class AlbumCellView : LinearLayout
 
 /// <summary>
 /// The layout of a grid of cells: as many columns as fit cells of at least 150 dp on the phone and 164 on the tablet,
-/// with the gaps of the window class; a portrait tablet has 4 columns, 5 from a width of 720
+/// with the gaps of the window class; a landscape phone has 5 columns, a portrait tablet 4, 5 from a width of 720
 /// </summary>
 public sealed class CellGrid : GridItemsLayout
 {
     #region Constants
+
+    /// <summary>
+    /// The columns of a landscape phone
+    /// </summary>
+    private const int PHONE_LANDSCAPE_COLUMNS = 5;
 
     /// <summary>
     /// The columns of a portrait tablet
@@ -217,9 +222,12 @@ public sealed class CellGrid : GridItemsLayout
         bool tablet = this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape;
         double gap = tablet ? LuxSizes.GridGapXTablet : LuxSizes.GridGapX;
         double cell = tablet ? LuxSizes.GridCellMinTablet : LuxSizes.GridCellMin;
-        int span = this._metrics.Class == WindowClass.TabletPortrait
-            ? TABLET_PORTRAIT_COLUMNS + (width >= TABLET_PORTRAIT_WIDE ? 1 : 0)
-            : Math.Max(1, (int)((width + gap) / (cell + gap)));
+        int span = this._metrics.Class switch
+        {
+            WindowClass.PhoneLandscape => PHONE_LANDSCAPE_COLUMNS,
+            WindowClass.TabletPortrait => TABLET_PORTRAIT_COLUMNS + (width >= TABLET_PORTRAIT_WIDE ? 1 : 0),
+            _ => Math.Max(1, (int)((width + gap) / (cell + gap))),
+        };
 
         if (width <= 0)
             return;
