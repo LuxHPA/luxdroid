@@ -35,6 +35,20 @@ public interface IReloadable
 }
 
 /// <summary>
+/// The tools of a list of the library, which follow what the music server offers
+/// </summary>
+/// <param name="Sort">The order of the list, which the loader reads; the header offers the choice when the music server
+/// sorts the list in more than one way</param>
+/// <param name="Index">Reads where each initial letter starts in the order of the loader, for the strip of the letters;
+/// null for a list without it</param>
+/// <param name="Filtered">The music server filters the list by a text: the header has the search button after the
+/// order, which shows the search field in the place of the title, and the loader reads the matches of its text; while a
+/// text is searched the list has no strip of the letters</param>
+/// <param name="Action">A button of the header for the list, after the order and the search, as the one that creates a
+/// playlist; null for none</param>
+public sealed record ListTools(SortChoice Sort, Func<CancellationToken, Task<List<IndexLetter>>>? Index, bool Filtered, View? Action);
+
+/// <summary>
 /// A page of the music tabs: the header with the title and the order of a list that offers more than one, or the
 /// search field of a search; the heading of a detail, which carries its title; the rows a page of 100 at a time while
 /// scrolling. In an editable list the rows move by dragging. A list of the library the music server indexes has the
@@ -121,12 +135,12 @@ public sealed class ListPage : AppPage, IReloadable
     /// The search field of a search, which reads only the matches of its text, or of a list the music server filters,
     /// which reads the whole list while it is empty; null for any other list
     /// </summary>
-    private readonly SearchField? _search;
+    private SearchField? _search;
 
     /// <summary>
     /// The list reads the whole list while its search field is empty: the music server filters it
     /// </summary>
-    private readonly bool _filtered;
+    private bool _filtered;
 
     /// <summary>
     /// The loading thread, the empty state or the failure, and Riprova, while there are no rows
@@ -136,7 +150,18 @@ public sealed class ListPage : AppPage, IReloadable
     /// <summary>
     /// The order of a list of the library; null for a list without a choice of order
     /// </summary>
-    private readonly SortChoice? _sort;
+    private SortChoice? _sort;
+
+    /// <summary>
+    /// Reads the tools of a list of the library, until the music server tells what it offers; null once the page has
+    /// them, or for a list without them
+    /// </summary>
+    private Func<ListTools?>? _tools;
+
+    /// <summary>
+    /// The rows, the states and the strip of the letters, one over the other
+    /// </summary>
+    private readonly Grid _grid = new Grid();
 
     /// <summary>
     /// The heading of a detail; null for a list without one
@@ -156,12 +181,12 @@ public sealed class ListPage : AppPage, IReloadable
     /// <summary>
     /// Reads where each initial letter starts; null for a list without the strip
     /// </summary>
-    private readonly Func<CancellationToken, Task<List<IndexLetter>>>? _indexLoader;
+    private Func<CancellationToken, Task<List<IndexLetter>>>? _indexLoader;
 
     /// <summary>
     /// The strip of the initial letters; null for a list without it
     /// </summary>
-    private readonly LetterIndexView? _index;
+    private LetterIndexView? _index;
 
     /// <summary>
     /// The index in the list of the first row read: past 0 after a jump to a letter
@@ -196,31 +221,22 @@ public sealed class ListPage : AppPage, IReloadable
     /// <param name="header">The heading of a detail, from what opened it, which the item read replaces; null for a
     /// list without one. The heading carries the title of a detail, and the header shows it once it scrolled under
     /// it.</param>
-    /// <param name="sort">The order of a list of the library, which the loader reads; the header offers the choice
-    /// when the music server sorts the list in more than one way</param>
-    /// <param name="action">A button of the header for the list, after the order, as the one that creates a
-    /// playlist</param>
-    /// <param name="index">Reads where each initial letter starts in the order of the loader, for the strip of the
-    /// letters; null for a list without it</param>
+    /// <param name="tools">Reads the tools of a list of the library, null while the music server has not told what it
+    /// offers: a page opened before takes them, and reads its rows again, once it has; null for a list without
+    /// them</param>
     /// <param name="albums">The list holds only albums, shown as cells of a grid</param>
-    /// <param name="filtered">The music server filters the list by a text: the header has the search button after the
-    /// order, which shows the search field in the place of the title, and the loader reads the matches of its text;
-    /// while a text is searched the list has no strip of the letters</param>
     /// <param name="master">The list is a master: on a landscape tablet the item a row opens shows at its right, the
     /// row marked as chosen; a search always is</param>
     public ListPage(
         IServiceProvider services, string title, MediaLoader loader, bool search = false, string? text = null,
         bool back = true, Func<int, int, Task>? move = null,
-        DetailHeader? header = null, SortChoice? sort = null, View? action = null,
-        Func<CancellationToken, Task<List<IndexLetter>>>? index = null, bool albums = false, bool filtered = false, bool master = false)
+        DetailHeader? header = null, Func<ListTools?>? tools = null, bool albums = false, bool master = false)
         : base(search ? null : title, back, header is not null, search || master)
     {
-        Grid grid = new Grid();
-
         // The page keeps its title also when the search field stands in its place
         this.Title = title;
         this._loader = loader;
-        this._sort = sort;
+        this._tools = tools;
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._images = services.GetRequiredService<MusicServerImages>();
         this._logger = services.GetRequiredService<ILogger<ListPage>>();
@@ -231,7 +247,101 @@ public sealed class ListPage : AppPage, IReloadable
         this._list = this.BuildList(move, albums);
         // A grid takes the whole width, the rows stand in the column of lists
         this.Contents.Wide = albums;
-        if (sort is not null && sort.Offered.Count > 1)
+        if (search)
+        {
+            this._search = new SearchField(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
+            this.Header.Field = this._search;
+        }
+
+        this._grid.Add(this._list, 0, 0);
+        if (header is not null)
+        {
+            this._header = new DetailHeaderView(this._images, this._status);
+            this._facts = header.Facts;
+            this.ShowHeader(header);
+            this._list.Header = this._header;
+        }
+        else
+        {
+            this._grid.Add(this._status, 0, 0);
+            // The cells stand apart from the title, and scroll up under it
+            if (albums)
+            {
+                this._list.HandlerChanged += (_, _) =>
+                {
+                    if (this._list.Handler?.PlatformView is RecyclerView cells)
+                        cells.AddItemDecoration(new FirstRowGap(cells.Context!.Px(GRID_TOP)));
+                };
+            }
+        }
+        this._grid.Add(this._paging, 0, 0);
+        this.Body = this._grid;
+        this.Reload();
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <inheritdoc />
+    public void Reload()
+    {
+        bool lettered;
+
+        this.Equip();
+        lettered = this._indexLoader is not null && string.IsNullOrWhiteSpace(this._search?.Text);
+        // The letters are those of the whole list: a list filtered goes without them
+        if (this._indexLoader is not null && !lettered)
+            this._index!.Shown = false;
+        _ = this.LoadAsync(0, true, lettered);
+        // The data of the heading come apart from the rows, with the reading just started
+        if (this._facts is not null)
+            _ = this.LoadFactsAsync(this._facts, this._reading.Token);
+    }
+
+    #endregion
+
+    #region Protected methods
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The rows follow the track of the player while the page shows, and a list of the library opened before the music
+    /// server told what it offers takes its tools as soon as it does
+    /// </remarks>
+    protected override void OnShown()
+    {
+        this._server.NowPlayingChanged += this.Mark;
+        this._server.Changed += this.FollowServer;
+        this.Mark();
+        this.FollowServer();
+    }
+
+    /// <inheritdoc />
+    protected override void OnHidden()
+    {
+        this._server.NowPlayingChanged -= this.Mark;
+        this._server.Changed -= this.FollowServer;
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Gives a list of the library its tools, once the music server tells what it offers: the order, the search, the
+    /// button of the list and the strip of the letters
+    /// </summary>
+    /// <returns>True when the list took them now</returns>
+    private bool Equip()
+    {
+        ListTools? tools = this._tools?.Invoke();
+
+        if (tools is null)
+            return false;
+
+        this._tools = null;
+        this._sort = tools.Sort;
+        if (tools.Sort.Offered.Count > 1)
         {
             IconButton? order = null;
             order = new IconButton(LuxIcons.Sort, this._texts["music.sort"], () =>
@@ -241,17 +351,14 @@ public sealed class ListPage : AppPage, IReloadable
             });
             this.Header.AddAction(order);
         }
-        this._filtered = filtered;
-        if (search || filtered)
-        {
-            this._search = new SearchField(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
-            this.Header.Field = this._search;
-        }
-        if (filtered)
+        this._filtered = tools.Filtered;
+        if (tools.Filtered)
         {
             bool searching = false;
             IconButton? searchButton = null;
 
+            this._search = new SearchField(this._texts["player.search"], this.Reload);
+            this.Header.Field = this._search;
             // The button, lit while open, shows the field in the place of the title; closed, the whole list comes back
             this.Header.FieldShown = false;
             searchButton = new IconButton(LuxIcons.Search, this._texts["player.search"], () =>
@@ -268,82 +375,25 @@ public sealed class ListPage : AppPage, IReloadable
             });
             this.Header.AddAction(searchButton);
         }
-        if (action is not null)
-            this.Header.AddAction(action);
-
-        grid.Add(this._list, 0, 0);
-        if (header is not null)
+        if (tools.Action is not null)
+            this.Header.AddAction(tools.Action);
+        if (tools.Index is not null)
         {
-            this._header = new DetailHeaderView(this._images, this._status);
-            this._facts = header.Facts;
-            this.ShowHeader(header);
-            this._list.Header = this._header;
-        }
-        else
-        {
-            grid.Add(this._status, 0, 0);
-            // The cells stand apart from the title, and scroll up under it
-            if (albums)
-            {
-                this._list.HandlerChanged += (_, _) =>
-                {
-                    if (this._list.Handler?.PlatformView is RecyclerView cells)
-                        cells.AddItemDecoration(new FirstRowGap(cells.Context!.Px(GRID_TOP)));
-                };
-            }
-        }
-        grid.Add(this._paging, 0, 0);
-        if (index is not null)
-        {
-            this._indexLoader = index;
+            this._indexLoader = tools.Index;
             this._index = new LetterIndexView(this._texts["music.letters"], this.JumpTo, this._list);
-            grid.Add(this._index, 0, 0);
+            this._grid.Add(this._index, 0, 0);
         }
-        this.Body = grid;
-        this.Reload();
+        return true;
     }
 
-    #endregion
-
-    #region Public methods
-
-    /// <inheritdoc />
-    public void Reload()
+    /// <summary>
+    /// Reads the rows again in the order and with the tools of a list of the library that has just taken them
+    /// </summary>
+    private void FollowServer()
     {
-        bool lettered = this._indexLoader is not null && string.IsNullOrWhiteSpace(this._search?.Text);
-
-        // The letters are those of the whole list: a list filtered goes without them
-        if (this._indexLoader is not null && !lettered)
-            this._index!.Shown = false;
-        _ = this.LoadAsync(0, true, lettered);
-        // The data of the heading come apart from the rows, with the reading just started
-        if (this._facts is not null)
-            _ = this.LoadFactsAsync(this._facts, this._reading.Token);
+        if (this.Equip())
+            this.Reload();
     }
-
-    #endregion
-
-    #region Protected methods
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// The rows follow the track of the player while the page shows
-    /// </remarks>
-    protected override void OnShown()
-    {
-        this._server.NowPlayingChanged += this.Mark;
-        this.Mark();
-    }
-
-    /// <inheritdoc />
-    protected override void OnHidden()
-    {
-        this._server.NowPlayingChanged -= this.Mark;
-    }
-
-    #endregion
-
-    #region Private methods
 
     /// <summary>
     /// Marks the rows of the track of the player, and of its album, as the rows that play

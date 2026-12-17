@@ -262,44 +262,56 @@ public sealed class LibraryPages
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenLibraryListAsync<T>(string title, string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row)
     {
-        LibrarySorts? sorts = this._server.Info?.Sorts;
-        LibraryIndexes? indexes = this._server.Info?.Indexes;
-        LibraryFilters? filters = this._server.Info?.Filters;
-        List<LibrarySort>? offered = kind switch
-        {
-            "artists" => sorts?.Artists,
-            "albums" => sorts?.Albums,
-            "tracks" => sorts?.Tracks,
-            "genres" => sorts?.Genres,
-            "playlists" => sorts?.Playlists,
-            _ => null,
-        };
-        bool indexed = kind switch
-        {
-            "artists" => indexes?.Artists == true,
-            "albums" => indexes?.Albums == true,
-            "genres" => indexes?.Genres == true,
-            _ => false,
-        };
-        bool filtered = kind switch
-        {
-            "artists" => filters?.Artists == true,
-            "albums" => filters?.Albums == true,
-            "tracks" => filters?.Tracks == true,
-            "genres" => filters?.Genres == true,
-            "playlists" => filters?.Playlists == true,
-            _ => false,
-        };
-        SortChoice sort = new SortChoice(this._preferences, kind, offered ?? new List<LibrarySort>());
-        IconButton? create = null;
+        SortChoice? sort = null;
         ListPage? page = null;
 
-        // The button reads the page again once the playlist is created
-        if (kind == "playlists" && this._server.Info is not null)
-            create = new IconButton(LuxIcons.Add, this._texts["player.newPlaylist"], () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
-        page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,
-            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums", filtered: filtered,
-            master: kind is "artists" or "albums" or "genres" or "playlists");
+        // The tools follow what the music server offers: none before LuxDSP tells it
+        ListTools? Tools()
+        {
+            ControlInfo? info = this._server.Info;
+            List<LibrarySort>? offered;
+            bool indexed;
+            bool filtered;
+            SortChoice chosen;
+            IconButton? create = null;
+
+            if (info is null)
+                return null;
+            offered = kind switch
+            {
+                "artists" => info.Sorts?.Artists,
+                "albums" => info.Sorts?.Albums,
+                "tracks" => info.Sorts?.Tracks,
+                "genres" => info.Sorts?.Genres,
+                "playlists" => info.Sorts?.Playlists,
+                _ => null,
+            };
+            indexed = kind switch
+            {
+                "artists" => info.Indexes?.Artists == true,
+                "albums" => info.Indexes?.Albums == true,
+                "genres" => info.Indexes?.Genres == true,
+                _ => false,
+            };
+            filtered = kind switch
+            {
+                "artists" => info.Filters?.Artists == true,
+                "albums" => info.Filters?.Albums == true,
+                "tracks" => info.Filters?.Tracks == true,
+                "genres" => info.Filters?.Genres == true,
+                "playlists" => info.Filters?.Playlists == true,
+                _ => false,
+            };
+            chosen = new SortChoice(this._preferences, kind, offered ?? new List<LibrarySort>());
+            sort = chosen;
+            // The button reads the page again once the playlist is created
+            if (kind == "playlists")
+                create = new IconButton(LuxIcons.Add, this._texts["player.newPlaylist"], () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
+            return new ListTools(chosen, indexed ? token => this._client.IndexAsync(kind, chosen.Current, token) : null, filtered, create);
+        }
+
+        page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, () => sort?.Current), tools: Tools,
+            albums: kind == "albums", master: kind is "artists" or "albums" or "genres" or "playlists");
         return TabsPage.Shown.OpenAsync(page);
     }
 
@@ -309,14 +321,14 @@ public sealed class LibraryPages
     /// <param name="kind">The list of the library</param>
     /// <param name="type">The JSON of a page of the list</param>
     /// <param name="row">The row of an item</param>
-    /// <param name="sort">The order of the list; null for the order of the music server</param>
+    /// <param name="sort">Reads the order of the list; null for the order of the music server</param>
     /// <typeparam name="T">The items of the list</typeparam>
     /// <returns>The loader of the list</returns>
-    private MediaLoader Paged<T>(string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row, SortChoice? sort = null)
+    private MediaLoader Paged<T>(string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row, Func<LibrarySort?>? sort = null)
     {
         return async (offset, count, text, token) =>
         {
-            Page<T> page = await this._client.LibraryAsync(kind, null, offset, count, type, token, sort?.Current, text);
+            Page<T> page = await this._client.LibraryAsync(kind, null, offset, count, type, token, sort?.Invoke(), text);
             return new MediaPage(page.Items.Select(row).ToList(), page.Total);
         };
     }
