@@ -252,7 +252,7 @@ public sealed class PageContent : Grid
             end = Math.Max(end, this._width - left - right - start - COLUMN_WIDTH);
         this.Padding = new Thickness(left, edges.Bars.Top, right, bottom);
         this._sides = new Thickness(start, 0, end, 0);
-        this._header.Margin = this._sides;
+        this._header.Margin = new Thickness(start, 0, end - PageHeader.REACH, 0);
         this._fade.Margin = this.BodyMargin;
         this._bottomFade.Margin = this.BodyMargin;
         this._bottomFade.IsVisible = edges.Keyboard == 0;

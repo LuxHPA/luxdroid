@@ -263,9 +263,10 @@ public sealed class DetailHeaderView : VerticalStackLayout
         private const double TEXT_GAP = 26;
 
         /// <summary>
-        /// How far «…» stands past the end of the row, so that its icon lines up with the content edge
+        /// How far right of the middle of its touch area the icon of «…» stands, so that it lines up with the content
+        /// edge while the touch area stays in the row
         /// </summary>
-        private const double MORE_OVERHANG = 10;
+        private const double MORE_SHIFT = 10;
 
         #endregion
 
@@ -350,7 +351,9 @@ public sealed class DetailHeaderView : VerticalStackLayout
             row.AddView(this._playView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
             this._moreView = android.IconButton(LuxIcons.More, IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>()["player.more"], () => this._more?.Invoke());
-            row.AddView(this._moreView, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin)) { MarginEnd = -android.Px(MORE_OVERHANG) });
+            this._moreView.SetPadding(this._moreView.PaddingLeft + android.Px(MORE_SHIFT), this._moreView.PaddingTop, this._moreView.PaddingRight - android.Px(MORE_SHIFT),
+                this._moreView.PaddingBottom);
+            row.AddView(this._moreView, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin)));
             this.Refresh();
             return row;
         }

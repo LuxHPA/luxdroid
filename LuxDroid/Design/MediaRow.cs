@@ -37,9 +37,10 @@ public sealed class MediaRowView : FrameLayout
     private const double NUMBER_WIDTH = 20;
 
     /// <summary>
-    /// How far «…» stands past the end of the row, so that its icon lines up with the content edge
+    /// How far right of the middle of its touch area the icon of «…» stands, so that it lines up with the content edge
+    /// while the touch area stays in the row
     /// </summary>
-    private const double MORE_OVERHANG = 10;
+    private const double MORE_SHIFT = 10;
 
     /// <summary>
     /// The distance of the light of a media row from its bottom
@@ -249,7 +250,8 @@ public sealed class MediaRowView : FrameLayout
         this._remove = context.IconButton(LuxIcons.Delete, names["player.remove"], () => this._removed?.Invoke());
         this._row.AddView(this._remove, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)));
         this._more = context.IconButton(LuxIcons.More, names["player.more"], () => this._moreTapped?.Invoke());
-        this._row.AddView(this._more, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)) { MarginEnd = -context.Px(MORE_OVERHANG) });
+        this._more.SetPadding(this._more.PaddingLeft + context.Px(MORE_SHIFT), this._more.PaddingTop, this._more.PaddingRight - context.Px(MORE_SHIFT), this._more.PaddingBottom);
+        this._row.AddView(this._more, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)));
 
         this._heading = context.Text(LuxType.Label);
         this._heading.SetTextColor(Natives.Native(Palette.Text2));

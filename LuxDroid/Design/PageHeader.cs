@@ -20,6 +20,12 @@ public sealed class PageHeader : Grid
     /// </summary>
     internal const double SCROLLED_ROW = 48;
 
+    /// <summary>
+    /// How far the header reaches past the end of the content: the touch area of the last button ends there, so that
+    /// its icon lines up with the end of the content
+    /// </summary>
+    internal const double REACH = (LuxSizes.TouchMin - LuxSizes.Icon) / 2;
+
     #endregion
 
     #region Class fields
@@ -73,11 +79,9 @@ public sealed class PageHeader : Grid
     {
         this.ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)];
         this.HeightRequest = this._row;
-        // The icon of the last button lines up with the end of the content
-        this._actions.Margin = new Thickness(0, 0, -(LuxSizes.TouchMin - LuxSizes.Icon) / 2, 0);
         if (title is not null)
         {
-            this._title = new TaperTitle { Text = title, Largest = this._largest, VerticalOptions = LayoutOptions.End };
+            this._title = new TaperTitle { Text = title, Largest = this._largest, VerticalOptions = LayoutOptions.End, Margin = new Thickness(0, 0, REACH, 0) };
             this.Add(this._title, 0, 0);
         }
         this.Add(this._actions, 1, 0);
@@ -178,6 +182,7 @@ public sealed class PageHeader : Grid
         set
         {
             value.VerticalOptions = LayoutOptions.End;
+            value.Margin = new Thickness(0, 0, REACH, 0);
             this._field = value;
             this.Add(value, 0, 0);
             this.IsVisible = true;
