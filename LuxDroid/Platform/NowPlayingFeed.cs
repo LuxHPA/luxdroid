@@ -1,6 +1,5 @@
 using Android.Graphics;
 using Microsoft.Extensions.Logging;
-using LuxDroid.Pages;
 using LuxDroid.Pages.Player;
 using LuxDroid.Server;
 using LuxHPA.Api;
@@ -40,7 +39,7 @@ internal sealed class NowPlayingFeed : IDisposable
     /// <summary>
     /// The side in pixels asked for a cover, the one of the player
     /// </summary>
-    private readonly int _coverPixels = Android.App.Application.Context.Px(PlayerView.CoverSide);
+    private readonly int _coverPixels = Android.App.Application.Context.Px(PlayerLayout.CoverSide);
 
     /// <summary>
     /// Cancelled by <see cref="Dispose"/>: the loadings and the commands on their way end without a trace

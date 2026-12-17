@@ -31,23 +31,11 @@ public sealed class IconButton : ImageButton
     /// <param name="icon">The icon</param>
     /// <param name="tapped">What a tap does</param>
     public IconButton(LuxIcon icon, Action tapped)
-        : this(icon, LuxSizes.TouchMin, tapped)
-    {
-    }
-
-    /// <summary>
-    /// Creates the button
-    /// </summary>
-    /// <param name="icon">The icon</param>
-    /// <param name="size">The side of the button; the icon takes the share of the touch area it has in the design
-    /// system</param>
-    /// <param name="tapped">What a tap does</param>
-    public IconButton(LuxIcon icon, double size, Action tapped)
     {
         this.Icon = icon;
-        this.WidthRequest = size;
-        this.HeightRequest = size;
-        this.Padding = new Thickness(size * (1 - LuxSizes.Icon / LuxSizes.TouchMin) / 2);
+        this.WidthRequest = LuxSizes.TouchMin;
+        this.HeightRequest = LuxSizes.TouchMin;
+        this.Padding = new Thickness((LuxSizes.TouchMin - LuxSizes.Icon) / 2);
         this.BackgroundColor = Colors.Transparent;
         this.Clicked += (_, _) => tapped();
         this.HandlerChanged += (_, _) =>
@@ -71,7 +59,7 @@ public sealed class IconButton : ImageButton
     private void ShowTint()
     {
         if (this.Handler?.PlatformView is Android.Widget.ImageView image)
-            image.ImageTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(this._selected ? Palette.Accent : this.Tint));
+            image.ImageTintList = Android.Content.Res.ColorStateList.ValueOf(Natives.Native(this._selected ? Palette.Accent : this.Main ? Palette.Text1 : Palette.Text2));
     }
 
     #endregion
@@ -107,26 +95,10 @@ public sealed class IconButton : ImageButton
     }
 
     /// <summary>
-    /// The colour of the icon while the button is not selected: <c>text.2</c>, <c>text.1</c> for the main action,
-    /// <c>on-accent</c> on a button filled with <c>accent</c>
+    /// Whether the button is the main action of its row, as previous and next in the player: its icon is in
+    /// <c>text.1</c> while it is not selected, in <c>text.2</c> otherwise
     /// </summary>
-    public ThemeColor Tint { get; init; } = Palette.Text2;
-
-    /// <summary>
-    /// Whether the button is a round one filled with <c>accent</c>, its icon in <c>on-accent</c>, as the play button of
-    /// the player
-    /// </summary>
-    public bool Filled
-    {
-        init
-        {
-            if (!value)
-                return;
-            this.Tint = Palette.OnAccent;
-            this.CornerRadius = (int)(this.WidthRequest / 2);
-            this.Themed(BackgroundColorProperty, Palette.Accent);
-        }
-    }
+    public bool Main { get; init; }
 
     #endregion
 }

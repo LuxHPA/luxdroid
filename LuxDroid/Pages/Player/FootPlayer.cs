@@ -1,4 +1,3 @@
-using LuxDroid.Core;
 using LuxDroid.Design;
 using LuxDroid.Pages.Music;
 using LuxDroid.Platform;
@@ -104,25 +103,11 @@ public sealed class FootPlayer
     /// </summary>
     private void Show()
     {
-        Followed? current = this._server.Current;
-        CurrentTrack? track = current?.NowPlaying;
+        CurrentTrack? track = this._server.Current?.NowPlaying;
         double length = track?.Duration ?? 0;
-        FootState state;
-
-        if (this._status.Problem == PhoneProblem.Unreachable)
-            state = FootState.Unreachable;
-        else if (current is null || track is null)
-            state = FootState.NoTrack;
-        else
-            state = current.Player.State switch
-            {
-                PlayState.Playing => FootState.Playing,
-                PlayState.Loading => FootState.Loading,
-                _ => FootState.Paused,
-            };
 
         this._frame.Foot = new FootTrack(
-            state,
+            this._status.Playback,
             track?.Line1,
             track?.Line2,
             length > 0 ? Math.Min(this._status.TrackPosition / length, 1) : 0,
@@ -130,11 +115,13 @@ public sealed class FootPlayer
     }
 
     /// <summary>
-    /// Opens the player at full screen
+    /// Opens the player at full screen: the foot opens into its wings, so the window of the player comes without the
+    /// slide of a modal page of its own
     /// </summary>
     private async void Open()
     {
-        await Application.Current!.Windows[0].Page!.Navigation.PushModalAsync(new PlayerPage(this._services));
+        this._frame.PlayerOpen = true;
+        await Application.Current!.Windows[0].Page!.Navigation.PushModalAsync(new PlayerPage(this._services), false);
     }
 
     /// <summary>

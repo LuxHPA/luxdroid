@@ -175,9 +175,11 @@ internal sealed class LFrameView : ViewGroup
         base.OnAttachedToWindow();
         this._frame.Changed += this.Update;
         this._frame.FootChanged += this._foot.Update;
+        this._frame.PlayerOpenChanged += this._foot.Fade;
         this.ViewTreeObserver!.GlobalLayout += this.FollowBars;
         this.Update();
         this._foot.Update();
+        this._foot.Alpha = this._frame.PlayerOpen ? 0 : 1;
     }
 
     /// <inheritdoc />
@@ -185,6 +187,7 @@ internal sealed class LFrameView : ViewGroup
     {
         this._frame.Changed -= this.Update;
         this._frame.FootChanged -= this._foot.Update;
+        this._frame.PlayerOpenChanged -= this._foot.Fade;
         this.ViewTreeObserver!.GlobalLayout -= this.FollowBars;
         base.OnDetachedFromWindow();
     }

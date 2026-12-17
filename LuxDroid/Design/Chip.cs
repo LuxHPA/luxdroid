@@ -133,6 +133,30 @@ public sealed class ChipView : Android.Views.View
         return Math.Max(GLOW_REACH, shape.PinOffset + shape.PinLength + FOCUS_OFFSET + LuxShape.StrokeLight);
     }
 
+    /// <summary>
+    /// Shows on the chip of the foot or of the player the state of the track: lit while it plays, outlined in
+    /// <c>text.1</c> otherwise, in <c>line</c> without a track and in <c>warning</c> while LuxDSP is coming back, dashed
+    /// while LuxDSP is out of reach. A chip that plays or pauses shows pause while the track plays and play otherwise,
+    /// and takes taps; any other is empty.
+    /// </summary>
+    /// <param name="state">The state of the track</param>
+    /// <param name="reconnecting">LuxDSP is coming back</param>
+    /// <param name="toggles">The chip plays or pauses the track</param>
+    public void Play(FootState state, bool reconnecting, bool toggles)
+    {
+        this._state = state switch
+        {
+            FootState.Unreachable => ChipState.Dead,
+            FootState.Playing when !reconnecting => ChipState.On,
+            _ => ChipState.Idle,
+        };
+        this._outline = state == FootState.NoTrack ? Palette.Line : reconnecting ? Palette.Warning : Palette.Text1;
+        this._icon = !toggles ? null : state == FootState.Playing ? LuxIcons.Pause : LuxIcons.Play;
+        this.Clickable = toggles;
+        this.Focusable = toggles;
+        this.Invalidate();
+    }
+
     #endregion
 
     #region Protected methods

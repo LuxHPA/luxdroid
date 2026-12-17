@@ -119,15 +119,6 @@ public sealed class CoverView : ImageView
 
     #endregion
 
-    #region Events
-
-    /// <summary>
-    /// Raised with each image of the side asked once shown
-    /// </summary>
-    public event Action<Bitmap>? Fetched;
-
-    #endregion
-
     #region Public methods
 
     /// <summary>
@@ -157,7 +148,7 @@ public sealed class CoverView : ImageView
         bitmap = this._source.Decoded(key, this._pixels, small);
         if (bitmap is not null)
         {
-            this.ShowBitmap(bitmap, true);
+            this.ShowBitmap(bitmap);
             return;
         }
 
@@ -169,14 +160,14 @@ public sealed class CoverView : ImageView
         }
         else
         {
-            this.ShowBitmap(preview, false);
+            this.ShowBitmap(preview);
         }
         bitmap = await this._source.BitmapAsync(key, this._pixels);
         if (showing != this._showing)
             return;
 
         if (bitmap is not null)
-            this.ShowBitmap(bitmap, true);
+            this.ShowBitmap(bitmap);
         else if (preview is null)
             this.ShowIcon(icon);
     }
@@ -210,16 +201,13 @@ public sealed class CoverView : ImageView
     /// Shows an image over the whole square
     /// </summary>
     /// <param name="bitmap">The image</param>
-    /// <param name="asked">The image is of the side asked; false for the small one that stands for it</param>
-    private void ShowBitmap(Bitmap bitmap, bool asked)
+    private void ShowBitmap(Bitmap bitmap)
     {
         this._placeholder = false;
         this.SetScaleType(ScaleType.CenterCrop);
         this.SetPadding(0, 0, 0, 0);
         this.ImageTintList = null;
         this.SetImageBitmap(bitmap);
-        if (asked)
-            this.Fetched?.Invoke(bitmap);
     }
 
     /// <summary>
@@ -339,22 +327,12 @@ public sealed class Cover : NativeView
 
     #endregion
 
-    #region Events
-
-    /// <summary>
-    /// Raised with each image of the side asked once shown
-    /// </summary>
-    public event Action<Bitmap>? Fetched;
-
-    #endregion
-
     #region Internal methods
 
     /// <inheritdoc />
     protected internal override Android.Views.View Build(IMauiContext context)
     {
         this._view = new CoverView(context.Context!, this._source, this._side) { Person = this._person };
-        this._view.Fetched += bitmap => this.Fetched?.Invoke(bitmap);
         this.Show();
         return this._view;
     }

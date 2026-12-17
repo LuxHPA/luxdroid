@@ -25,7 +25,7 @@ public sealed class PageContent : Grid
     /// <summary>
     /// The height of the fade over the bottom of the body, above the foot
     /// </summary>
-    private const double BOTTOM_FADE = 40;
+    internal const double BOTTOM_FADE = 40;
 
     /// <summary>
     /// The distance of the end of the content from the keyboard
@@ -87,24 +87,7 @@ public sealed class PageContent : Grid
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
         this.SafeAreaEdges = SafeAreaEdges.None;
         // On the first frame of a push every view at the edges would pad itself again
-        this.DescendantAdded += (_, added) =>
-        {
-            switch (added.Element)
-            {
-                case Layout layout:
-                    layout.SafeAreaEdges = SafeAreaEdges.None;
-                    break;
-                case ScrollView scroll:
-                    scroll.SafeAreaEdges = SafeAreaEdges.None;
-                    break;
-                case ContentView view:
-                    view.SafeAreaEdges = SafeAreaEdges.None;
-                    break;
-                case Border border:
-                    border.SafeAreaEdges = SafeAreaEdges.None;
-                    break;
-            }
-        };
+        this.DescendantAdded += Unpadded;
         if (header is not null)
         {
             // The header of a detail lies over the body, under the fade it brings down with it
@@ -164,6 +147,34 @@ public sealed class PageContent : Grid
     {
         this.Fit();
         return base.MeasureOverride(widthConstraint, heightConstraint);
+    }
+
+    #endregion
+
+    #region Internal methods
+
+    /// <summary>
+    /// Keeps a view added under a view that pads itself for the bars of the system from padding itself again
+    /// </summary>
+    /// <param name="sender">The view that pads itself</param>
+    /// <param name="added">The view added</param>
+    internal static void Unpadded(object? sender, ElementEventArgs added)
+    {
+        switch (added.Element)
+        {
+            case Layout layout:
+                layout.SafeAreaEdges = SafeAreaEdges.None;
+                break;
+            case ScrollView scroll:
+                scroll.SafeAreaEdges = SafeAreaEdges.None;
+                break;
+            case ContentView view:
+                view.SafeAreaEdges = SafeAreaEdges.None;
+                break;
+            case Border border:
+                border.SafeAreaEdges = SafeAreaEdges.None;
+                break;
+        }
     }
 
     #endregion

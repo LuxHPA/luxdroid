@@ -7,20 +7,10 @@ namespace LuxDroid.Tests;
 /// </summary>
 public partial class PagesStyleTests
 {
-    #region Static fields
-
-    /// <summary>
-    /// The files of the player, which keep their measures until the player is drawn with the design system, relative
-    /// to the folder of the pages
-    /// </summary>
-    private static readonly string[] s_player = ["Player/PlayerView.cs", "Player/PlayerVolumeRow.cs"];
-
-    #endregion
-
     #region Public methods
 
     /// <summary>
-    /// No page outside the player sets a colour, a thickness, a measure in pixels of a number or a measure of a view as
+    /// No page sets a colour, a thickness, a measure in pixels of a number or a measure of a view as
     /// a number
     /// </summary>
     [Fact]
@@ -32,11 +22,7 @@ public partial class PagesStyleTests
         foreach (string file in Directory.EnumerateFiles(pages, "*.cs", SearchOption.AllDirectories))
         {
             string relative = Path.GetRelativePath(pages, file).Replace('\\', '/');
-            string[] lines;
-
-            if (s_player.Contains(relative))
-                continue;
-            lines = File.ReadAllLines(file);
+            string[] lines = File.ReadAllLines(file);
             for (int index = 0; index < lines.Length; index++)
             {
                 if (StyleLine().IsMatch(lines[index]))

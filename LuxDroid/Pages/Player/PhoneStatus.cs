@@ -338,6 +338,29 @@ public sealed class PhoneStatus
     public ulong? Underruns => this._player.Stream?.Underruns;
 
     /// <summary>
+    /// The state of the current track as the foot and the player show it: out of reach while LuxDSP is, no track
+    /// without one, playing, loading or paused otherwise
+    /// </summary>
+    public FootState Playback
+    {
+        get
+        {
+            Followed? current = this._server.Current;
+
+            if (this.Problem == PhoneProblem.Unreachable)
+                return FootState.Unreachable;
+            if (current?.NowPlaying is null)
+                return FootState.NoTrack;
+            return current.Player.State switch
+            {
+                PlayState.Playing => FootState.Playing,
+                PlayState.Loading => FootState.Loading,
+                _ => FootState.Paused,
+            };
+        }
+    }
+
+    /// <summary>
     /// The position of the current track in seconds, moved on from the one of the last state while the track plays;
     /// 0 without a track
     /// </summary>

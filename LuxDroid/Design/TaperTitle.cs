@@ -63,6 +63,16 @@ public sealed class TaperTitleView : Android.Views.View
     /// </summary>
     private (int Width, LuxTypeStyle Largest)? _laidOut;
 
+    /// <summary>
+    /// The title goes on a second line where one is not enough
+    /// </summary>
+    private bool _twoLines;
+
+    /// <summary>
+    /// The colour of the title
+    /// </summary>
+    private ThemeColor _color = Palette.Text1;
+
     #endregion
 
     #region Constructor
@@ -93,7 +103,7 @@ public sealed class TaperTitleView : Android.Views.View
         LuxTypeStyle step = this.Lay(available);
         int width = mode == Android.Views.MeasureSpecMode.Exactly ? available : Math.Min(available, this._line!.Width);
 
-        this.SetMeasuredDimension(width, this.Sp(step.LineHeight));
+        this.SetMeasuredDimension(width, this.Sp(step.LineHeight) * this._line!.LineCount);
     }
 
     /// <inheritdoc />
@@ -103,9 +113,9 @@ public sealed class TaperTitleView : Android.Views.View
         if (this._line is null)
             return;
 
-        this._paint.Color = Natives.Native(Palette.Text1);
+        this._paint.Color = Natives.Native(this._color);
         canvas.Save();
-        // The line stands in the middle of the line height of its step
+        // The lines stand in the middle of the line height of their step
         canvas.Translate(0, (this.Height - this._line.Height) / 2f);
         this._line.Draw(canvas);
         canvas.Restore();
@@ -129,6 +139,22 @@ public sealed class TaperTitleView : Android.Views.View
         if (this._laidOut == (available, this._largest))
             return this._step;
 
+        if (this._twoLines)
+        {
+            // Two lines keep the largest step; the taper runs across both as one text
+            this._step = this._largest;
+            this._paint.TextSize = this.Sp(this._largest.Size);
+            this._paint.LetterSpacing = (float)this._largest.TrackingEm;
+            width = (int)Math.Ceiling(Android.Text.Layout.GetDesiredWidth(text, this._paint));
+            this._line = StaticLayout.Builder.Obtain(text, 0, text.Length(), this._paint, Math.Max(1, Math.Min(width, available)))!
+                .SetIncludePad(false)!
+                .SetMaxLines(2)!
+                .SetEllipsize(TextUtils.TruncateAt.End)!
+                .SetLineSpacing(this.Sp(this._largest.LineHeight) - this._paint.FontSpacing, 1)!
+                .Build();
+            this._laidOut = (available, this._largest);
+            return this._step;
+        }
         foreach (LuxTypeStyle step in TaperWeights.Steps.SkipWhile(step => step != this._largest))
         {
             this._step = step;
@@ -226,6 +252,32 @@ public sealed class TaperTitleView : Android.Views.View
         }
     }
 
+    /// <summary>
+    /// Whether the title goes on a second line where one is not enough, at its largest step: only the title of an error
+    /// at full page does
+    /// </summary>
+    public bool TwoLines
+    {
+        set
+        {
+            this._twoLines = value;
+            this._laidOut = null;
+            this.RequestLayout();
+        }
+    }
+
+    /// <summary>
+    /// The colour of the title: <c>text.1</c>, or <c>accent</c> for a title that a tap acts on
+    /// </summary>
+    public ThemeColor Color
+    {
+        set
+        {
+            this._color = value;
+            this.Invalidate();
+        }
+    }
+
     #endregion
 
     #region Nested classes
@@ -274,6 +326,16 @@ public sealed class TaperTitle : NativeView
     private LuxTypeStyle _largest = LuxType.DisplaySm;
 
     /// <summary>
+    /// The title goes on a second line where one is not enough
+    /// </summary>
+    private bool _twoLines;
+
+    /// <summary>
+    /// The colour of the title
+    /// </summary>
+    private ThemeColor _color = Palette.Text1;
+
+    /// <summary>
     /// The title of Android, once built
     /// </summary>
     private TaperTitleView? _view;
@@ -285,7 +347,7 @@ public sealed class TaperTitle : NativeView
     /// <inheritdoc />
     protected internal override Android.Views.View Build(IMauiContext context)
     {
-        this._view = new TaperTitleView(context.Context!, this._largest) { Text = this._text };
+        this._view = new TaperTitleView(context.Context!, this._largest) { Text = this._text, TwoLines = this._twoLines, Color = this._color };
         return this._view;
     }
 
@@ -323,6 +385,27 @@ public sealed class TaperTitle : NativeView
                 return;
             this._view.Largest = value;
             this.InvalidateMeasure();
+        }
+    }
+
+    /// <summary>
+    /// Whether the title goes on a second line where one is not enough, at its largest step: only the title of an error
+    /// at full page does
+    /// </summary>
+    public bool TwoLines
+    {
+        init { this._twoLines = value; }
+    }
+
+    /// <summary>
+    /// The colour of the title: <c>text.1</c>, or <c>accent</c> for a title that a tap acts on
+    /// </summary>
+    public ThemeColor Color
+    {
+        set
+        {
+            this._color = value;
+            this._view?.Color = value;
         }
     }
 

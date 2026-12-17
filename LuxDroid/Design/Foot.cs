@@ -2,7 +2,6 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
-using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
 
@@ -57,16 +56,6 @@ internal sealed class FootView : ViewGroup
     private const double LIGHT_GAP = 2;
 
     /// <summary>
-    /// The share of the light, from the chip, at full strength before it fades out at the edge of the screen
-    /// </summary>
-    private const float LIGHT_SOLID = 0.72f;
-
-    /// <summary>
-    /// The strength of the light where it starts to fade out
-    /// </summary>
-    private const float LIGHT_SOLID_ALPHA = 0.9f;
-
-    /// <summary>
     /// The size of the title and of the artist
     /// </summary>
     private const float TEXT_SIZE = 13;
@@ -85,21 +74,6 @@ internal sealed class FootView : ViewGroup
     /// The drag up on the track that opens the player, as a swipe of MAUI
     /// </summary>
     private const double SWIPE = 100;
-
-    /// <summary>
-    /// The distance between two bars of the waveform
-    /// </summary>
-    private const double BAR_PITCH = 4;
-
-    /// <summary>
-    /// The width of a bar of the waveform
-    /// </summary>
-    private const double BAR_WIDTH = 2;
-
-    /// <summary>
-    /// The shortest half of a bar of the waveform
-    /// </summary>
-    private const double BAR_MIN = 1.5;
 
     /// <summary>
     /// The tallest half of a bar of the waveform, as a share of the side of the chip
@@ -252,17 +226,21 @@ internal sealed class FootView : ViewGroup
         this._track.Visibility = track ? ViewStates.Visible : ViewStates.Gone;
         this._track.ContentDescription = track ? $"{shown.Title}, {shown.Artist}" : null;
 
-        this._chip.State = shown.State switch
-        {
-            FootState.Unreachable => ChipState.Dead,
-            FootState.Playing when !shown.Reconnecting => ChipState.On,
-            _ => ChipState.Idle,
-        };
-        this._chip.Outline = shown.State == FootState.NoTrack ? Palette.Line : shown.Reconnecting ? Palette.Warning : Palette.Text1;
-        this._chip.Icon = !playable ? null : shown.State == FootState.Playing ? LuxIcons.Pause : LuxIcons.Play;
-        this._chip.Clickable = playable;
-        this._chip.Focusable = playable;
+        this._chip.Play(shown.State, shown.Reconnecting, playable);
         this.Invalidate();
+    }
+
+    /// <summary>
+    /// Fades the foot out while the player opens from it, over <c>motion.confluence</c>, and back in as the player
+    /// closes
+    /// </summary>
+    public void Fade()
+    {
+        this.Animate()!
+            .Alpha(this._frame.PlayerOpen ? 0 : 1)
+            .SetDuration((long)LuxMotion.Confluence.Duration.TotalMilliseconds)
+            .SetInterpolator(Natives.Interpolator(LuxMotion.Confluence.Curve))
+            .Start();
     }
 
     #endregion
@@ -319,7 +297,8 @@ internal sealed class FootView : ViewGroup
         canvas.DrawLine(start, axis, end, axis, this._paint);
         if (track && this._shown.Envelope is { Count: > 0 } envelope)
         {
-            this.DrawWaveform(canvas, context, envelope, start + context.Px(TEXT_INSET), chipLeft - context.Px(TEXT_GAP), axis, progress);
+            LuxPaint.DrawBars(canvas, context, this._paint, envelope, start + context.Px(TEXT_INSET), chipLeft - context.Px(TEXT_GAP), axis, 0,
+                context.Px(this._measures.FootChip * BAR_RATIO), progress);
         }
         else if (track)
         {
@@ -329,15 +308,7 @@ internal sealed class FootView : ViewGroup
         }
 
         if (this._shown.State == FootState.Playing && !this._shown.Reconnecting)
-        {
-            float from = chipLeft + context.Px(this._measures.FootChip + LIGHT_GAP);
-            Android.Graphics.Color accent = Natives.Native(Palette.Accent);
-
-            this._light.SetShader(new LinearGradient(from, 0, this.Width, 0,
-                [accent.ToArgb(), Android.Graphics.Color.Argb((int)(LIGHT_SOLID_ALPHA * 255), accent.R, accent.G, accent.B).ToArgb(), Android.Graphics.Color.Argb(0, accent.R, accent.G, accent.B).ToArgb()],
-                [0, LIGHT_SOLID, 1], Shader.TileMode.Clamp!));
-            LuxPaint.DrawGlowing(context, this._light, paint => canvas.DrawLine(from, axis, this.Width, axis, paint));
-        }
+            LuxPaint.DrawLight(canvas, context, this._light, chipLeft + context.Px(this._measures.FootChip + LIGHT_GAP), this.Width, axis);
     }
 
     #endregion
@@ -352,35 +323,6 @@ internal sealed class FootView : ViewGroup
     private int ChipLeft(int width)
     {
         return width - this.Context!.Px(this._right + this._measures.ContentRight + CHIP_INSET + this._measures.FootChip);
-    }
-
-    /// <summary>
-    /// Draws the waveform of the track as bars around the axis, played in <c>text.1</c> and to play in <c>line</c>
-    /// </summary>
-    /// <param name="canvas">The canvas</param>
-    /// <param name="context">The context of Android</param>
-    /// <param name="envelope">The waveform, values from 0 to 1 along the track</param>
-    /// <param name="from">The left of the first bar, in pixels</param>
-    /// <param name="to">The right of the last bar, in pixels</param>
-    /// <param name="axis">The axis, in pixels</param>
-    /// <param name="progress">How far the track played, from 0 to 1</param>
-    private void DrawWaveform(Canvas canvas, Context context, IReadOnlyList<double> envelope, float from, float to, float axis, double progress)
-    {
-        float pitch = context.Px(BAR_PITCH);
-        float width = context.Px(BAR_WIDTH);
-        float tallest = context.Px(this._measures.FootChip * BAR_RATIO);
-        float shortest = context.Px(BAR_MIN);
-        int count = (int)((to - from) / pitch);
-
-        this._paint.SetStyle(Paint.Style.Fill);
-        for (int index = 0; index < count; index++)
-        {
-            float half = Math.Max(shortest, (float)(envelope[index * envelope.Count / count] * tallest));
-            float x = from + index * pitch;
-
-            this._paint.Color = Natives.Native((double)index / count < progress ? Palette.Text1 : Palette.Line);
-            canvas.DrawRoundRect(x, axis - half, x + width, axis + half, width / 2, width / 2, this._paint);
-        }
     }
 
     /// <summary>

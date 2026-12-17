@@ -139,6 +139,11 @@ public sealed class LFrame
     /// </summary>
     private FootTrack _foot = new FootTrack(FootState.NoTrack);
 
+    /// <summary>
+    /// The player at full screen is open
+    /// </summary>
+    private bool _playerOpen;
+
     #endregion
 
     #region Events
@@ -162,6 +167,11 @@ public sealed class LFrame
     /// Raised by a tap on the chip of the foot: the track plays or pauses
     /// </summary>
     public event Action? FootToggled;
+
+    /// <summary>
+    /// Raised when the player at full screen opens or closes
+    /// </summary>
+    public event Action? PlayerOpenChanged;
 
     #endregion
 
@@ -310,6 +320,22 @@ public sealed class LFrame
         {
             this._foot = value;
             this.FootChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Whether the player at full screen is open: the foot fades out while the player opens from it, and comes back as
+    /// the player closes
+    /// </summary>
+    public bool PlayerOpen
+    {
+        get { return this._playerOpen; }
+        set
+        {
+            if (value == this._playerOpen)
+                return;
+            this._playerOpen = value;
+            this.PlayerOpenChanged?.Invoke();
         }
     }
 

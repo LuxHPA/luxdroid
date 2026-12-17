@@ -1,6 +1,6 @@
 using Microsoft.Maui.Layouts;
 
-namespace LuxDroid.Pages;
+namespace LuxDroid.Design;
 
 /// <summary>
 /// A room that lays its only child out as the largest square that fits in it, centered, in the same pass as the rest
