@@ -111,7 +111,8 @@ public sealed class FootPlayer
             track?.Line1,
             track?.Line2,
             length > 0 ? Math.Min(this._status.TrackPosition / length, 1) : 0,
-            this._status.Reconnecting);
+            this._status.Reconnecting,
+            this._status.Envelope);
     }
 
     /// <summary>

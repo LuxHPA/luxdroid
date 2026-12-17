@@ -2,6 +2,7 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
+using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 using LuxDroid.Localization;
 using Microsoft.Extensions.Localization;
@@ -20,7 +21,7 @@ namespace LuxDroid.Design;
 /// <param name="Position">Where the track is, in seconds</param>
 /// <param name="Length">How long the track lasts, in seconds; 0 for a track without a duration, as a radio</param>
 /// <param name="Seekable">The player moves the track to another position</param>
-/// <param name="Envelope">The waveform of the track, values from 0 to 1 along it; null until one exists</param>
+/// <param name="Envelope">The envelope of the track; null for the plain thread</param>
 public sealed record WingsTrack(
     FootState State,
     bool Reconnecting = false,
@@ -28,7 +29,7 @@ public sealed record WingsTrack(
     double Position = 0,
     double Length = 0,
     bool Seekable = false,
-    IReadOnlyList<double>? Envelope = null);
+    TrackEnvelope? Envelope = null);
 
 /// <summary>
 /// The wings of the player, the scrubber with the hero chip: two mirrored veils carried by ribbons that thin into the
@@ -168,31 +169,6 @@ internal sealed class WingsView : ViewGroup
     /// How far before the chip the track ends
     /// </summary>
     private const double TRACK_END = 10;
-
-    /// <summary>
-    /// The distance of each half of the waveform from the axis
-    /// </summary>
-    private const double BAR_GAP = 3;
-
-    /// <summary>
-    /// The room the waveform leaves to the ribbons, from the edge
-    /// </summary>
-    private const double BAR_ROOM = 18;
-
-    /// <summary>
-    /// How fast the waveform falls into the funnel
-    /// </summary>
-    private const double FUNNEL_FALL = 1.6;
-
-    /// <summary>
-    /// How far before the chip the waveform has fallen to nothing
-    /// </summary>
-    private const double FUNNEL_TIP = 6;
-
-    /// <summary>
-    /// The distance of the ends of the cursor from the top and the bottom of the view
-    /// </summary>
-    private const double CURSOR_INSET = 18;
 
     /// <summary>
     /// How far inside the end of the content the chip ends
@@ -420,28 +396,32 @@ internal sealed class WingsView : ViewGroup
         }
         this._paint.SetShader(null);
 
-        if (live && this._track.Envelope is { Count: > 0 } envelope)
-        {
-            float funnel = (float)((this.Mouth - FUNNEL) * density);
-            float tallest = axis - (float)((EDGE + BAR_ROOM) * density);
-            float fall = (float)((FUNNEL - FUNNEL_TIP) * density);
-
-            // The waveform falls into the funnel with the ribbons
-            LuxPaint.DrawBars(canvas, context, this._paint, envelope, start, end, axis, (float)(BAR_GAP * density), tallest, played,
-                x => x < funnel ? tallest : Math.Max(0, tallest * (1 - (float)Math.Pow((x - funnel) / fall, FUNNEL_FALL))));
-        }
-        else if (live)
+        if (live)
         {
             this._line.StrokeWidth = context.Px(LuxShape.StrokeHair);
             this._line.Color = Natives.Native(Palette.Line);
             canvas.DrawLine(cursor, axis, mouth, axis, this._line);
+        }
+        if (live && this._track.Envelope is { } envelope)
+        {
+            WingsGeometry wings = new WingsGeometry(this._content, this.Height / density, LuxChips.Hero, TAIL);
+            float tallest = (float)(wings.TallestHalf * density);
+            float gap = (float)(WingsGeometry.BarGap * density);
+            Func<float, float> room = x => (float)(wings.TallestHalfAt(x / density) * density);
+
+            // The left channel above, the right one below; the waveform falls into the funnel with the ribbons
+            LuxPaint.DrawBars(canvas, context, this._paint, [envelope.Left], envelope.Step, start, end, axis, gap, tallest, played, true, false, room);
+            LuxPaint.DrawBars(canvas, context, this._paint, [envelope.Right], envelope.Step, start, end, axis, gap, tallest, played, false, true, room);
+        }
+        else if (live)
+        {
             this._line.StrokeWidth = context.Px(LuxShape.StrokeControl);
             this._line.Color = Natives.Native(Palette.Text1);
             canvas.DrawLine(start, axis, cursor, axis, this._line);
         }
         if (timed)
         {
-            float inset = (float)(CURSOR_INSET * density);
+            float inset = (float)(WingsGeometry.CursorInset * density);
 
             this._line.StrokeWidth = context.Px(LuxShape.StrokeControl);
             this._line.Color = Natives.Native(Palette.Accent);

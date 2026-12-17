@@ -295,10 +295,10 @@ internal sealed class FootView : ViewGroup
         this._paint.StrokeWidth = context.Px(LuxShape.StrokeHair);
         this._paint.Color = Natives.Native(Palette.Line);
         canvas.DrawLine(start, axis, end, axis, this._paint);
-        if (track && this._shown.Envelope is { Count: > 0 } envelope)
+        if (track && this._shown.Envelope is { } envelope)
         {
-            LuxPaint.DrawBars(canvas, context, this._paint, envelope, start + context.Px(TEXT_INSET), chipLeft - context.Px(TEXT_GAP), axis, 0,
-                context.Px(this._measures.FootChip * BAR_RATIO), progress);
+            LuxPaint.DrawBars(canvas, context, this._paint, [envelope.Left, envelope.Right], envelope.Step, start + context.Px(TEXT_INSET),
+                chipLeft - context.Px(TEXT_GAP), axis, 0, context.Px(this._measures.FootChip * BAR_RATIO), progress, true, true);
         }
         else if (track)
         {

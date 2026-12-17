@@ -1,4 +1,5 @@
 using Android.Graphics;
+using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
 
@@ -33,21 +34,6 @@ public static class LuxPaint
     /// The strength of the light where it starts to fade out
     /// </summary>
     private const float LIGHT_SOLID_ALPHA = 0.9f;
-
-    /// <summary>
-    /// The distance between two bars of a waveform
-    /// </summary>
-    private const double BAR_PITCH = 4;
-
-    /// <summary>
-    /// The width of a bar of a waveform
-    /// </summary>
-    private const double BAR_WIDTH = 2;
-
-    /// <summary>
-    /// The shortest half of a bar of a waveform
-    /// </summary>
-    private const double BAR_MIN = 1.5;
 
     #endregion
 
@@ -94,39 +80,70 @@ public static class LuxPaint
     }
 
     /// <summary>
-    /// Draws a waveform as bars every 4 dp, 2 dp wide, mirrored around an axis: each half rises from
-    /// <paramref name="gap"/> off the axis as tall as the envelope tells, at least 1.5 dp, at most
-    /// <paramref name="tallest"/> and, where given, at most <paramref name="room"/> at that place. The bars played are in
-    /// <c>text.1</c>, the ones to play in <c>line</c>.
+    /// Draws a waveform behind the cursor: its bars, as <see cref="WaveformGeometry"/> measures them, each as loud as
+    /// the loudest of <paramref name="channels"/> there, in <c>text.1</c> on one side of an axis or on both, mirrored. Each half rises from <paramref name="gap"/> off the
+    /// axis as tall as <see cref="WaveformBars.Height"/> tells, at most <paramref name="room"/> at that place where
+    /// given, and at least the shortest half. Where a bar is missing behind the cursor, the thread of what played in
+    /// <c>text.1</c> runs on the axis in its place; ahead of the cursor nothing is drawn, and the thread to play stays.
     /// </summary>
     /// <param name="canvas">The canvas</param>
     /// <param name="context">The context of Android</param>
-    /// <param name="paint">The paint of the bars</param>
-    /// <param name="envelope">The waveform, values from 0 to 1 along the track</param>
+    /// <param name="paint">The paint of the bars and of the thread</param>
+    /// <param name="channels">The envelopes of the channels drawn</param>
+    /// <param name="step">The length of a point of the envelopes, as a share of the track</param>
     /// <param name="from">The left of the first bar, in pixels</param>
-    /// <param name="to">The right of the last bar, in pixels</param>
+    /// <param name="to">Where the track ends, in pixels; the bars fill it from <paramref name="from"/></param>
     /// <param name="axis">The axis, in pixels</param>
     /// <param name="gap">The distance of each half from the axis, in pixels</param>
     /// <param name="tallest">The tallest half, in pixels</param>
-    /// <param name="played">How far the track played, from 0 to 1; 1 for a track without a duration</param>
+    /// <param name="played">How far the track played, from 0 to 1</param>
+    /// <param name="above">The bars rise above the axis</param>
+    /// <param name="below">The bars fall below the axis</param>
     /// <param name="room">The tallest half at a place, in pixels, from the place in pixels; null for no limit</param>
-    public static void DrawBars(Canvas canvas, Android.Content.Context context, Paint paint, IReadOnlyList<double> envelope, float from, float to,
-        float axis, float gap, float tallest, double played, Func<float, float>? room = null)
+    public static void DrawBars(Canvas canvas, Android.Content.Context context, Paint paint, ReadOnlySpan<byte[]> channels, double step, float from, float to,
+        float axis, float gap, float tallest, double played, bool above, bool below, Func<float, float>? room = null)
     {
-        float pitch = context.Px(BAR_PITCH);
-        float width = context.Px(BAR_WIDTH);
-        float shortest = context.Px(BAR_MIN);
-        int count = (int)((to - from) / pitch);
+        float pitch = context.Px(WaveformGeometry.Pitch);
+        float width = context.Px(WaveformGeometry.BarWidth);
+        float shortest = context.Px(WaveformGeometry.ShortestHalf);
+        float cursor = from + (float)((to - from) * played);
+        float? missing = from;
+        Span<byte> bars = stackalloc byte[Math.Max(0, (int)((to - from) / pitch))];
 
-        paint.SetStyle(Paint.Style.Fill);
-        for (int index = 0; index < count; index++)
+        foreach (byte[] channel in channels)
+            WaveformBars.Raise(channel, step, played, bars);
+
+        paint.Color = Natives.Native(Palette.Text1);
+        paint.StrokeWidth = context.Px(LuxShape.StrokeControl);
+        for (int index = 0; index < bars.Length; index++)
         {
             float x = from + index * pitch;
-            float half = Math.Max(shortest, Math.Min((float)(envelope[index * envelope.Count / count] * tallest), room?.Invoke(x) ?? tallest));
+            float half;
 
-            paint.Color = Natives.Native((double)index / count < played ? Palette.Text1 : Palette.Line);
-            canvas.DrawRoundRect(x, axis - gap - half, x + width, axis - gap, width / 2, width / 2, paint);
-            canvas.DrawRoundRect(x, axis + gap, x + width, axis + gap + half, width / 2, width / 2, paint);
+            if (x >= cursor)
+                break;
+            if (bars[index] == 0)
+            {
+                missing ??= x - pitch + width;
+                continue;
+            }
+            if (missing is float start)
+            {
+                paint.SetStyle(Paint.Style.Stroke);
+                canvas.DrawLine(start, axis, x, axis, paint);
+            }
+            missing = null;
+            half = Math.Max(shortest, Math.Min((float)WaveformBars.Height(bars[index], shortest, tallest), room?.Invoke(x) ?? tallest));
+            paint.SetStyle(Paint.Style.Fill);
+            if (above)
+                canvas.DrawRoundRect(x, axis - gap - half, x + width, axis - gap, width / 2, width / 2, paint);
+            if (below)
+                canvas.DrawRoundRect(x, axis + gap, x + width, axis + gap + half, width / 2, width / 2, paint);
+        }
+        if (missing is float end)
+        {
+            paint.SetStyle(Paint.Style.Stroke);
+            canvas.DrawLine(end, axis, cursor, axis, paint);
         }
     }
 

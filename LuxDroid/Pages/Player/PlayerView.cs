@@ -392,7 +392,8 @@ public sealed class PlayerView : ContentView
             commands?.Contains(current?.Player.State == PlayState.Playing ? TransportCommand.Pause : TransportCommand.Play) == true,
             at,
             length,
-            commands?.Contains(TransportCommand.Seek) == true));
+            commands?.Contains(TransportCommand.Seek) == true,
+            this._status.Envelope));
     }
 
     /// <summary>

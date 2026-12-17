@@ -78,14 +78,23 @@ public enum FootState
 /// <param name="Artist">The artist of the track; null without one</param>
 /// <param name="Progress">How far the track played, from 0 to 1</param>
 /// <param name="Reconnecting">The link to LuxDSP is opening again: the chip outlined in <c>warning</c></param>
-/// <param name="Envelope">The waveform of the track, values from 0 to 1 along it; null for the plain thread</param>
+/// <param name="Envelope">The envelope of the track; null for the plain thread</param>
 public sealed record FootTrack(
     FootState State,
     string? Title = null,
     string? Artist = null,
     double Progress = 0,
     bool Reconnecting = false,
-    IReadOnlyList<double>? Envelope = null);
+    TrackEnvelope? Envelope = null);
+
+/// <summary>
+/// The envelope of the current track, as LuxDSP measured it so far: the peaks of each channel along the whole track,
+/// one point every <paramref name="Step"/>, 0 where a peak is not known
+/// </summary>
+/// <param name="Left">The peaks of the left channel</param>
+/// <param name="Right">The peaks of the right channel</param>
+/// <param name="Step">The length of a point, as a share of the track</param>
+public sealed record TrackEnvelope(byte[] Left, byte[] Right, double Step);
 
 /// <summary>
 /// The L frame of the window: the stem on the left with the way back and the destinations, bending at the bottom into

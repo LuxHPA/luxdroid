@@ -32,12 +32,13 @@ public sealed record MusicServerPlayersLive(List<MusicServerPlayer> Players, ulo
 public sealed record FollowedLive(Followed? Snapshot, ulong Revision);
 
 /// <summary>
-/// What the followed player shows: its state, the current track and the summary of its queue
+/// What the followed player shows: its state, the current track, the summary of its queue and the envelope of the track
 /// </summary>
 /// <param name="Player">The state of the player</param>
 /// <param name="NowPlaying">The current track; null when none</param>
 /// <param name="Queue">The summary of the queue</param>
-public sealed record Followed(ControlPlayer Player, CurrentTrack? NowPlaying, QueueSummary Queue);
+/// <param name="Waveform">The envelope of the current track, while LuxDSP measures it; null otherwise</param>
+public sealed record Followed(ControlPlayer Player, CurrentTrack? NowPlaying, QueueSummary Queue, Waveform? Waveform = null);
 
 /// <summary>
 /// A track of the player: the current one or an item of the queue
