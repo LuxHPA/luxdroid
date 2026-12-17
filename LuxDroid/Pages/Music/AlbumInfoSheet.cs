@@ -53,13 +53,13 @@ public sealed class AlbumInfoSheet : ScrollView
         if (info.Year is int year)
             rows.Add(new AlbumFact(texts["music.info.year"], year.ToString(CultureInfo.CurrentCulture)));
         if (info.Duration is double duration)
-            rows.Add(new AlbumFact(texts["music.info.duration"], Formats.TrackTime(duration)));
+            rows.Add(new AlbumFact(texts["music.info.duration"], Formats.TrackTime(duration), Mono: true));
         if (info.Tracks is int tracks)
             rows.Add(new AlbumFact(texts["music.info.tracks"], formats.Number(tracks)));
         if (info.Discs is int discs && discs > 1)
             rows.Add(new AlbumFact(texts["music.info.discs"], formats.Number(discs)));
         if (!string.IsNullOrEmpty(format))
-            rows.Add(new AlbumFact(texts["music.info.format"], format));
+            rows.Add(new AlbumFact(texts["music.info.format"], format, Mono: true));
         if (info.Added is DateTimeOffset added)
             rows.Add(new AlbumFact(texts["music.info.added"], added.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)));
         if (!string.IsNullOrEmpty(info.Path))
