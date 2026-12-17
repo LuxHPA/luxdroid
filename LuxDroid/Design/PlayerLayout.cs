@@ -88,10 +88,15 @@ public sealed class PlayerLayout : Grid
     private const double BUTTON_OVERHANG = (LuxSizes.TouchMin - LuxSizes.Icon) / 2 - LuxSpace.Space4;
 
     /// <summary>
-    /// The distance between the groups of the player, upright: the cover, the title with the artist, the wings with the
-    /// line of the signal path, the transport, the volume, the queue with LuxDSP
+    /// The largest distance between the groups of the player, upright: the cover, the title with the artist, the wings
+    /// with the line of the signal path, the transport, the volume, the queue with LuxDSP
     /// </summary>
-    private const double GROUP_GAP = LuxSpace.Space36;
+    private const double GROUP_GAP_MOST = LuxSpace.Space36;
+
+    /// <summary>
+    /// The smallest distance between the groups of the player, upright; below it the cover gives up its width
+    /// </summary>
+    private const double GROUP_GAP_LEAST = LuxSpace.Space16;
 
     /// <summary>
     /// The distance of the text of the line of the signal path from the wings
@@ -234,6 +239,12 @@ public sealed class PlayerLayout : Grid
     /// </summary>
     private bool _dead;
 
+    /// <summary>
+    /// The distance between the groups of the player, upright: the height the cover as wide as the column leaves,
+    /// shared equally
+    /// </summary>
+    private double _gap = GROUP_GAP_MOST;
+
     #endregion
 
     #region Constructor
@@ -293,6 +304,7 @@ public sealed class PlayerLayout : Grid
             this.Arrange(this.Width > this.Height);
             this.Fit();
         };
+        this._column.SizeChanged += (_, _) => this.Regap();
         if (!serverless)
             WindowEdges.Follow(this, this.Fit);
     }
@@ -419,22 +431,12 @@ public sealed class PlayerLayout : Grid
         foreach (View button in parts.Actions ?? [])
             (wide ? this._transport : this._actions).Add(button);
 
-        // The line, the transport and the volume are as tall as the touch area: their texts and icons keep the
-        // distances of the design
-        this._heading.Margin = new Thickness(0, this._serverless ? 0 : wide ? WIDE_TITLE_ABOVE : GROUP_GAP, 0, 0);
-        parts.Wings?.Margin = parts.Wings.Margin with { Top = wide ? WIDE_GROUP_GAP : GROUP_GAP };
+        this.Space();
         parts.Signal.Margin = new Thickness(0, this._serverless ? 0 : SIGNAL_ABOVE - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2, 0, 0);
         // Beside the cover the album follows the arrow; upright it stands in the middle of the row
         this._album.HorizontalTextAlignment = wide ? TextAlignment.Start : TextAlignment.Center;
         this._album.Margin = new Thickness(wide ? LuxSizes.TouchMin : LuxSizes.TouchMin * 2, 0, LuxSizes.TouchMin * 2, 0);
-
         this._transport.JustifyContent = Microsoft.Maui.Layouts.FlexJustify.SpaceBetween;
-        this._transport.Margin = this._transport.Margin with
-        {
-            Top = (wide ? WIDE_GROUP_GAP : GROUP_GAP) - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2 - (LuxSizes.TouchMin - LuxSizes.Icon) / 2,
-        };
-        parts.Volume?.Margin = parts.Volume.Margin with { Top = (wide ? WIDE_GROUP_GAP : GROUP_GAP) - (LuxSizes.TouchMin - LuxSizes.Icon) };
-        this._actions.Margin = new Thickness(0, GROUP_GAP - (LuxSizes.TouchMin - LuxSizes.Icon), 0, 0);
 
         // The top row, or the tag at home, heads the column beside the cover and the page above it
         if (wide)
@@ -478,6 +480,46 @@ public sealed class PlayerLayout : Grid
             this._face.Add(this._column, 0, 2);
         }
         this.Place();
+    }
+
+    /// <summary>
+    /// Puts the distance between the groups of the player above each group
+    /// </summary>
+    private void Space()
+    {
+        PlayerParts parts = this._parts;
+        bool wide = this._wide == true;
+        double gap = wide ? WIDE_GROUP_GAP : this._gap;
+
+        // The line, the transport and the volume are as tall as the touch area: their texts and icons keep the
+        // distances of the design
+        this._heading.Margin = new Thickness(0, this._serverless ? 0 : wide ? WIDE_TITLE_ABOVE : gap, 0, 0);
+        parts.Wings?.Margin = parts.Wings.Margin with { Top = gap };
+        this._transport.Margin = this._transport.Margin with
+        {
+            Top = gap - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2 - (LuxSizes.TouchMin - LuxSizes.Icon) / 2,
+        };
+        parts.Volume?.Margin = parts.Volume.Margin with { Top = gap - (LuxSizes.TouchMin - LuxSizes.Icon) };
+        this._actions.Margin = new Thickness(0, gap - (LuxSizes.TouchMin - LuxSizes.Icon), 0, 0);
+    }
+
+    /// <summary>
+    /// Upright, shares the height that the top row, the cover as wide as the column and the groups leave equally
+    /// between the groups, between <see cref="GROUP_GAP_LEAST"/> and <see cref="GROUP_GAP_MOST"/>; below the least the
+    /// cover gives up its width and stays in the middle
+    /// </summary>
+    private void Regap()
+    {
+        PlayerParts parts = this._parts;
+        int gaps = 3 + (parts.Wings is null ? 0 : 1) + (parts.Volume is null ? 0 : 1);
+        double fixedHeight = this._column.Height - gaps * this._gap;
+        double free = this.Height - this._face.Padding.VerticalThickness - this._top.Height - (this.Width - this._face.Padding.HorizontalThickness) - fixedHeight;
+        double gap = Math.Clamp(free / gaps, GROUP_GAP_LEAST, GROUP_GAP_MOST);
+
+        if (this._serverless || this._wide != false || this._column.Height <= 0 || this._top.Height <= 0 || Math.Abs(gap - this._gap) < 0.5)
+            return;
+        this._gap = gap;
+        this.Space();
     }
 
     /// <summary>
@@ -531,6 +573,7 @@ public sealed class PlayerLayout : Grid
         }
         if (this._wide == true && this.Height > 0)
             this._face.ColumnDefinitions[0].Width = Math.Max(0, this.Height - this._face.Padding.VerticalThickness);
+        this.Regap();
     }
 
     /// <summary>
