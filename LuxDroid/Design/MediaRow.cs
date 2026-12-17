@@ -16,7 +16,8 @@ namespace LuxDroid.Design;
 /// the arrow of a row that opens a page, the bin of an editable list and «…». A track row is 50 dp tall: the number
 /// in <c>type.mono</c> in a column of 20 dp aligned to the right, the title in <c>type.body</c>, then the same end.
 /// The row that plays has its title heavier and a thread of light under it, from the text to the end; a track row
-/// shows the mark chip in place of its number. The chosen row of a master, whose page stands in the detail, has the
+/// shows the mark chip in place of its number. Given the time played, the row that plays shows it in <c>text.1</c>
+/// before its duration, as «1:42 / 3:47», moving on while the row is on the screen. The chosen row of a master, whose page stands in the detail, has the
 /// thread of light alone. A heading shows only its label, 16 dp under the row before and 4 dp
 /// over the next. Texts stay on one line, cut at the end.
 /// </summary>
@@ -48,6 +49,11 @@ public sealed class MediaRowView : FrameLayout
     /// The share of the light at full strength before it fades out at the end
     /// </summary>
     private const float LIGHT_SOLID = 0.7f;
+
+    /// <summary>
+    /// The time between two readings of the time played, in milliseconds
+    /// </summary>
+    private const long ELAPSED_TICK = 500;
 
     /// <summary>
     /// The title of a track row: <c>type.body</c>, 600 while it plays
@@ -124,9 +130,24 @@ public sealed class MediaRowView : FrameLayout
     private readonly Paint _light;
 
     /// <summary>
+    /// Shows the time played again while the row is on the screen
+    /// </summary>
+    private readonly Java.Lang.Runnable _tick;
+
+    /// <summary>
     /// What a tap on the row does
     /// </summary>
     private Action? _tapped;
+
+    /// <summary>
+    /// The duration at the end; null for none
+    /// </summary>
+    private string? _total;
+
+    /// <summary>
+    /// Reads the time played of the row that plays; null for a row without it
+    /// </summary>
+    private Func<string>? _elapsed;
 
     /// <summary>
     /// What the bin does; null for a row without it
@@ -173,6 +194,13 @@ public sealed class MediaRowView : FrameLayout
 
         this.SetWillNotDraw(false);
         LuxPaint.Glowing(this);
+        this._tick = new Java.Lang.Runnable(() =>
+        {
+            if (this._elapsed is null)
+                return;
+            this.ShowDatum();
+            this.PostDelayed(this._tick!, ELAPSED_TICK);
+        });
         this._light = LuxPaint.Thread(context, Palette.Accent);
         this._light.StrokeCap = Paint.Cap.Butt;
 
@@ -246,6 +274,8 @@ public sealed class MediaRowView : FrameLayout
         this._row.Visibility = ViewStates.Gone;
         this._current = false;
         this._chosen = false;
+        this._elapsed = null;
+        this.RemoveCallbacks(this._tick);
         this.Invalidate();
     }
 
@@ -258,7 +288,8 @@ public sealed class MediaRowView : FrameLayout
     /// <param name="opens">The row opens a page: it shows the arrow</param>
     /// <param name="current">The row plays</param>
     /// <param name="chosen">The row is the chosen one of a master</param>
-    public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool chosen)
+    /// <param name="elapsed">Reads the time played, shown before the datum; null for none</param>
+    public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool chosen, Func<string>? elapsed)
     {
         Context context = this.Context!;
 
@@ -271,8 +302,13 @@ public sealed class MediaRowView : FrameLayout
         this._title.SetTextColor(Natives.Native(Palette.Text1));
         this._subtitle.Text = subtitle;
         this._subtitle.Visibility = string.IsNullOrEmpty(subtitle) ? ViewStates.Gone : ViewStates.Visible;
-        this._datum.Text = datum;
+        this._total = datum;
+        this._elapsed = datum is null ? null : elapsed;
+        this.ShowDatum();
         this._datum.Visibility = datum is null ? ViewStates.Gone : ViewStates.Visible;
+        this.RemoveCallbacks(this._tick);
+        if (this._elapsed is not null)
+            this.PostDelayed(this._tick, ELAPSED_TICK);
         this._chevron.Visibility = opens ? ViewStates.Visible : ViewStates.Gone;
         this._number.Visibility = current ? ViewStates.Invisible : ViewStates.Visible;
         this._mark.Visibility = this._track && current ? ViewStates.Visible : ViewStates.Gone;
@@ -294,7 +330,46 @@ public sealed class MediaRowView : FrameLayout
 
     #endregion
 
+    #region Private methods
+
+    /// <summary>
+    /// Shows the datum at the end: the duration, after the time played in <c>text.1</c> while there is one
+    /// </summary>
+    private void ShowDatum()
+    {
+        string elapsed;
+        Android.Text.SpannableString text;
+
+        if (this._elapsed is null)
+        {
+            this._datum.Text = this._total;
+            return;
+        }
+
+        elapsed = this._elapsed();
+        text = new Android.Text.SpannableString($"{elapsed} / {this._total}");
+        text.SetSpan(new Android.Text.Style.ForegroundColorSpan(Natives.Native(Palette.Text1)), 0, elapsed.Length, Android.Text.SpanTypes.ExclusiveExclusive);
+        this._datum.TextFormatted = text;
+    }
+
+    #endregion
+
     #region Protected methods
+
+    /// <inheritdoc />
+    protected override void OnAttachedToWindow()
+    {
+        base.OnAttachedToWindow();
+        if (this._elapsed is not null)
+            this.PostDelayed(this._tick, ELAPSED_TICK);
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromWindow()
+    {
+        this.RemoveCallbacks(this._tick);
+        base.OnDetachedFromWindow();
+    }
 
     /// <inheritdoc />
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)

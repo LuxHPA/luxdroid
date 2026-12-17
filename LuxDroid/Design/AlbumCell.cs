@@ -9,8 +9,8 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// An album cell of a grid: the square cover as wide as the cell, the title under it and the artist in
-/// <c>type.secondary</c>. The chosen cell of a master, whose page stands in the detail, has a light 3 dp thick at the
-/// base of its cover. A tap and a long press do what the cell is given.
+/// <c>type.secondary</c>. The cell of the album that plays, and the chosen cell of a master, whose page stands in the
+/// detail, have a light 3 dp thick at the base of their cover. A tap and a long press do what the cell is given.
 /// </summary>
 public sealed class AlbumCellView : LinearLayout
 {
@@ -27,7 +27,7 @@ public sealed class AlbumCellView : LinearLayout
     private static readonly LuxTypeStyle TITLE = new LuxTypeStyle("cell.title", LuxFontFamily.Sans, 14, 19, 550);
 
     /// <summary>
-    /// The thickness of the light under the cover of the chosen cell
+    /// The thickness of the light under the cover of a lit cell
     /// </summary>
     private const double LIGHT = 3;
 
@@ -51,14 +51,14 @@ public sealed class AlbumCellView : LinearLayout
     private readonly TextView _artist;
 
     /// <summary>
-    /// The light under the cover of the chosen cell
+    /// The light under the cover of a lit cell
     /// </summary>
     private readonly Android.Graphics.Paint _light;
 
     /// <summary>
-    /// The cell is the chosen one of a master
+    /// The cell is lit: its album plays, or it is the chosen one of a master
     /// </summary>
-    private bool _chosen;
+    private bool _lit;
 
     /// <summary>
     /// What a tap does
@@ -114,12 +114,12 @@ public sealed class AlbumCellView : LinearLayout
     /// <param name="artist">The artist; null for none</param>
     /// <param name="imageKey">The key of the cover; null for none</param>
     /// <param name="icon">The icon of the placeholder of the cover</param>
-    /// <param name="chosen">The cell is the chosen one of a master</param>
+    /// <param name="lit">The cell is lit: its album plays, or it is the chosen one of a master</param>
     /// <param name="tapped">What a tap does</param>
     /// <param name="longPressed">What a long press does; null for nothing</param>
-    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, bool chosen, Action tapped, Action? longPressed)
+    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, bool lit, Action tapped, Action? longPressed)
     {
-        this._chosen = chosen;
+        this._lit = lit;
         this.Invalidate();
         this._tapped = tapped;
         this._longPressed = longPressed;
@@ -154,7 +154,7 @@ public sealed class AlbumCellView : LinearLayout
         float y;
 
         base.DispatchDraw(canvas);
-        if (!this._chosen)
+        if (!this._lit)
             return;
 
         y = this._cover.Bottom + this._light.StrokeWidth / 2f;

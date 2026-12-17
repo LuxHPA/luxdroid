@@ -164,6 +164,7 @@ public sealed class MusicNavigator
             Opens = true,
             Open = () => this.OpenAlbumAsync(album.Ref, this.Header(album)),
             Actions = actions,
+            Plays = now => now.AlbumRef == album.Ref,
         };
     }
 
@@ -187,6 +188,7 @@ public sealed class MusicNavigator
             Trailing = track.Duration.HasValue ? Formats.TrackTime(track.Duration.Value) : null,
             Open = play ?? (() => this._commands.PlayAsync(track.Ref, ItemAction.PlayNow)),
             Actions = actions,
+            Plays = string.IsNullOrEmpty(track.Ref) ? null : now => now.Ref == track.Ref,
         };
     }
 

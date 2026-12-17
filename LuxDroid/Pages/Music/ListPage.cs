@@ -77,6 +77,16 @@ public sealed class ListPage : AppPage, IReloadable
     private readonly ILogger<ListPage> _logger;
 
     /// <summary>
+    /// LuxDSP as the phone sees it, with the track of its player
+    /// </summary>
+    private readonly PhoneServer _server;
+
+    /// <summary>
+    /// Reads the time played of the track of the player, for the row that plays
+    /// </summary>
+    private readonly Func<string> _elapsed;
+
+    /// <summary>
     /// The rows read
     /// </summary>
     private readonly ObservableCollection<MediaItem> _items = new ObservableCollection<MediaItem>();
@@ -189,6 +199,9 @@ public sealed class ListPage : AppPage, IReloadable
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._images = services.GetRequiredService<MusicServerImages>();
         this._logger = services.GetRequiredService<ILogger<ListPage>>();
+        this._server = services.GetRequiredService<PhoneServer>();
+        PhoneStatus status = services.GetRequiredService<PhoneStatus>();
+        this._elapsed = () => Formats.TrackTime(status.TrackPosition);
         this._status = new ListStatus(this._texts["common.retry"], this.Reload);
         this._list = this.BuildList(move, albums);
         // A grid takes the whole width, the rows stand in the column of lists
@@ -249,7 +262,56 @@ public sealed class ListPage : AppPage, IReloadable
 
     #endregion
 
+    #region Protected methods
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The rows follow the track of the player while the page shows
+    /// </remarks>
+    protected override void OnShown()
+    {
+        this._server.NowPlayingChanged += this.Mark;
+        this.Mark();
+    }
+
+    /// <inheritdoc />
+    protected override void OnHidden()
+    {
+        this._server.NowPlayingChanged -= this.Mark;
+    }
+
+    #endregion
+
     #region Private methods
+
+    /// <summary>
+    /// Marks the rows of the track of the player, and of its album, as the rows that play
+    /// </summary>
+    private void Mark()
+    {
+        CurrentTrack? now = this._server.NowPlaying?.NowPlaying;
+
+        for (int index = 0; index < this._items.Count; index++)
+        {
+            MediaItem marked = this.Marked(this._items[index], now);
+            if (!ReferenceEquals(marked, this._items[index]))
+                this._items[index] = marked;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="item"/> marked as the row that plays when the track of the player is it, or is on it, with the
+    /// time played; unmarked otherwise
+    /// </summary>
+    /// <param name="item">The item</param>
+    /// <param name="now">The track of the player; null for none</param>
+    /// <returns><paramref name="item"/> itself when its mark stays</returns>
+    private MediaItem Marked(MediaItem item, CurrentTrack? now)
+    {
+        bool current = now is not null && item.Plays?.Invoke(now) == true;
+
+        return current == item.Current ? item : item with { Current = current, Elapsed = current ? this._elapsed : null };
+    }
 
     /// <summary>
     /// The list of the rows: it reads the next rows near its end and, after a jump to a letter, the rows before near
@@ -435,8 +497,10 @@ public sealed class ListPage : AppPage, IReloadable
             this.ShowHeader(page.Header);
             this.Header.Title = page.Header.Title;
         }
+        CurrentTrack? now = this._server.NowPlaying?.NowPlaying;
+
         foreach (MediaItem item in page.Items)
-            this._items.Add(this.Choosable(item));
+            this._items.Add(this.Marked(this.Choosable(item), now));
         this._more = this._first + this._items.Count < page.Total && page.Items.Count > 0;
         if (this._items.Count > 0)
             this._status.Message = null;
@@ -469,8 +533,10 @@ public sealed class ListPage : AppPage, IReloadable
             if (token.IsCancellationRequested)
                 return;
 
+            CurrentTrack? now = this._server.NowPlaying?.NowPlaying;
+
             for (int index = 0; index < page.Items.Count; index++)
-                this._items.Insert(index, this.Choosable(page.Items[index]));
+                this._items.Insert(index, this.Marked(this.Choosable(page.Items[index]), now));
             this._first = from;
             this._earlier = false;
         }
@@ -500,23 +566,21 @@ public sealed class ListPage : AppPage, IReloadable
     private MediaItem Choosable(MediaItem item)
     {
         Func<Task>? open = item.Open;
-        MediaItem shown = item;
+        Func<Task>? choose = null;
 
         if (!this.Master || open is null)
             return item;
 
-        shown = item with
+        // The row is found by its own tap, which the mark of the row that plays keeps
+        choose = () => this.ChooseAsync(open, chosen =>
         {
-            Open = () => this.ChooseAsync(open, chosen =>
+            for (int index = 0; index < this._items.Count; index++)
             {
-                int index = this._items.IndexOf(shown);
-                if (index < 0 || shown.Chosen == chosen)
-                    return;
-                shown = shown with { Chosen = chosen };
-                this._items[index] = shown;
-            }),
-        };
-        return shown;
+                if (ReferenceEquals(this._items[index].Open, choose) && this._items[index].Chosen != chosen)
+                    this._items[index] = this._items[index] with { Chosen = chosen };
+            }
+        });
+        return item with { Open = choose };
     }
 
     /// <summary>

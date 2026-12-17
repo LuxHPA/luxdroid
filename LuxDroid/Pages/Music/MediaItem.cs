@@ -1,4 +1,5 @@
 using LuxDroid.Design;
+using LuxDroid.Server;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
@@ -45,6 +46,17 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     /// The current item, highlighted
     /// </summary>
     public bool Current { get; init; }
+
+    /// <summary>
+    /// Tells whether the track of the player is the item, or is on it, as the album of a track; null for an item the
+    /// player does not mark
+    /// </summary>
+    public Func<CurrentTrack, bool>? Plays { get; init; }
+
+    /// <summary>
+    /// The time played of the current item, shown before its duration; null for none
+    /// </summary>
+    public Func<string>? Elapsed { get; init; }
 
     /// <summary>
     /// The item of a master whose page stands in the detail, marked with the thread of light
