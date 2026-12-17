@@ -56,6 +56,9 @@ public abstract class Toggle : NativeView
     {
         this._view = this.Create(context.Context!);
         this._view.Checked = this._on;
+        // Clickable and focusable, so that a tap on the button toggles it
+        this._view.Clickable = true;
+        this._view.Focusable = true;
         this._view.CheckedChange += (_, change) =>
         {
             if (change.IsChecked != this._on)
