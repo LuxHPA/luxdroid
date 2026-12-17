@@ -9,6 +9,7 @@ using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Player;
 
@@ -93,6 +94,17 @@ public sealed class PlayerView : ContentView
     private readonly Wings? _wings;
 
     /// <summary>
+    /// At home, the address of LuxDSP and the buttons that try again and open its settings, while it is out of reach;
+    /// null in the player
+    /// </summary>
+    private readonly VerticalStackLayout? _remedy;
+
+    /// <summary>
+    /// At home, the address of LuxDSP, in <c>type.mono</c>
+    /// </summary>
+    private readonly Label _address = new Label().Typed(LuxType.Mono).Themed(Label.TextColorProperty, Palette.Text2);
+
+    /// <summary>
     /// The line of the signal path
     /// </summary>
     private readonly SignalLine _signal;
@@ -167,6 +179,22 @@ public sealed class PlayerView : ContentView
                 this._server.Current?.Player.State == PlayState.Playing ? new PlayerCommand.Pause() : new PlayerCommand.Play()));
             this._wings.Seeked += position => this.Send(new PlayerCommand.Seek(position));
         }
+        else
+        {
+            LuxDroid.Settings.AppSettingsStore settings = services.GetRequiredService<LuxDroid.Settings.AppSettingsStore>();
+            LuxDroid.Design.Button retry = new LuxDroid.Design.Button(this._texts["common.retry"]) { Icon = LuxIcons.Retry };
+            LuxDroid.Design.Button open = new LuxDroid.Design.Button(this._texts["tabs.settings"]) { Ghost = true };
+
+            // At home the wings stand dead while LuxDSP is out of reach, with its address, a new attempt and its settings
+            this._wings = new Wings(() => { });
+            this._wings.Show(new WingsTrack(FootState.Unreachable));
+            retry.Clicked += (_, _) => this._server.Wake();
+            open.Clicked += (_, _) => _ = TabsPage.Shown.OpenAsync(services.GetRequiredService<Settings.SourcePage>());
+            this._address.Text = settings.Source.Server?.Authority;
+            this._remedy = new VerticalStackLayout { Spacing = LuxSpace.Space28 };
+            this._remedy.Add(this._address);
+            this._remedy.Add(new ActionRow(retry, open));
+        }
         this._signal = new SignalLine(() => SignalPathSheet.Show(services), tag: this._serverless);
         this._shuffle = new IconButton(LuxIcons.Shuffle, this._texts["car.shuffleOff"], () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true)));
         this._previous = new IconButton(LuxIcons.Previous, this._texts["player.previous"], () => this.Send(new PlayerCommand.Previous())) { Main = true };
@@ -185,7 +213,7 @@ public sealed class PlayerView : ContentView
             services.GetRequiredService<ILogger<PhoneVolume>>());
 
         this._layout = new PlayerLayout(this._serverless
-            ? new PlayerParts(this._cover, this._signal)
+            ? new PlayerParts(this._cover, this._signal, this._wings, Remedy: this._remedy)
             : new PlayerParts(
                 this._cover, this._signal, this._wings,
                 Close: new IconButton(LuxIcons.ClosePlayer, this._texts["player.close"], close!),
@@ -297,6 +325,7 @@ public sealed class PlayerView : ContentView
         {
             problem = this._status.Problem;
             this._cover.Key = null;
+            this._layout.Dead = problem == PhoneProblem.Unreachable;
             this._layout.Show(this._status.Cause ?? string.Empty, problem switch
             {
                 PhoneProblem.Connecting => PlayerCause.Waiting,

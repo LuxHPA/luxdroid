@@ -324,6 +324,29 @@ public sealed class PhoneServer
     }
 
     /// <summary>
+    /// LuxDSP may be reachable now: an unreachable one, or one that waited for the local network now granted, is tried
+    /// again at once, an open hub reads the state again; the player that waited for the local network checks the wait
+    /// again
+    /// </summary>
+    public void Wake()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            if (this.Link == ServerLink.Unreachable
+                || (this.Link == ServerLink.LocalNetworkNeeded
+                    && Android.App.Application.Context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) == Android.Content.PM.Permission.Granted))
+            {
+                this.Restart();
+            }
+            else
+            {
+                this._hub.Wake();
+            }
+            this._host.RecheckLocalNetwork();
+        });
+    }
+
+    /// <summary>
     /// Signs the user in through the proxy; once LuxDSP takes the sign-in, everything opens again on the new session,
     /// the player too when it ended on the refusal of the old one
     /// </summary>
@@ -540,29 +563,6 @@ public sealed class PhoneServer
         this.Raise();
         _ = this._hub.StopAsync();
         this.Start();
-    }
-
-    /// <summary>
-    /// LuxDSP may be reachable now: an unreachable one, or one that waited for the local network now granted, is tried
-    /// again at once, an open hub reads the state again; the player that waited for the local network checks the wait
-    /// again
-    /// </summary>
-    private void Wake()
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            if (this.Link == ServerLink.Unreachable
-                || (this.Link == ServerLink.LocalNetworkNeeded
-                    && Android.App.Application.Context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) == Android.Content.PM.Permission.Granted))
-            {
-                this.Restart();
-            }
-            else
-            {
-                this._hub.Wake();
-            }
-            this._host.RecheckLocalNetwork();
-        });
     }
 
     /// <summary>

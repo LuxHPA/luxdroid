@@ -6,7 +6,7 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The parts of the player that its page builds: the cover, the wings, the line of the signal path and the buttons; at
-/// home without a server only the cover and the line, as a tag
+/// home without a server the cover and the line, as a tag, and for LuxDSP out of reach the dead wings and the remedy
 /// </summary>
 /// <param name="Cover">The cover of the track</param>
 /// <param name="Signal">The line of the signal path</param>
@@ -17,6 +17,8 @@ namespace LuxDroid.Design;
 /// <param name="Transport">Shuffle, previous, next and repeat</param>
 /// <param name="Volume">The row of the volume</param>
 /// <param name="Actions">The queue and LuxDSP</param>
+/// <param name="Remedy">At home, what follows the cause while LuxDSP is out of reach: its address and the buttons that
+/// try again and open its settings</param>
 public sealed record PlayerParts(
     Cover Cover,
     SignalLine Signal,
@@ -26,7 +28,8 @@ public sealed record PlayerParts(
     View? More = null,
     IReadOnlyList<View>? Transport = null,
     View? Volume = null,
-    IReadOnlyList<View>? Actions = null);
+    IReadOnlyList<View>? Actions = null,
+    View? Remedy = null);
 
 /// <summary>
 /// How the player without a server tells why the music tabs cannot work
@@ -123,6 +126,16 @@ public sealed class PlayerLayout : Grid
     /// The room above the player beside the cover, under the bar of the system
     /// </summary>
     private const double WIDE_TOP = 6;
+
+    /// <summary>
+    /// The distance of the cause from the dead wings above it, at home while LuxDSP is out of reach
+    /// </summary>
+    private const double DEAD_TITLE_ABOVE = LuxSpace.Space36;
+
+    /// <summary>
+    /// The distance of the remedy from the cause above it
+    /// </summary>
+    private const double REMEDY_ABOVE = LuxSpace.Space12;
 
     /// <summary>
     /// The room under the player beside the cover, above the bar of the system
@@ -237,6 +250,12 @@ public sealed class PlayerLayout : Grid
     /// The layout is wide; null before the first layout
     /// </summary>
     private bool? _wide;
+
+    /// <summary>
+    /// At home, LuxDSP is out of reach: the dead wings, the cause and the remedy stand in the middle, without the tag
+    /// and the cover
+    /// </summary>
+    private bool _dead;
 
     #endregion
 
@@ -447,7 +466,14 @@ public sealed class PlayerLayout : Grid
         // The top row, or the tag at home, heads the column beside the cover and the page above it
         if (wide)
             this._column.Add(this._serverless ? parts.Signal : this._top);
+        if (this._serverless && parts.Wings is not null)
+            this._column.Add(parts.Wings);
         this._column.Add(this._heading);
+        if (this._serverless && parts.Remedy is not null)
+        {
+            parts.Remedy.Margin = new Thickness(0, REMEDY_ABOVE, 0, 0);
+            this._column.Add(parts.Remedy);
+        }
         if (!this._serverless)
         {
             if (parts.Wings is not null)
@@ -464,7 +490,8 @@ public sealed class PlayerLayout : Grid
         {
             this._face.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)];
             this._face.ColumnSpacing = WIDE_GAP;
-            this._column.VerticalOptions = LayoutOptions.Start;
+            // The player starts at the top beside the cover; at home the cause stands in the middle
+            this._column.VerticalOptions = this._serverless ? LayoutOptions.Center : LayoutOptions.Start;
             this._scroll.Content = this._column;
             this._face.Add(this._cover, 0, 0);
             this._face.Add(this._scroll, 1, 0);
@@ -476,6 +503,37 @@ public sealed class PlayerLayout : Grid
             this._face.Add(this._serverless ? parts.Signal : this._top, 0, 0);
             this._face.Add(this._cover, 0, 1);
             this._face.Add(this._column, 0, 2);
+        }
+        this.Place();
+    }
+
+    /// <summary>
+    /// At home, shows the tag and the cover with the cause under them or beside them, or, while LuxDSP is out of reach,
+    /// the dead wings, the cause and the remedy in the middle of the page
+    /// </summary>
+    private void Place()
+    {
+        PlayerParts parts = this._parts;
+        View holder = this._wide == true ? this._scroll : this._column;
+
+        if (!this._serverless || this._wide is null)
+            return;
+
+        parts.Signal.IsVisible = !this._dead;
+        this._cover.IsVisible = !this._dead;
+        parts.Wings?.IsVisible = this._dead;
+        parts.Remedy?.IsVisible = this._dead;
+        this._heading.Margin = new Thickness(0, this._dead ? DEAD_TITLE_ABOVE : 0, 0, 0);
+        this._title.Largest = this._dead ? LuxType.DisplayMd : LuxType.DisplaySm;
+        if (this._wide == true)
+        {
+            Grid.SetColumn(holder, this._dead ? 0 : 1);
+            Grid.SetColumnSpan(holder, this._dead ? 2 : 1);
+        }
+        else
+        {
+            Grid.SetRow(holder, this._dead ? 1 : 2);
+            this._column.VerticalOptions = this._dead ? LayoutOptions.Center : LayoutOptions.Fill;
         }
     }
 
@@ -554,6 +612,21 @@ public sealed class PlayerLayout : Grid
     #endregion
 
     #region Properties
+
+    /// <summary>
+    /// At home, LuxDSP is out of reach: the dead wings, the cause in <c>display-md</c> on two lines and the remedy take
+    /// the place of the tag and the cover
+    /// </summary>
+    public bool Dead
+    {
+        set
+        {
+            if (value == this._dead)
+                return;
+            this._dead = value;
+            this.Place();
+        }
+    }
 
     /// <summary>
     /// The side in dp of the cover at its largest, upright: the narrow side of the screen within the margins

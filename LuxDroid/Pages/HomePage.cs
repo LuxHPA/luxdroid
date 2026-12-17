@@ -149,11 +149,12 @@ public sealed class HomePage : AppPage, IReloadable
     #region Private methods
 
     /// <summary>
-    /// Shows Home or, while the music tabs cannot work, the player of the phone, and reads the shelves of a music
-    /// server that changed
+    /// Shows Home or, while the music tabs cannot work, the player of the phone, without the title while LuxDSP is out
+    /// of reach, and reads the shelves of a music server that changed
     /// </summary>
     private void Follow()
     {
+        this.Header.IsVisible = this._server.Link != ServerLink.Unreachable;
         if (this._ready != this._server.Ready)
         {
             this._ready = this._server.Ready;
