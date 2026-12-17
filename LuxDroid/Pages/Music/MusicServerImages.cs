@@ -128,7 +128,7 @@ public sealed class MusicServerImages : ICoverSource
             return bitmap;
 
         file = this.File(image);
-        if (!System.IO.File.Exists(file))
+        if (!Cached(file))
             return null;
 
         bitmap = BitmapFactory.DecodeFile(file);
@@ -153,7 +153,7 @@ public sealed class MusicServerImages : ICoverSource
             return bitmap;
 
         file = this.File(image);
-        if (!System.IO.File.Exists(file))
+        if (!Cached(file))
         {
             if (!this._readings.TryGetValue(image, out Task<bool>? reading))
             {
@@ -183,7 +183,7 @@ public sealed class MusicServerImages : ICoverSource
         string file = System.IO.Path.Combine(this._folder, FileName(new AskedImage(key, pixels)));
         string part = $"{file}.{Guid.NewGuid():N}.part";
 
-        if (System.IO.File.Exists(file))
+        if (Cached(file))
             return file;
         try
         {
@@ -218,6 +218,24 @@ public sealed class MusicServerImages : ICoverSource
             this._files[image] = file;
         }
         return file;
+    }
+
+    /// <summary>
+    /// Whether the file of an image holds the image; a file without bytes goes, and the image is read again
+    /// </summary>
+    /// <param name="file">The file of the image</param>
+    /// <returns>Whether the file holds the image</returns>
+    private static bool Cached(string file)
+    {
+        FileInfo info = new FileInfo(file);
+
+        if (!info.Exists)
+            return false;
+        if (info.Length > 0)
+            return true;
+
+        info.Delete();
+        return false;
     }
 
     /// <summary>

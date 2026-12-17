@@ -472,17 +472,22 @@ public sealed class LuxDspClient
 
     /// <summary>
     /// Writes an image of the music server into <paramref name="file"/> on the side of Java, so that its bytes never
-    /// pass through .NET; it returns once the file is written
+    /// pass through .NET; it returns once the file holds the whole image: at least one byte, and as many as the answer
+    /// declares when it declares them
     /// </summary>
     /// <param name="key">The key of the image</param>
     /// <param name="pixels">The side in pixels of the square the image is scaled to fit</param>
     /// <param name="file">The file, replaced when it exists</param>
+    /// <exception cref="IOException">LuxDSP does not give the image, or gives it empty or cut</exception>
     public void WriteImage(string key, int pixels, string file)
     {
         using Java.Net.HttpURLConnection connection = this.OpenImage(key, pixels);
         using Stream image = connection.InputStream!;
+        long declared = connection.ContentLengthLong;
+        long written = Java.Nio.FileNio.Files.Copy(image, Java.Nio.FileNio.Paths.Get(file)!, Java.Nio.FileNio.StandardCopyOption.ReplaceExisting!);
 
-        Java.Nio.FileNio.Files.Copy(image, Java.Nio.FileNio.Paths.Get(file)!, Java.Nio.FileNio.StandardCopyOption.ReplaceExisting!);
+        if (written == 0 || (declared >= 0 && written != declared))
+            throw new IOException($"image {key}: {written} bytes of {declared}");
     }
 
     /// <summary>
