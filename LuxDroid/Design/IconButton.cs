@@ -26,7 +26,7 @@ public sealed class IconButton : ImageButton
     #region Constructor
 
     /// <summary>
-    /// Creates the button, as large as the touch area: the icon 22, the states drawn on 40
+    /// Creates the button, as large as the touch area: the icon <see cref="LuxSizes.Icon"/>, the states drawn on <see cref="LuxSizes.IconButton"/>
     /// </summary>
     /// <param name="icon">The icon</param>
     /// <param name="name">The name, for assistive technologies</param>

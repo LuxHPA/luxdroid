@@ -24,11 +24,6 @@ public sealed class LoadingThreadView : Android.Views.View
     /// </summary>
     private const float STILL_START = 0.22f;
 
-    /// <summary>
-    /// The room of the glow above and below the rule
-    /// </summary>
-    private const double GLOW_REACH = 14;
-
     #endregion
 
     #region Class fields
@@ -86,7 +81,7 @@ public sealed class LoadingThreadView : Android.Views.View
     /// <inheritdoc />
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
     {
-        int height = this.Context!.Px(LuxShape.StrokeLight + (this._glow ? 2 * GLOW_REACH : 0));
+        int height = this.Context!.Px(LuxShape.StrokeLight + (this._glow ? 2 * LuxElevation.Glow.Reach : 0));
 
         this.SetMeasuredDimension(GetDefaultSize(this.SuggestedMinimumWidth, widthMeasureSpec), ResolveSize(height, heightMeasureSpec));
     }

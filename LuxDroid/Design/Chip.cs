@@ -51,16 +51,6 @@ public sealed class ChipView : Android.Views.View
     /// </summary>
     private const float PRESSED_SCALE = 0.94f;
 
-    /// <summary>
-    /// The widest glow of the light, the room it takes around the body
-    /// </summary>
-    private const double GLOW_REACH = 14;
-
-    /// <summary>
-    /// The distance of the focus ring from the body
-    /// </summary>
-    private const double FOCUS_OFFSET = 3;
-
     #endregion
 
     #region Class fields
@@ -127,7 +117,7 @@ public sealed class ChipView : Android.Views.View
     {
         ChipGeometry shape = ChipGeometry.For(side);
 
-        return Math.Max(GLOW_REACH, shape.PinOffset + shape.PinLength + FOCUS_OFFSET + LuxShape.StrokeLight);
+        return Math.Max(LuxElevation.Glow.Reach, shape.PinOffset + shape.PinLength + LuxShape.FocusOffset + LuxShape.StrokeLight);
     }
 
     /// <summary>
@@ -273,7 +263,7 @@ public sealed class ChipView : Android.Views.View
     /// <param name="side">The side of the body, in pixels</param>
     private void DrawFocus(Canvas canvas, Context context, float left, float top, float side)
     {
-        float distance = context.Px(FOCUS_OFFSET + this._shape.PinOffset + this._shape.PinLength);
+        float distance = context.Px(LuxShape.FocusOffset + this._shape.PinOffset + this._shape.PinLength);
         float radius = context.Px(LuxShape.RadiusControl);
         Paint ring = LuxPaint.Thread(context, Palette.Accent);
 

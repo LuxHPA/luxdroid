@@ -159,11 +159,6 @@ public sealed class Button : NativeView
         #region Constants
 
         /// <summary>
-        /// The distance of the focus ring from the face
-        /// </summary>
-        private const double RING_OFFSET = 3;
-
-        /// <summary>
         /// The padding at the sides of the text of a filled button
         /// </summary>
         private const double FILLED_PADDING = 22;
@@ -344,8 +339,8 @@ public sealed class Button : NativeView
             this._face.SetPadding(context.Px(FILLED_PADDING), 0, context.Px(FILLED_PADDING), 0);
 
             ring.SetStroke(context.Px(LuxShape.StrokeLight), Natives.Native(Palette.Accent));
-            ring.SetCornerRadius(context.Px(LuxShape.RadiusControl + RING_OFFSET));
-            focused.AddState([Android.Resource.Attribute.StateFocused], new InsetDrawable(ring, room - context.Px(RING_OFFSET)));
+            ring.SetCornerRadius(context.Px(LuxShape.RadiusControl + LuxShape.FocusOffset));
+            focused.AddState([Android.Resource.Attribute.StateFocused], new InsetDrawable(ring, room - context.Px(LuxShape.FocusOffset)));
             this.Foreground = focused;
             this.SetPadding(room, room, room, room);
 

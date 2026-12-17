@@ -22,12 +22,7 @@ public static class LuxStates
     /// <summary>
     /// The inset of the veil of a control from its bounds, the room of its focus ring
     /// </summary>
-    private const double CONTROL_INSET = 4;
-
-    /// <summary>
-    /// The distance of the focus ring from the veil, in dp
-    /// </summary>
-    private const double FOCUS_OFFSET = 3;
+    private const double CONTROL_INSET = (LuxSizes.TouchMin - LuxSizes.IconButton) / 2;
 
     #endregion
 
@@ -106,7 +101,7 @@ public static class LuxStates
         ring.SetStroke(context.Px(LuxShape.StrokeLight), Natives.Native(Palette.Accent));
         ring.SetCornerRadius(context.Px(LuxShape.RadiusControl));
         states.AddState([Android.Resource.Attribute.StatePressed], new InsetDrawable(veil, pixels));
-        states.AddState([Android.Resource.Attribute.StateFocused], new InsetDrawable(ring, context.Px(Math.Max(0, inset - FOCUS_OFFSET))));
+        states.AddState([Android.Resource.Attribute.StateFocused], new InsetDrawable(ring, context.Px(Math.Max(0, inset - LuxShape.FocusOffset))));
         states.SetEnterFadeDuration(duration);
         states.SetExitFadeDuration(duration);
         view.Foreground = states;
