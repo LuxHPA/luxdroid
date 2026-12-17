@@ -333,7 +333,8 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     /// <summary>
     /// Hides the bar of the tabs and gives the pages the whole window, without the room MAUI keeps for the bar. MAUI puts
     /// that room back as the tabs appear again, as after a modal page, also with the bar hidden: the layout of the pages
-    /// takes it away again each time it changes.
+    /// takes it away again each time it changes. The pager of the pages, there once they are laid out, loses the
+    /// highlight of its focus.
     /// </summary>
     private void HideBar()
     {
@@ -350,6 +351,10 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
 
             this._pages.LayoutChange += (_, _) => this.HideBar();
         }
+        // A key with nothing in focus gives the focus to the pager of the pages, which Android would cover with its grey
+        // highlight: the focus ring belongs to the controls
+        if ((this._pages as Android.Views.ViewGroup)?.GetChildAt(0) is AndroidX.ViewPager2.Widget.ViewPager2 pager && pager.GetChildAt(0) is Android.Views.View rows)
+            rows.DefaultFocusHighlightEnabled = false;
         if (this._pages.LayoutParameters is not Android.Views.ViewGroup.MarginLayoutParams margins || margins.BottomMargin == 0)
             return;
 
