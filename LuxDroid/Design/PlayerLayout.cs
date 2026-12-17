@@ -570,6 +570,10 @@ public sealed class PlayerLayout : Grid
                 ? new Thickness(edges.Bars.Left + SIDE, edges.Bars.Top + WIDE_TOP, edges.Bars.Right + SIDE, edges.Bars.Bottom + WIDE_BOTTOM)
                 : new Thickness(edges.Bars.Left + SIDE, edges.Bars.Top, edges.Bars.Right + SIDE, edges.Bars.Bottom + BOTTOM);
             this._parts.Wings?.Reach = edges.Bars.Right + SIDE;
+            // Beside the cover the column scrolls: the scroll runs to the edge, so that it does not cut the light, and
+            // the column keeps its margin inside it
+            this._scroll.Margin = new Thickness(0, 0, -(edges.Bars.Right + SIDE), 0);
+            this._column.Padding = this._wide == true ? new Thickness(0, 0, edges.Bars.Right + SIDE, 0) : new Thickness(0);
         }
         if (this._wide == true && this.Height > 0)
             this._face.ColumnDefinitions[0].Width = Math.Max(0, this.Height - this._face.Padding.VerticalThickness);
