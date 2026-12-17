@@ -12,15 +12,15 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// A row of a list, as wide as the list. A media row is 64 dp tall: the cover of 48 dp, the title in
-/// <c>type.body-strong</c> and the subtitle in <c>type.secondary</c>, then at the end the datum in <c>type.mono</c>,
-/// the arrow of a row that opens a page, the bin of an editable list and «…». A track row is 50 dp tall: the number
-/// in <c>type.mono</c> in a column of 20 dp aligned to the right, the title in <c>type.body</c>, then the same end.
-/// The row that plays has its title heavier and a thread of light under it, from the text to the end; a track row
-/// shows the mark chip in place of its number. A row already played has its title in <c>type.body</c> and
-/// <c>text.2</c>. Given the time played, the row that plays shows it before its
-/// duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the row is on the screen. The chosen row of a master, whose page stands in the detail, has the
-/// thread of light alone. A heading shows only its label, 16 dp under the row before and 4 dp
-/// over the next. Texts stay on one line, cut at the end.
+/// <c>type.body-strong</c> and the subtitle in <c>type.secondary</c>, then at the end the datum in <c>type.mono</c> and
+/// one control: «…» for a row with actions, the bin before it in an editable list, or the arrow of a row that opens a
+/// page without actions. A track row is 50 dp tall: the number in <c>type.mono</c> in a column of 20 dp aligned to the
+/// right, the title in <c>type.body</c>, then the same end. The row that plays has its title heavier and a thread of
+/// light under it, from the text to the end; a track row shows the mark chip in place of its number. A row already
+/// played has its title in <c>type.body</c> and <c>text.2</c>. Given the time played, the row that plays shows it
+/// before its duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the row is on the screen.
+/// The chosen row of a master, whose page stands in the detail, has the thread of light alone. A heading shows only
+/// its label, 16 dp under the row before and 4 dp over the next. Texts stay on one line, cut at the end.
 /// </summary>
 public sealed class MediaRowView : FrameLayout
 {
@@ -286,7 +286,8 @@ public sealed class MediaRowView : FrameLayout
     /// <param name="title">The title</param>
     /// <param name="subtitle">The line under the title; null for none</param>
     /// <param name="datum">The datum at the end, as the duration; null for none</param>
-    /// <param name="opens">The row opens a page: it shows the arrow</param>
+    /// <param name="opens">The row opens a page: it shows the arrow, without «…» and the bin, which
+    /// <see cref="More"/> and <see cref="Removed"/> set before</param>
     /// <param name="current">The row plays</param>
     /// <param name="played">The row was already played</param>
     /// <param name="chosen">The row is the chosen one of a master</param>
@@ -311,7 +312,8 @@ public sealed class MediaRowView : FrameLayout
         this.RemoveCallbacks(this._tick);
         if (this._elapsed is not null)
             this.PostDelayed(this._tick, ELAPSED_TICK);
-        this._chevron.Visibility = opens ? ViewStates.Visible : ViewStates.Gone;
+        // The arrow is the end control of a row that opens a page and has no other one
+        this._chevron.Visibility = opens && this._moreTapped is null && this._removed is null ? ViewStates.Visible : ViewStates.Gone;
         this._number.Visibility = current ? ViewStates.Invisible : ViewStates.Visible;
         this._mark.Visibility = this._track && current ? ViewStates.Visible : ViewStates.Gone;
         this._row.SetMinimumHeight(context.Px(this._track ? LuxSizes.RowTrack : LuxSizes.RowMedia));
