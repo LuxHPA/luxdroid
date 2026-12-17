@@ -1,4 +1,5 @@
 using Android.Graphics.Drawables;
+using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Design;
@@ -7,7 +8,9 @@ namespace LuxDroid.Design;
 /// What a page shows: its header and its body, inside the margins of the frame (<c>content.left</c> and
 /// <c>content.right</c> of the class of the window, past the bars of the system and the display cutout), from under the
 /// status bar down to the room of the foot, or to 12 above the keyboard, which covers the frame. A page or a pane hosts
-/// it as it is. Over the top of the body, once it is scrolled, a fade of <c>surface.bg</c> 24 high; over its bottom,
+/// it as it is: in a pane of a <see cref="PaneHost"/> the side towards the other pane keeps its half of the room between
+/// them. On a portrait tablet lists and forms stand in a column at most 640 wide, from the left; a wide body, as a grid
+/// or the shelves, takes the whole width. Over the top of the body, once it is scrolled, a fade of <c>surface.bg</c> 24 high; over its bottom,
 /// above the foot, a fade 40 high. Without a header the content takes the whole room between the bars of the system,
 /// for the pages that draw their own frame. The content keeps clear of the bars by itself, from the insets
 /// of the window as they are when it lays out: the safe area of MAUI reaches a page pushed only after its first frames,
@@ -31,6 +34,11 @@ public sealed class PageContent : Grid
     /// The distance of the end of the content from the keyboard
     /// </summary>
     private const double KEYBOARD_GAP = LuxSpace.Space12;
+
+    /// <summary>
+    /// The widest column of lists and forms on a portrait tablet
+    /// </summary>
+    private const double COLUMN_WIDTH = 640;
 
     #endregion
 
@@ -70,6 +78,21 @@ public sealed class PageContent : Grid
     /// The body reaches the right edge of the window
     /// </summary>
     private bool _bodyToEdge;
+
+    /// <summary>
+    /// The body takes the whole width of the content on every window
+    /// </summary>
+    private bool _wide;
+
+    /// <summary>
+    /// The room the content takes
+    /// </summary>
+    private PanePart _pane;
+
+    /// <summary>
+    /// The width the content was last measured in; 0 before
+    /// </summary>
+    private double _width;
 
     #endregion
 
@@ -145,6 +168,8 @@ public sealed class PageContent : Grid
     /// </remarks>
     protected override Size MeasureOverride(double widthConstraint, double heightConstraint)
     {
+        if (double.IsFinite(widthConstraint))
+            this._width = widthConstraint;
         this.Fit();
         return base.MeasureOverride(widthConstraint, heightConstraint);
     }
@@ -198,7 +223,12 @@ public sealed class PageContent : Grid
     private void Fit()
     {
         WindowCover? edges = WindowEdges.Read();
+        LuxFrame frame;
         double bottom;
+        double left;
+        double right;
+        double start;
+        double end;
 
         if (edges is null)
             return;
@@ -212,9 +242,16 @@ public sealed class PageContent : Grid
         // The class of the window from its size now, together with the bars: rows laid out once with the margins of the
         // class before stay narrower than their list
         this._metrics.Refresh();
-        bottom = edges.Keyboard > 0 ? edges.Keyboard + KEYBOARD_GAP : LFrame.Reserved(edges, this._metrics.Frame);
-        this.Padding = new Thickness(edges.Bars.Left, edges.Bars.Top, edges.Bars.Right, bottom);
-        this._sides = new Thickness(this._metrics.Frame.ContentLeft, 0, this._metrics.Frame.ContentRight, 0);
+        frame = this._metrics.Frame;
+        bottom = edges.Keyboard > 0 ? edges.Keyboard + KEYBOARD_GAP : LFrame.Reserved(edges, frame);
+        left = this._pane == PanePart.Detail ? 0 : edges.Bars.Left;
+        right = this._pane == PanePart.Master ? 0 : edges.Bars.Right;
+        start = this._pane == PanePart.Detail ? PaneHost.HALF_GAP : frame.ContentLeft;
+        end = this._pane == PanePart.Master ? PaneHost.HALF_GAP : frame.ContentRight;
+        if (this._pane == PanePart.Whole && !this._wide && !this._bodyToEdge && this._metrics.Class == WindowClass.TabletPortrait)
+            end = Math.Max(end, this._width - left - right - start - COLUMN_WIDTH);
+        this.Padding = new Thickness(left, edges.Bars.Top, right, bottom);
+        this._sides = new Thickness(start, 0, end, 0);
         this._header.Margin = this._sides;
         this._fade.Margin = this.BodyMargin;
         this._bottomFade.Margin = this.BodyMargin;
@@ -239,6 +276,32 @@ public sealed class PageContent : Grid
             this._body?.Margin = this.BodyMargin;
             this._fade.Margin = this.BodyMargin;
             this._bottomFade.Margin = this.BodyMargin;
+        }
+    }
+
+    /// <summary>
+    /// The body takes the whole width of the content on every window, as a grid or the shelves; false keeps it in the
+    /// column of lists and forms of a portrait tablet
+    /// </summary>
+    public bool Wide
+    {
+        set
+        {
+            this._wide = value;
+            this.Fit();
+        }
+    }
+
+    /// <summary>
+    /// The room the content takes: the whole content, or a pane of a <see cref="PaneHost"/>
+    /// </summary>
+    public PanePart Pane
+    {
+        get => this._pane;
+        set
+        {
+            this._pane = value;
+            this.Fit();
         }
     }
 

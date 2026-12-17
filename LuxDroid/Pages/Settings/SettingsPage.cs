@@ -110,7 +110,7 @@ public sealed class SettingsPage : AppPage
     /// <param name="services">The services of the app, which create the pages of the rows</param>
     public SettingsPage(
         IStringLocalizer<AppTexts> texts, AppSettingsStore settings, LuxDroidHost host, PhoneServer server, IServiceProvider services)
-        : base(texts["settings.title"], false)
+        : base(texts["settings.title"], false, master: true)
     {
         this._texts = texts;
         this._settings = settings;
@@ -161,9 +161,9 @@ public sealed class SettingsPage : AppPage
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnAppearing()
+    protected override void OnShown()
     {
-        base.OnAppearing();
+        base.OnShown();
         this._host.StateChanged += this.OnChanged;
         this._host.OutputsChanged += this.OnChanged;
         this._server.Changed += this.Show;
@@ -171,9 +171,9 @@ public sealed class SettingsPage : AppPage
     }
 
     /// <inheritdoc />
-    protected override void OnDisappearing()
+    protected override void OnHidden()
     {
-        base.OnDisappearing();
+        base.OnHidden();
         this._host.StateChanged -= this.OnChanged;
         this._host.OutputsChanged -= this.OnChanged;
         this._server.Changed -= this.Show;
@@ -184,15 +184,18 @@ public sealed class SettingsPage : AppPage
     #region Private methods
 
     /// <summary>
-    /// A row that opens the page <typeparamref name="TPage"/>
+    /// A row that opens the page <typeparamref name="TPage"/>, marked as chosen while its page stands in the detail
     /// </summary>
     /// <typeparam name="TPage">The page</typeparam>
     /// <param name="title">The title of the row</param>
     /// <param name="services">The services of the app, which create the page</param>
     /// <returns>The row</returns>
-    private SettingsRow Opens<TPage>(string title, IServiceProvider services) where TPage : Page
+    private SettingsRow Opens<TPage>(string title, IServiceProvider services) where TPage : AppPage
     {
-        return new SettingsRow(title, () => this.Navigation.PushAsync(services.GetRequiredService<TPage>()));
+        SettingsRow? row = null;
+
+        row = new SettingsRow(title, () => this.ChooseAsync(() => TabsPage.Shown.OpenAsync(services.GetRequiredService<TPage>()), chosen => row!.Chosen = chosen));
+        return row;
     }
 
     /// <summary>

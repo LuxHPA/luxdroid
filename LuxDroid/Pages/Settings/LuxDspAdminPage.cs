@@ -198,11 +198,11 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// Gives the WebView the session of the app, checked first, and loads the pages of the LuxDSP of the settings when
     /// they are not those loaded
     /// </remarks>
-    protected override async void OnAppearing()
+    protected override async void OnShown()
     {
         Uri address = this._settings.Source.Server!;
 
-        base.OnAppearing();
+        base.OnShown();
         // A LuxDSP that does not answer soon, or a check that fails, gets the pages loaded on the cookies as they are
         using (CancellationTokenSource check = new CancellationTokenSource(s_checkTimeout))
         {

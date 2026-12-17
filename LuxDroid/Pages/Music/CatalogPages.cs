@@ -72,7 +72,7 @@ public sealed class CatalogPages
     /// <returns>A task that completes once the page opened</returns>
     public Task OpenServicesAsync()
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, this._texts["player.roots.services"], async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts["player.roots.services"], async (offset, count, _, token) =>
         {
             Page<Service> page = await this._client.BrowseAsync(this._commands.PlayerId, "services", null, offset, count, ServerJsonContext.Default.PageService, token);
             List<MediaItem> rows = new List<MediaItem>(page.Items.Count);
@@ -102,7 +102,7 @@ public sealed class CatalogPages
     {
         string playerId = this._commands.PlayerId;
 
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, title, async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, token) =>
         {
             // The favorites are a plain page of items, a service or the radio a detail that holds one
             Page<CatalogItem> page = path == "favorites"
@@ -123,7 +123,7 @@ public sealed class CatalogPages
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenFolderAsync(CatalogItem folder)
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, folder.Title, async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, folder.Title, async (offset, count, _, token) =>
         {
             CatalogFolder page = await this._client.BrowseAsync(this._commands.PlayerId, $"folders/{Uri.EscapeDataString(folder.Ref)}", null, offset, count, ServerJsonContext.Default.CatalogFolder, token);
             return new MediaPage(page.Items.Items.Select(this.Row).ToList(), page.Items.Total);

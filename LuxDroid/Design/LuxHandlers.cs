@@ -7,7 +7,7 @@ namespace LuxDroid.Design;
 /// <summary>
 /// The look of the controls of MAUI in every page, set once for the app: a control used in a new page takes it without
 /// code of its own. The mappings run after those of MAUI on the same property, so a later change of size or of
-/// attributes, which MAUI maps again, keeps it.
+/// attributes, which MAUI maps again, keeps it. A list lays its rows out again when it takes another width.
 /// </summary>
 public static class LuxHandlers
 {
@@ -33,6 +33,19 @@ public static class LuxHandlers
                 Typography.Apply(handler.PlatformView, style);
             else
                 Type(handler.PlatformView, label, LuxType.Body);
+        });
+        // The rows on screen keep the width they were laid out in when the list takes another one, after a turn or
+        // between a pane and the whole content: the list lays them out again
+        Microsoft.Maui.Controls.Handlers.Items.CollectionViewHandler.Mapper.AppendToMapping("RowsFollowWidth", (handler, _) =>
+        {
+            AndroidX.RecyclerView.Widget.RecyclerView rows = handler.PlatformView;
+
+            rows.LayoutChange += (_, change) =>
+            {
+                int before = change.OldRight - change.OldLeft;
+                if (before > 0 && before != change.Right - change.Left)
+                    rows.Post(() => rows.GetAdapter()?.NotifyDataSetChanged());
+            };
         });
     }
 

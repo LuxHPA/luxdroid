@@ -215,7 +215,7 @@ public sealed class MusicNavigator
     {
         List<RowAction> actions = this._commands.PlayActions(playlist.Ref, playlist.StartsRadio, !playlist.FromService);
 
-        this._commands.AddPlaylistEdits(actions, playlist, () => (TabsPage.Shown.FrontPage as IReloadable)?.Reload());
+        this._commands.AddPlaylistEdits(actions, playlist, () => TabsPage.Shown.ReloadFront());
         return new MediaItem(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null)
         {
             ImageKey = playlist.ImageKey,
@@ -255,7 +255,7 @@ public sealed class MusicNavigator
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenSearchAsync(string text)
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(
+        return TabsPage.Shown.OpenAsync(new ListPage(
             this._services, this._texts["player.search"], (_, _, searched, token) => this.SearchAsync(searched!, token),
             search: true, text: text));
     }
@@ -268,7 +268,7 @@ public sealed class MusicNavigator
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenArtistAsync(string artistRef, DetailHeader header)
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
             ArtistDetail detail = await this._client.LibraryAsync("artists", artistRef, offset, count, ServerJsonContext.Default.ArtistDetail, token);
             Artist artist = detail.Artist;
@@ -287,7 +287,7 @@ public sealed class MusicNavigator
     {
         DiscHeadings discs = new DiscHeadings();
 
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
             AlbumDetail detail = await this._client.LibraryAsync("albums", albumRef, offset, count, ServerJsonContext.Default.AlbumDetail, token);
             Album album = detail.Album;
@@ -323,7 +323,7 @@ public sealed class MusicNavigator
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenGenreAsync(string genreRef, DetailHeader header)
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
             GenreDetail detail = await this._client.LibraryAsync("genres", genreRef, offset, count, ServerJsonContext.Default.GenreDetail, token);
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(detail.Genre));
@@ -360,7 +360,7 @@ public sealed class MusicNavigator
             return new MediaPage(rows, detail.Tracks.Total, this.Header(playlist));
         }, move: (from, to) => editable ? this._commands.EditPlaylistAsync(playlistRef, new PlaylistEdit.MoveTrack(from, to), () => { }) : Task.CompletedTask,
             header: this.Header(opened));
-        return TabsPage.Shown.TabNavigation.PushAsync(page);
+        return TabsPage.Shown.OpenAsync(page);
     }
 
     /// <summary>
@@ -415,8 +415,8 @@ public sealed class MusicNavigator
 
         this._commands.AddPlaylistEdits(actions, playlist, async () =>
         {
-            await TabsPage.Shown.TabNavigation.PopAsync();
-            (TabsPage.Shown.FrontPage as IReloadable)?.Reload();
+            await TabsPage.Shown.GoBackAsync();
+            TabsPage.Shown.ReloadFront();
         });
         return new DetailHeader(playlist.Name, playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null, playlist.ImageKey, LuxIcons.Playlist,
             this._texts["player.actions.play_now"], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow), actions);

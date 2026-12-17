@@ -236,9 +236,9 @@ public sealed class DiagnosticsPage : AppPage
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnAppearing()
+    protected override void OnShown()
     {
-        base.OnAppearing();
+        base.OnShown();
         this._host.OutputsChanged += this.OnOutputChanged;
         this._settings.Changed += this.OnOutputChanged;
         this.ShowOutput();
@@ -247,9 +247,9 @@ public sealed class DiagnosticsPage : AppPage
     }
 
     /// <inheritdoc />
-    protected override void OnDisappearing()
+    protected override void OnHidden()
     {
-        base.OnDisappearing();
+        base.OnHidden();
         this._host.OutputsChanged -= this.OnOutputChanged;
         this._settings.Changed -= this.OnOutputChanged;
         this._refreshing?.Cancel();

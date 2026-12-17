@@ -113,6 +113,8 @@ public sealed class HomePage : AppPage, IReloadable
         this._logger = services.GetRequiredService<ILogger<HomePage>>();
         this._status = new ListStatus(texts["common.retry"], this.Reload);
         this.Contents.Follow(scroll);
+        // The shelves and the player take the whole width
+        this.Contents.Wide = true;
         grid.Add(scroll, 0, 0);
         grid.Add(this._status, 0, 0);
         this._home = grid;
@@ -136,9 +138,9 @@ public sealed class HomePage : AppPage, IReloadable
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnAppearing()
+    protected override void OnShown()
     {
-        base.OnAppearing();
+        base.OnShown();
         this.Reload();
     }
 

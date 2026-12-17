@@ -379,7 +379,8 @@ public enum SettingsRowEnd
 /// <summary>
 /// A row of the settings, 56 dp high and without dividers: the title in <c>type.body</c>, its value under it in
 /// <c>type.secondary</c> on one line, after a status dot while the value tells a wait, and at the end
-/// <c>chevron-right</c>, <c>external-link</c>, a control of its own or nothing
+/// <c>chevron-right</c>, <c>external-link</c>, a control of its own or nothing. The chosen row of a master, whose page
+/// stands in the detail, has the thread of light under it.
 /// </summary>
 public sealed class SettingsRow : NativeView
 {
@@ -419,6 +420,16 @@ public sealed class SettingsRow : NativeView
     /// The value of Android, once built
     /// </summary>
     private TextView? _valueText;
+
+    /// <summary>
+    /// The row of Android, once built
+    /// </summary>
+    private ChosenLayout? _row;
+
+    /// <summary>
+    /// The row is the chosen one of a master
+    /// </summary>
+    private bool _chosen;
 
     #endregion
 
@@ -462,13 +473,14 @@ public sealed class SettingsRow : NativeView
     protected internal override Android.Views.View Build(IMauiContext context)
     {
         Context android = context.Context!;
-        WideLayout row = new WideLayout(android);
+        ChosenLayout row = new ChosenLayout(android) { Chosen = this._chosen };
         LinearLayout column = new LinearLayout(android) { Orientation = Orientation.Vertical };
         LinearLayout value = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         TextView title = new TextView(android) { Text = this._title };
         int dot = android.Px(LuxShape.NodeSmallSide);
         int gap = android.Px(LuxSpace.Space12);
 
+        LuxPaint.Glowing(row);
         row.SetMinimumHeight(android.Px(LuxSizes.RowSetting));
         row.SetGravity(GravityFlags.CenterVertical);
         row.SetPadding(0, android.Px(LuxSpace.Space8), 0, android.Px(LuxSpace.Space8));
@@ -507,6 +519,7 @@ public sealed class SettingsRow : NativeView
             LuxStates.Row(row);
         }
         this.ShowValue();
+        this._row = row;
         return row;
     }
 
@@ -545,11 +558,76 @@ public sealed class SettingsRow : NativeView
     }
 
     /// <summary>
+    /// The row is the chosen one of a master, with the thread of light under it
+    /// </summary>
+    public bool Chosen
+    {
+        set
+        {
+            this._chosen = value;
+            this._row?.Chosen = value;
+        }
+    }
+
+    /// <summary>
     /// Whether the value tells a wait, after the status dot in <c>warning</c>
     /// </summary>
     public bool Waiting
     {
         set { this._dot.IsVisible = value; }
+    }
+
+    #endregion
+
+    #region Nested classes
+
+    /// <summary>
+    /// The row of Android, with the thread of light under it while chosen
+    /// </summary>
+    /// <param name="context">The context of Android</param>
+    private sealed class ChosenLayout(Context context) : WideLayout(context)
+    {
+        #region Class fields
+
+        /// <summary>
+        /// The thread of light
+        /// </summary>
+        private readonly Android.Graphics.Paint _light = LuxPaint.Thread(context, Palette.Accent);
+
+        /// <summary>
+        /// The row is chosen
+        /// </summary>
+        private bool _chosen;
+
+        #endregion
+
+        #region Protected methods
+
+        /// <inheritdoc />
+        protected override void DispatchDraw(Android.Graphics.Canvas canvas)
+        {
+            base.DispatchDraw(canvas);
+            if (this._chosen)
+                LuxPaint.DrawLight(canvas, this.Context!, this._light, 0, this.Width, this.Height - this._light.StrokeWidth / 2f);
+        }
+
+        #endregion
+
+        #region Properties
+
+        /// <summary>
+        /// The row is chosen, with the thread of light under it
+        /// </summary>
+        public bool Chosen
+        {
+            set
+            {
+                this._chosen = value;
+                this.Invalidate();
+            }
+        }
+
+        #endregion
     }
 
     #endregion

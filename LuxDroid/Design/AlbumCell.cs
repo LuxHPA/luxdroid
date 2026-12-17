@@ -9,7 +9,8 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// An album cell of a grid: the square cover as wide as the cell, the title under it and the artist in
-/// <c>type.secondary</c>. A tap and a long press do what the cell is given.
+/// <c>type.secondary</c>. The chosen cell of a master, whose page stands in the detail, has a light 3 dp thick at the
+/// base of its cover. A tap and a long press do what the cell is given.
 /// </summary>
 public sealed class AlbumCellView : LinearLayout
 {
@@ -24,6 +25,11 @@ public sealed class AlbumCellView : LinearLayout
     /// The title of a cell
     /// </summary>
     private static readonly LuxTypeStyle TITLE = new LuxTypeStyle("cell.title", LuxFontFamily.Sans, 14, 19, 550);
+
+    /// <summary>
+    /// The thickness of the light under the cover of the chosen cell
+    /// </summary>
+    private const double LIGHT = 3;
 
     #endregion
 
@@ -43,6 +49,16 @@ public sealed class AlbumCellView : LinearLayout
     /// The artist
     /// </summary>
     private readonly TextView _artist;
+
+    /// <summary>
+    /// The light under the cover of the chosen cell
+    /// </summary>
+    private readonly Android.Graphics.Paint _light;
+
+    /// <summary>
+    /// The cell is the chosen one of a master
+    /// </summary>
+    private bool _chosen;
 
     /// <summary>
     /// What a tap does
@@ -68,6 +84,11 @@ public sealed class AlbumCellView : LinearLayout
         : base(context)
     {
         this.Orientation = Orientation.Vertical;
+        this.SetWillNotDraw(false);
+        LuxPaint.Glowing(this);
+        this._light = LuxPaint.Thread(context, Palette.Accent);
+        this._light.StrokeWidth = context.Px(LIGHT);
+        this._light.StrokeCap = Android.Graphics.Paint.Cap.Butt;
         this.Clickable = true;
         this.LongClickable = true;
         LuxStates.Row(this);
@@ -93,10 +114,13 @@ public sealed class AlbumCellView : LinearLayout
     /// <param name="artist">The artist; null for none</param>
     /// <param name="imageKey">The key of the cover; null for none</param>
     /// <param name="icon">The icon of the placeholder of the cover</param>
+    /// <param name="chosen">The cell is the chosen one of a master</param>
     /// <param name="tapped">What a tap does</param>
     /// <param name="longPressed">What a long press does; null for nothing</param>
-    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, Action tapped, Action? longPressed)
+    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, bool chosen, Action tapped, Action? longPressed)
     {
+        this._chosen = chosen;
+        this.Invalidate();
         this._tapped = tapped;
         this._longPressed = longPressed;
         this._title.Text = title;
@@ -124,15 +148,42 @@ public sealed class AlbumCellView : LinearLayout
         base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
+    /// <inheritdoc />
+    protected override void DispatchDraw(Android.Graphics.Canvas canvas)
+    {
+        float y;
+
+        base.DispatchDraw(canvas);
+        if (!this._chosen)
+            return;
+
+        y = this._cover.Bottom + this._light.StrokeWidth / 2f;
+        LuxPaint.DrawLight(canvas, this.Context!, this._light, this._cover.Left, this._cover.Right, y);
+    }
+
     #endregion
 }
 
 /// <summary>
 /// The layout of a grid of cells: as many columns as fit cells of at least 150 dp on the phone and 164 on the tablet,
-/// with the gaps of the window class
+/// with the gaps of the window class; a portrait tablet has 4 columns, 5 from a width of 720
 /// </summary>
 public sealed class CellGrid : GridItemsLayout
 {
+    #region Constants
+
+    /// <summary>
+    /// The columns of a portrait tablet
+    /// </summary>
+    private const int TABLET_PORTRAIT_COLUMNS = 4;
+
+    /// <summary>
+    /// The width from which a portrait tablet has one column more
+    /// </summary>
+    private const double TABLET_PORTRAIT_WIDE = 720;
+
+    #endregion
+
     #region Class fields
 
     /// <summary>
@@ -166,7 +217,9 @@ public sealed class CellGrid : GridItemsLayout
         bool tablet = this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape;
         double gap = tablet ? LuxSizes.GridGapXTablet : LuxSizes.GridGapX;
         double cell = tablet ? LuxSizes.GridCellMinTablet : LuxSizes.GridCellMin;
-        int span = Math.Max(1, (int)((width + gap) / (cell + gap)));
+        int span = this._metrics.Class == WindowClass.TabletPortrait
+            ? TABLET_PORTRAIT_COLUMNS + (width >= TABLET_PORTRAIT_WIDE ? 1 : 0)
+            : Math.Max(1, (int)((width + gap) / (cell + gap)));
 
         if (width <= 0)
             return;

@@ -11,7 +11,8 @@ namespace LuxDroid.Design;
 /// The heading of a detail, as an album, an artist, a genre or a playlist: the cover at the left, 148 dp on the phone
 /// and 220 on the tablet, the tapered title in <c>type.display-md</c>, the subtitle in <c>type.secondary</c>, then the
 /// row of the actions: the action chip that plays with its text, and «…» at the end. Under it, the state of the
-/// reading of the list. A new item replaces what it shows in place, so the page keeps its layout.
+/// reading of the list. In the detail pane of a <see cref="PaneHost"/> the cover is 176 and the title and the subtitle
+/// stand beside it, on its base line. A new item replaces what it shows in place, so the page keeps its layout.
 /// </summary>
 public sealed class DetailHeaderView : VerticalStackLayout
 {
@@ -26,6 +27,16 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// The room under the row of the actions
     /// </summary>
     private const double ACTIONS_BOTTOM = 10;
+
+    /// <summary>
+    /// The cover in the detail pane
+    /// </summary>
+    private const double PANE_COVER = 176;
+
+    /// <summary>
+    /// The room between the cover and the title beside it, in the detail pane
+    /// </summary>
+    private const double PANE_TITLE_GAP = 22;
 
     #endregion
 
@@ -56,6 +67,21 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// </summary>
     private readonly ActionRow _actions = new ActionRow();
 
+    /// <summary>
+    /// The cover with the title and the subtitle, under it or beside it
+    /// </summary>
+    private readonly Grid _top = new Grid();
+
+    /// <summary>
+    /// The title and the subtitle
+    /// </summary>
+    private readonly VerticalStackLayout _titles = new VerticalStackLayout();
+
+    /// <summary>
+    /// The title and the subtitle stand beside the cover
+    /// </summary>
+    private bool _beside;
+
     #endregion
 
     #region Constructor
@@ -72,9 +98,11 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._subtitle.LineBreakMode = LineBreakMode.TailTruncation;
         this._subtitle.MaxLines = 1;
-        this.Add(this._cover);
-        this.Add(this._title);
-        this.Add(this._subtitle);
+        this._titles.Add(this._title);
+        this._titles.Add(this._subtitle);
+        this._top.Add(this._cover);
+        this._top.Add(this._titles);
+        this.Add(this._top);
         this.Add(this._actions);
         this.Add(status);
         this.FitCover();
@@ -113,16 +141,32 @@ public sealed class DetailHeaderView : VerticalStackLayout
     #region Private methods
 
     /// <summary>
-    /// Gives the cover the side of the window class in use
+    /// Gives the cover the side of the window class in use, or of the detail pane, and sets the title under the cover
+    /// or beside it
     /// </summary>
     private void FitCover()
     {
-        double side = this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
+        Element? parent = this.Parent;
+        bool beside;
+        double side;
 
-        if (this._cover.WidthRequest == side)
+        while (parent is not null and not PageContent)
+            parent = parent.Parent;
+        beside = parent is PageContent { Pane: PanePart.Detail };
+        side = beside ? PANE_COVER : this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
+
+        if (this._cover.WidthRequest == side && this._beside == beside && this._top.ColumnDefinitions.Count > 0)
             return;
+        this._beside = beside;
         this._cover.WidthRequest = side;
         this._cover.HeightRequest = side;
+        this._top.ColumnDefinitions = beside ? [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)] : [new ColumnDefinition(GridLength.Star)];
+        this._top.RowDefinitions = beside ? [new RowDefinition(GridLength.Auto)] : [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+        Grid.SetColumn(this._titles, beside ? 1 : 0);
+        Grid.SetRow(this._titles, beside ? 0 : 1);
+        this._titles.VerticalOptions = beside ? LayoutOptions.End : LayoutOptions.Start;
+        this._titles.Margin = new Thickness(beside ? PANE_TITLE_GAP : 0, 0, 0, 0);
+        this._title.Margin = new Thickness(0, beside ? 0 : BLOCK_GAP, 0, 0);
     }
 
     #endregion
@@ -133,7 +177,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// Where the title ends, from the top of the heading: past it under the header of the page, the header shows the
     /// title
     /// </summary>
-    public double TitleBottom => this._title.Y + this._title.Height;
+    public double TitleBottom => this._top.Y + this._titles.Y + this._title.Y + this._title.Height;
 
     #endregion
 

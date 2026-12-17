@@ -217,7 +217,7 @@ public sealed class LibraryPages
         lists.Add(this.Root("player.library.genres", LuxIcons.Genre, () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)));
         if (control)
             lists.Add(this.Root("player.library.playlists", LuxIcons.Playlist, () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)));
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(
+        return TabsPage.Shown.OpenAsync(new ListPage(
             this._services, this._texts["player.roots.library"], (_, _, _, _) => Task.FromResult(new MediaPage(lists, lists.Count))));
     }
 
@@ -229,7 +229,7 @@ public sealed class LibraryPages
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenAlbumsAsync(string title, string kind)
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, title, this.Paged(kind, ServerJsonContext.Default.PageAlbum, this._navigator.Row), albums: true));
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, title, this.Paged(kind, ServerJsonContext.Default.PageAlbum, this._navigator.Row), albums: true));
     }
 
     /// <summary>
@@ -240,7 +240,7 @@ public sealed class LibraryPages
     {
         string playerId = this._commands.PlayerId;
 
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, this._texts["home.favoriteAlbums"], async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts["home.favoriteAlbums"], async (offset, count, _, token) =>
         {
             Page<Album> page = await this._client.BrowseAsync(playerId, "favorite-albums", null, offset, count, ServerJsonContext.Default.PageAlbum, token);
             return new MediaPage(page.Items.Select(this._navigator.Row).ToList(), page.Total);
@@ -251,7 +251,8 @@ public sealed class LibraryPages
     /// Opens a list of the library, without a search field, as the tab Search searches the library. The playlists of a
     /// music server that edits them have «+» in the bar, which asks for the name of a new empty playlist and reads the
     /// list again. The artists, the albums and the genres of a music server that indexes them have the strip of the
-    /// initial letters, read in the order chosen.
+    /// initial letters, read in the order chosen. The artists, the albums, the genres and the playlists are masters: on a
+    /// landscape tablet the item a row opens shows at their right.
     /// </summary>
     /// <param name="title">The key of the title</param>
     /// <param name="kind">The list of the library</param>
@@ -290,8 +291,9 @@ public sealed class LibraryPages
             SemanticProperties.SetDescription(create, this._texts["player.newPlaylist"]);
         }
         page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,
-            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums");
-        return TabsPage.Shown.TabNavigation.PushAsync(page);
+            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums",
+            master: kind is "artists" or "albums" or "genres" or "playlists");
+        return TabsPage.Shown.OpenAsync(page);
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Settings;
 using LuxDroid.Design;
+using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages;
@@ -14,7 +15,9 @@ namespace LuxDroid.Pages;
 /// destinations on the stem of the frame, each with its name for accessibility. The frame hides on DSP, which takes the
 /// whole screen. The bar of the tabs of Android stays hidden, and the pages take the whole window. Back goes back in the
 /// tab in front; from DSP it goes to the tab shown before, from the first page of another tab to Home, and from Home it
-/// puts the app in the background.
+/// puts the app in the background. On a landscape tablet the master page of a tab shows the pages opened from it in its
+/// detail pane; as the window turns to or from that class the pages move between the stack and the detail, the same
+/// pages in the same order.
 /// </summary>
 public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
 {
@@ -39,6 +42,21 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     /// The frame of the window, with the destinations
     /// </summary>
     private readonly LFrame _frame;
+
+    /// <summary>
+    /// The measures of the window, for its class
+    /// </summary>
+    private readonly WindowMetrics _metrics;
+
+    /// <summary>
+    /// The pages of a tab are moving between its stack and the detail of its master
+    /// </summary>
+    private bool _splitting;
+
+    /// <summary>
+    /// The window changed while the pages were moving: they move again once done
+    /// </summary>
+    private bool _splitAgain;
 
     /// <summary>
     /// The tab in front
@@ -80,6 +98,7 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
             .SetIsSwipePagingEnabled(false)
             .SetIsSmoothScrollEnabled(false);
         this._frame = services.GetRequiredService<LFrame>();
+        this._metrics = services.GetRequiredService<WindowMetrics>();
         this._home = new NavigationPage(services.GetRequiredService<HomePage>()) { Title = texts["tabs.home"] };
         this._library = new NavigationPage(library.LibraryPage()) { Title = texts["tabs.library"] };
         this._dsp = new NavigationPage(LuxDspAdminPage.Tab(services)) { Title = texts["tabs.dsp"] };
@@ -103,7 +122,10 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
                 this._beforeDsp = this._shown;
             this._shown = this.CurrentPage;
             this.ShowInFrame();
+            this.Dispatcher.Dispatch(() => _ = this.SplitAsync());
         };
+        // A turn of the screen may change the class of the window, and the panes with it
+        this.SizeChanged += (_, _) => this.Dispatcher.Dispatch(() => _ = this.SplitAsync());
         // The layout of the pages is there once the tabs appear
         this.Appearing += (_, _) => this.Dispatcher.Dispatch(this.HideBar);
         this.HandlerChanged += (_, _) => this.TakeBar();
@@ -125,6 +147,40 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
         this.CurrentPage = this._library;
         await this._library.PopToRootAsync(false);
         await open();
+    }
+
+    /// <summary>
+    /// Opens <paramref name="page"/> in the tab in front: in the detail of a master on a landscape tablet, otherwise over
+    /// the page in front
+    /// </summary>
+    /// <param name="page">The page</param>
+    /// <returns>A task that completes once the page opened</returns>
+    public Task OpenAsync(AppPage page)
+    {
+        IReadOnlyList<Page> stack = this.TabNavigation.NavigationStack;
+
+        return stack[stack.Count - 1] is AppPage front ? front.OpenAsync(page) : this.TabNavigation.PushAsync(page);
+    }
+
+    /// <summary>
+    /// Goes back one page in the tab in front, as Back does inside it: up the detail of a master first
+    /// </summary>
+    /// <returns>A task that completes once the page went back</returns>
+    public async Task GoBackAsync()
+    {
+        IReadOnlyList<Page> stack = this.TabNavigation.NavigationStack;
+
+        if (!stack[stack.Count - 1].SendBackButtonPressed())
+            await this.TabNavigation.PopAsync();
+    }
+
+    /// <summary>
+    /// Reads again the page in front after an edit, and the page shown in its detail
+    /// </summary>
+    public void ReloadFront()
+    {
+        foreach (Page page in (this.FrontPage as AppPage)?.InFront ?? [this.FrontPage])
+            (page as IReloadable)?.Reload();
     }
 
     /// <summary>
@@ -181,6 +237,83 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     {
         this._frame.Mode = this.CurrentPage == this._dsp ? FrameMode.Hidden : FrameMode.Tabs;
         this._frame.Selected = this.Children.IndexOf(this.CurrentPage);
+    }
+
+    /// <summary>
+    /// Moves the pages of the tab in front between its stack and the detail of its master, one move at a time: a change
+    /// while the pages move moves them again once done
+    /// </summary>
+    /// <returns>A task that completes once the pages moved</returns>
+    private async Task SplitAsync()
+    {
+        if (this._splitting)
+        {
+            this._splitAgain = true;
+            return;
+        }
+
+        this._splitting = true;
+        try
+        {
+            do
+            {
+                this._splitAgain = false;
+                await this.SplitAsync((NavigationPage)this.CurrentPage);
+            }
+            while (this._splitAgain);
+        }
+        finally
+        {
+            this._splitting = false;
+        }
+    }
+
+    /// <summary>
+    /// Moves the pages of <paramref name="tab"/> between its stack and the detail of its master as the class of the
+    /// window asks: on a landscape tablet the first master of the stack takes the pages above it into its detail, on
+    /// another window each master gives them back to the stack, over itself
+    /// </summary>
+    /// <param name="tab">The tab</param>
+    /// <returns>A task that completes once the pages moved</returns>
+    private async Task SplitAsync(NavigationPage tab)
+    {
+        List<Page> stack = tab.Navigation.NavigationStack.ToList();
+        int master;
+
+        this._metrics.Refresh();
+        foreach (AppPage page in stack.OfType<AppPage>())
+            page.FitPanes();
+        if (this._metrics.Class == WindowClass.TabletLandscape)
+        {
+            master = stack.FindIndex(page => page is AppPage { Master: true });
+            if (master < 0 || master == stack.Count - 1)
+                return;
+
+            ((AppPage)stack[master]).TakeDetail(stack.Skip(master + 1).Cast<AppPage>().ToList());
+            for (int index = master + 1; index < stack.Count - 1; index++)
+                tab.Navigation.RemovePage(stack[index]);
+            await tab.PopAsync(false);
+            return;
+        }
+
+        for (int index = 0; index < stack.Count; index++)
+        {
+            IReadOnlyList<AppPage> details = stack[index] is AppPage page ? page.GiveDetail() : [];
+            if (details.Count == 0)
+                continue;
+
+            if (index == stack.Count - 1)
+            {
+                await tab.PushAsync(details[^1], false);
+                foreach (AppPage detail in details.Take(details.Count - 1))
+                    tab.Navigation.InsertPageBefore(detail, details[^1]);
+            }
+            else
+            {
+                foreach (AppPage detail in details)
+                    tab.Navigation.InsertPageBefore(detail, stack[index + 1]);
+            }
+        }
     }
 
     /// <summary>

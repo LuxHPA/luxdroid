@@ -14,7 +14,8 @@ namespace LuxDroid.Design;
 /// the arrow of a row that opens a page, the bin of an editable list and «…». A track row is 50 dp tall: the number
 /// in <c>type.mono</c> in a column of 20 dp aligned to the right, the title in <c>type.body</c>, then the same end.
 /// The row that plays has its title heavier and a thread of light under it, from the text to the end; a track row
-/// shows the mark chip in place of its number. A heading shows only its label, 16 dp under the row before and 4 dp
+/// shows the mark chip in place of its number. The chosen row of a master, whose page stands in the detail, has the
+/// thread of light alone. A heading shows only its label, 16 dp under the row before and 4 dp
 /// over the next. Texts stay on one line, cut at the end.
 /// </summary>
 public sealed class MediaRowView : FrameLayout
@@ -145,6 +146,11 @@ public sealed class MediaRowView : FrameLayout
     /// </summary>
     private bool _current;
 
+    /// <summary>
+    /// The row is the chosen one of a master
+    /// </summary>
+    private bool _chosen;
+
     #endregion
 
     #region Constructor
@@ -236,6 +242,7 @@ public sealed class MediaRowView : FrameLayout
         this._heading.Visibility = ViewStates.Visible;
         this._row.Visibility = ViewStates.Gone;
         this._current = false;
+        this._chosen = false;
         this.Invalidate();
     }
 
@@ -247,13 +254,15 @@ public sealed class MediaRowView : FrameLayout
     /// <param name="datum">The datum at the end, as the duration; null for none</param>
     /// <param name="opens">The row opens a page: it shows the arrow</param>
     /// <param name="current">The row plays</param>
-    public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current)
+    /// <param name="chosen">The row is the chosen one of a master</param>
+    public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool chosen)
     {
         Context context = this.Context!;
 
         this._heading.Visibility = ViewStates.Gone;
         this._row.Visibility = ViewStates.Visible;
         this._current = current;
+        this._chosen = chosen;
         this._title.Text = title;
         Typography.Apply(this._title, this._track ? TRACK_TITLE : LuxType.BodyStrong, current);
         this._title.SetTextColor(Natives.Native(Palette.Text1));
@@ -301,7 +310,7 @@ public sealed class MediaRowView : FrameLayout
         float y;
 
         base.DispatchDraw(canvas);
-        if (!this._current)
+        if (!this._current && !this._chosen)
             return;
 
         from = context.Px((this._track ? NUMBER_WIDTH : LuxSizes.RowMediaImage) + GAP);

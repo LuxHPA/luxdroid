@@ -159,7 +159,7 @@ public abstract class SettingsFormPage : AppPage
         }
 
         Snackbar.Show(this.Texts["common.saved"]);
-        await this.Navigation.PopAsync();
+        await this.CloseAsync();
     }
 
     #endregion

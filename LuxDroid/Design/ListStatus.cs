@@ -120,6 +120,16 @@ public sealed class ListStatus : NativeView
         this._failed = true;
     }
 
+    /// <summary>
+    /// Creates the empty state without text: the thread and the idle chip alone, as the detail pane with nothing
+    /// chosen
+    /// </summary>
+    public ListStatus()
+    {
+        this._loading = false;
+        this._message = string.Empty;
+    }
+
     #endregion
 
     #region Internal methods
@@ -194,6 +204,7 @@ public sealed class ListStatus : NativeView
             title.Text = this._message ?? string.Empty;
         else
             ((TextView)this._title!).Text = this._message;
+        this._title.Visibility = string.IsNullOrEmpty(this._message) ? ViewStates.Gone : ViewStates.Visible;
         this._causeText!.Text = this._cause;
         this._causeText.Visibility = this._failed && this._cause is not null ? ViewStates.Visible : ViewStates.Gone;
         if (this._retryView is not null)

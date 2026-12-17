@@ -171,12 +171,14 @@ public sealed class ListPage : AppPage, IReloadable
     /// <param name="index">Reads where each initial letter starts in the order of the loader, for the strip of the
     /// letters; null for a list without it</param>
     /// <param name="albums">The list holds only albums, shown as cells of a grid</param>
+    /// <param name="master">The list is a master: on a landscape tablet the item a row opens shows at its right, the
+    /// row marked as chosen; a search always is</param>
     public ListPage(
         IServiceProvider services, string title, MediaLoader loader, bool search = false, string? text = null,
         bool back = true, Func<int, int, Task>? move = null,
         DetailHeader? header = null, SortChoice? sort = null, View? action = null,
-        Func<CancellationToken, Task<List<IndexLetter>>>? index = null, bool albums = false)
-        : base(search ? null : title, back, header is not null)
+        Func<CancellationToken, Task<List<IndexLetter>>>? index = null, bool albums = false, bool master = false)
+        : base(search ? null : title, back, header is not null, search || master)
     {
         Grid grid = new Grid();
 
@@ -189,6 +191,8 @@ public sealed class ListPage : AppPage, IReloadable
         this._logger = services.GetRequiredService<ILogger<ListPage>>();
         this._status = new ListStatus(this._texts["common.retry"], this.Reload);
         this._list = this.BuildList(move, albums);
+        // A grid takes the whole width, the rows stand in the column of lists
+        this.Contents.Wide = albums;
         if (sort is not null && sort.Offered.Count > 1)
         {
             IconButton? order = null;
@@ -434,7 +438,7 @@ public sealed class ListPage : AppPage, IReloadable
             this.Header.Title = page.Header.Title;
         }
         foreach (MediaItem item in page.Items)
-            this._items.Add(item);
+            this._items.Add(this.Choosable(item));
         this._more = this._first + this._items.Count < page.Total && page.Items.Count > 0;
         if (this._items.Count > 0)
             this._status.Message = null;
@@ -469,7 +473,7 @@ public sealed class ListPage : AppPage, IReloadable
                 return;
 
             for (int index = 0; index < page.Items.Count; index++)
-                this._items.Insert(index, page.Items[index]);
+                this._items.Insert(index, this.Choosable(page.Items[index]));
             this._first = from;
             this._before = new List<MediaItem>(this._items);
             this._earlier = false;
@@ -489,6 +493,34 @@ public sealed class ListPage : AppPage, IReloadable
                     _ = this.LoadEarlierAsync();
                 }));
         }
+    }
+
+    /// <summary>
+    /// The row of <paramref name="item"/> in a master: a tap opens its page as the chosen row, marked while the page
+    /// stands in the detail; any other row as it is
+    /// </summary>
+    /// <param name="item">The item</param>
+    /// <returns>The row</returns>
+    private MediaItem Choosable(MediaItem item)
+    {
+        Func<Task>? open = item.Open;
+        MediaItem shown = item;
+
+        if (!this.Master || open is null)
+            return item;
+
+        shown = item with
+        {
+            Open = () => this.ChooseAsync(open, chosen =>
+            {
+                int index = this._items.IndexOf(shown);
+                if (index < 0 || shown.Chosen == chosen)
+                    return;
+                shown = shown with { Chosen = chosen };
+                this._items[index] = shown;
+            }),
+        };
+        return shown;
     }
 
     /// <summary>

@@ -131,7 +131,7 @@ public sealed class MusicCommands
         {
             actions.Add(new RowAction(this._texts["player.addToPlaylist"], () =>
             {
-                PlaylistSheet.Show(this._services, itemRef, () => (TabsPage.Shown.FrontPage as IReloadable)?.Reload());
+                PlaylistSheet.Show(this._services, itemRef, () => TabsPage.Shown.ReloadFront());
                 return Task.CompletedTask;
             }, Icon: LuxIcons.AddToPlaylist));
         }
@@ -160,7 +160,7 @@ public sealed class MusicCommands
             if (string.IsNullOrWhiteSpace(name))
                 return;
 
-            await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => (TabsPage.Shown.FrontPage as IReloadable)?.Reload());
+            await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => TabsPage.Shown.ReloadFront());
         }, 2, Icon: LuxIcons.Edit));
         actions.Add(new RowAction(this._texts["player.deletePlaylist"], async () =>
         {

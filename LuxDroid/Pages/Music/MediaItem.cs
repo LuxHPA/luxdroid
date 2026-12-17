@@ -47,6 +47,11 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public bool Current { get; init; }
 
     /// <summary>
+    /// The item of a master whose page stands in the detail, marked with the thread of light
+    /// </summary>
+    public bool Chosen { get; init; }
+
+    /// <summary>
     /// What a tap does: opens the item, or plays it; a row with a page to open shows the arrow
     /// </summary>
     public Func<Task>? Open { get; init; }

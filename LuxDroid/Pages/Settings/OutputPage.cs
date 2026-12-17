@@ -194,10 +194,10 @@ public sealed class OutputPage : SettingsFormPage
     /// <summary>
     /// The player goes back to the saved output, which after a save is the one picked here
     /// </summary>
-    protected override void OnDisappearing()
+    protected override void OnHidden()
     {
-        base.OnDisappearing();
-        if (this.Navigation.NavigationStack.Contains(this))
+        base.OnHidden();
+        if (this.Open)
             return;
 
         this._host.OutputsChanged -= this.OnOutputsChanged;
