@@ -89,6 +89,10 @@ public sealed class MainActivity : MauiAppCompatActivity
     protected override void OnDestroy()
     {
         this._host?.Destroyed(this);
+        // The pages let go of their views while the services of the window are there: MAUI disposes them before the
+        // views of the tabs go, and a tab that never came in front ends its first navigation as its view goes
+        if (Microsoft.Maui.Controls.Application.Current?.Windows.FirstOrDefault(window => window.Handler?.PlatformView == this)?.Page is Page page)
+            page.DisconnectHandlers();
         base.OnDestroy();
     }
 
