@@ -220,18 +220,6 @@ public sealed class ActionRow : HorizontalStackLayout
     }
 
     #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// Whether the buttons stand at the end of the column
-    /// </summary>
-    public bool AtEnd
-    {
-        init { this.HorizontalOptions = value ? LayoutOptions.End : LayoutOptions.Start; }
-    }
-
-    #endregion
 }
 
 /// <summary>
