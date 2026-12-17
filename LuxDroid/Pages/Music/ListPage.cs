@@ -112,6 +112,11 @@ public sealed class ListPage : AppPage, IReloadable
     private readonly DetailHeaderView? _header;
 
     /// <summary>
+    /// Reads the data the heading of a detail shows beside its image; null for a list without them
+    /// </summary>
+    private readonly Func<CancellationToken, Task<DetailFacts>>? _facts;
+
+    /// <summary>
     /// Stops the reading under way
     /// </summary>
     private CancellationTokenSource _reading = new CancellationTokenSource();
@@ -210,6 +215,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (header is not null)
         {
             this._header = new DetailHeaderView(this._images, this._status);
+            this._facts = header.Facts;
             this.ShowHeader(header);
             this._list.Header = this._header;
         }
@@ -236,6 +242,9 @@ public sealed class ListPage : AppPage, IReloadable
     public void Reload()
     {
         _ = this.LoadAsync(0, true, this._indexLoader is not null);
+        // The data of the heading come apart from the rows, with the reading just started
+        if (this._facts is not null)
+            _ = this.LoadFactsAsync(this._facts, this._reading.Token);
     }
 
     #endregion
@@ -535,6 +544,31 @@ public sealed class ListPage : AppPage, IReloadable
             this._list.ScrollTo(offset - this._first, position: ScrollToPosition.Start, animate: false);
         else if (lifted)
             _ = this.LoadAsync(offset, true);
+    }
+
+    /// <summary>
+    /// Reads the data of the heading of a detail and shows them once they come; a failure is only logged, and the
+    /// heading shows without them
+    /// </summary>
+    /// <param name="facts">Reads the data</param>
+    /// <param name="token">Stops the reading, with the one of the rows</param>
+    private async Task LoadFactsAsync(Func<CancellationToken, Task<DetailFacts>> facts, CancellationToken token)
+    {
+        try
+        {
+            DetailFacts read = await facts(token);
+            if (!token.IsCancellationRequested)
+                this._header!.ShowFacts(read.Facts, read.Format);
+        }
+        catch (Exception error)
+        {
+            if (token.IsCancellationRequested && error is OperationCanceledException)
+                return;
+            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                throw;
+
+            this._logger.LogWarning(error, "The data of the heading could not be read");
+        }
     }
 
     /// <summary>

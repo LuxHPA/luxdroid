@@ -11,10 +11,12 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The heading of a detail, as an album, an artist, a genre or a playlist: the cover at the left, 148 dp on the phone
-/// and 220 on the tablet, the tapered title in <c>type.display-md</c>, the subtitle in <c>type.secondary</c>, then the
-/// row of the actions: the action chip that plays with its text, and «…» at the end. Under it, the state of the
-/// reading of the list. In the detail pane of a <see cref="PaneHost"/> the cover is 176 and the title and the subtitle
-/// stand beside it, on its base line. A new item replaces what it shows in place, so the page keeps its layout.
+/// and 220 on the tablet, with the data of the item in a column beside it, on its base line, in <c>type.label</c> and
+/// the format in <c>type.mono</c> <c>accent</c>; the tapered title in <c>type.display-md</c>, the subtitle in
+/// <c>type.secondary</c>, then the row of the actions: the action chip that plays with its text, and «…» at the end.
+/// Under it, the state of the reading of the list. In the detail pane of a <see cref="PaneHost"/> the cover is 176,
+/// and the title, the subtitle and the data in one <c>type.label</c> line apart with « · » stand beside it, on its
+/// base line. A new item replaces what it shows in place, so the page keeps its layout.
 /// </summary>
 public sealed class DetailHeaderView : VerticalStackLayout
 {
@@ -39,6 +41,11 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// The room between the cover and the title beside it, in the detail pane
     /// </summary>
     private const double PANE_TITLE_GAP = 22;
+
+    /// <summary>
+    /// The room between two data of the column beside the cover
+    /// </summary>
+    private const double FACT_GAP = 6;
 
     #endregion
 
@@ -80,9 +87,30 @@ public sealed class DetailHeaderView : VerticalStackLayout
     private readonly VerticalStackLayout _titles = new VerticalStackLayout();
 
     /// <summary>
+    /// The data of the item in a column beside the cover
+    /// </summary>
+    private readonly VerticalStackLayout _factsColumn = new VerticalStackLayout
+    {
+        Spacing = FACT_GAP,
+        Padding = new Thickness(LuxSpace.Space16, 0, 0, 0),
+        VerticalOptions = LayoutOptions.End,
+        IsVisible = false,
+    };
+
+    /// <summary>
+    /// The data of the item in one line under the subtitle, in the detail pane
+    /// </summary>
+    private readonly Label _factsLine = new Label { Margin = new Thickness(0, LuxSpace.Space14, 0, 0), IsVisible = false };
+
+    /// <summary>
     /// The title and the subtitle stand beside the cover
     /// </summary>
     private bool _beside;
+
+    /// <summary>
+    /// The heading has data of the item
+    /// </summary>
+    private bool _facts;
 
     #endregion
 
@@ -100,9 +128,15 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._subtitle.LineBreakMode = LineBreakMode.TailTruncation;
         this._subtitle.MaxLines = 1;
+        this._factsLine.Typed(LuxType.Label).Themed(Label.TextColorProperty, Palette.Text2);
+        this._factsLine.LineBreakMode = LineBreakMode.TailTruncation;
+        this._factsLine.MaxLines = 1;
         this._titles.Add(this._title);
         this._titles.Add(this._subtitle);
+        this._titles.Add(this._factsLine);
+        this._top.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)];
         this._top.Add(this._cover);
+        this._top.Add(this._factsColumn, 1, 0);
         this._top.Add(this._titles);
         this.Add(this._top);
         this.Add(this._actions);
@@ -138,6 +172,27 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this._actions.Show(playText, play, more);
     }
 
+    /// <summary>
+    /// Shows the data of the item, which come after it
+    /// </summary>
+    /// <param name="facts">The data, as the year, the tracks and the duration of an album</param>
+    /// <param name="format">The format of an album; null for none</param>
+    public void ShowFacts(IReadOnlyList<string> facts, string? format)
+    {
+        this._factsColumn.Clear();
+        foreach (string fact in facts)
+            this._factsColumn.Add(new Label { Text = fact }.Typed(LuxType.Label).Themed(Label.TextColorProperty, Palette.Text2));
+        if (format is not null)
+        {
+            this._factsColumn.Add(new Label { Text = format, Margin = new Thickness(0, LuxSpace.Space4, 0, 0) }
+                .Typed(LuxType.Mono).Themed(Label.TextColorProperty, Palette.Accent));
+        }
+        this._factsLine.Text = string.Join(" · ", format is null ? facts : facts.Append(format));
+        this._facts = facts.Count > 0 || format is not null;
+        this._factsColumn.IsVisible = this._facts && !this._beside;
+        this._factsLine.IsVisible = this._facts && this._beside;
+    }
+
     #endregion
 
     #region Private methods
@@ -157,15 +212,18 @@ public sealed class DetailHeaderView : VerticalStackLayout
         beside = parent is PageContent { Pane: PanePart.Detail };
         side = beside ? PANE_COVER : this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
 
-        if (this._cover.WidthRequest == side && this._beside == beside && this._top.ColumnDefinitions.Count > 0)
+        if (this._cover.WidthRequest == side && this._beside == beside && this._top.RowDefinitions.Count > 0)
             return;
         this._beside = beside;
         this._cover.WidthRequest = side;
         this._cover.HeightRequest = side;
-        this._top.ColumnDefinitions = beside ? [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)] : [new ColumnDefinition(GridLength.Star)];
         this._top.RowDefinitions = beside ? [new RowDefinition(GridLength.Auto)] : [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+        // Under the cover the titles take the whole width
         Grid.SetColumn(this._titles, beside ? 1 : 0);
+        Grid.SetColumnSpan(this._titles, beside ? 1 : 2);
         Grid.SetRow(this._titles, beside ? 0 : 1);
+        this._factsColumn.IsVisible = this._facts && !beside;
+        this._factsLine.IsVisible = this._facts && beside;
         this._titles.VerticalOptions = beside ? LayoutOptions.End : LayoutOptions.Start;
         this._titles.Margin = new Thickness(beside ? PANE_TITLE_GAP : 0, 0, 0, 0);
         this._title.Margin = new Thickness(0, beside ? 0 : BLOCK_GAP, 0, 0);

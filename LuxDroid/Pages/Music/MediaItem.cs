@@ -101,7 +101,7 @@ public sealed record Shelf(string Title, Func<CancellationToken, Task<List<Media
 /// The heading of the page of an artist, an album, a genre or a playlist
 /// </summary>
 /// <param name="Title">The name</param>
-/// <param name="Subtitle">The artist and the year of an album, or what else describes the item</param>
+/// <param name="Subtitle">The artist of an album, or what else describes the item</param>
 /// <param name="ImageKey">The cover or the image</param>
 /// <param name="Icon">The icon shown without the image</param>
 /// <param name="PlayNowText">The text of the button that plays the item now</param>
@@ -113,6 +113,12 @@ public sealed record DetailHeader(
     IReadOnlyList<RowAction> Actions, bool Person = false)
 {
     /// <summary>
+    /// Reads the data of the item shown beside its image, as the year, the tracks, the duration and the format of an
+    /// album; null for an item without them
+    /// </summary>
+    public Func<CancellationToken, Task<DetailFacts>>? Facts { get; init; }
+
+    /// <summary>
     /// Opens the action sheet of the item, under its image, title and subtitle
     /// </summary>
     /// <param name="covers">Where the image comes from</param>
@@ -121,3 +127,10 @@ public sealed record DetailHeader(
         ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon, this.Person), this.Actions);
     }
 }
+
+/// <summary>
+/// The data of the item of a detail, shown beside its image
+/// </summary>
+/// <param name="Facts">The data, as the year, the tracks and the duration of an album</param>
+/// <param name="Format">The format of an album; null for none</param>
+public sealed record DetailFacts(IReadOnlyList<string> Facts, string? Format);

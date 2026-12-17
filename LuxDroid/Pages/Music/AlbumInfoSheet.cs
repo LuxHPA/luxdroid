@@ -47,15 +47,7 @@ public sealed class AlbumInfoSheet : ScrollView
         IStringLocalizer<AppTexts> texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         Formats formats = services.GetRequiredService<Formats>();
         List<AlbumFact> rows = new List<AlbumFact>();
-        string format;
-
-        // The format as the player indicator shows it; DSD by its rate
-        if (info.MixedFormats)
-            format = texts["music.info.mixedFormats"];
-        else if (info.SampleRate is int rate)
-            format = formats.Source(info.Codec ?? string.Empty, (uint)rate, info.BitDepth ?? 0, Formats.DsdName((uint)rate) is not null);
-        else
-            format = info.Codec ?? string.Empty;
+        string format = Format(info, texts, formats);
 
         if (info.Year is int year)
             rows.Add(new AlbumFact(texts["music.info.year"], year.ToString(CultureInfo.CurrentCulture)));
@@ -75,6 +67,23 @@ public sealed class AlbumInfoSheet : ScrollView
             rows.Add(new AlbumFact(texts["music.info.dynamicRange"], formats.Number(range)));
 
         Sheet.Show(new AlbumInfoSheet(title, rows), null, () => { });
+    }
+
+    /// <summary>
+    /// The format of an album as the player indicator writes it, as «FLAC 24/96» or «DSF · DSD64», DSD by its rate;
+    /// mixed formats for an album whose tracks differ
+    /// </summary>
+    /// <param name="info">The information of the album</param>
+    /// <param name="texts">The texts of the app</param>
+    /// <param name="formats">The labels of numbers and rates</param>
+    /// <returns>The format; empty when the music server tells none</returns>
+    public static string Format(AlbumInfo info, IStringLocalizer<AppTexts> texts, Formats formats)
+    {
+        if (info.MixedFormats)
+            return texts["music.info.mixedFormats"];
+        if (info.SampleRate is int rate)
+            return formats.Source(info.Codec ?? string.Empty, (uint)rate, info.BitDepth ?? 0, Formats.DsdName((uint)rate) is not null);
+        return info.Codec ?? string.Empty;
     }
 
     #endregion

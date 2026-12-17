@@ -375,8 +375,8 @@ public sealed class MusicNavigator
     }
 
     /// <summary>
-    /// The heading of an album, with its artist and its year: Play now plays it, its menu also goes to the artist and,
-    /// for an album of the library, opens its information
+    /// The heading of an album, with its artist: Play now plays it, its menu also goes to the artist and, for an album
+    /// of the library, opens its information, whose year, tracks, duration and format the heading shows
     /// </summary>
     /// <param name="album">The album</param>
     /// <returns>The heading</returns>
@@ -388,8 +388,33 @@ public sealed class MusicNavigator
         if (!album.FromService)
             actions.Add(this._commands.AlbumInfoAction(album));
         return new DetailHeader(
-            album.Title, string.Join(" · ", new string?[] { album.Artist, album.Year?.ToString(CultureInfo.CurrentCulture) }.Where(part => part is not null)),
-            album.ImageKey, LuxIcons.Album, this._texts["player.actions.play_now"], () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow), actions);
+            album.Title, album.Artist, album.ImageKey, LuxIcons.Album, this._texts["player.actions.play_now"],
+            () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow), actions)
+        {
+            Facts = album.FromService ? null : token => this.AlbumFactsAsync(album.Ref, token),
+        };
+    }
+
+    /// <summary>
+    /// Reads the information of an album of the library for its heading: the year, the tracks, the duration and the
+    /// format, each only when the music server has it
+    /// </summary>
+    /// <param name="albumRef">The album</param>
+    /// <param name="cancellationToken">Stops the reading</param>
+    /// <returns>The data</returns>
+    private async Task<DetailFacts> AlbumFactsAsync(string albumRef, CancellationToken cancellationToken)
+    {
+        AlbumInfo info = await this._client.AlbumInfoAsync(albumRef, cancellationToken);
+        List<string> facts = new List<string>();
+        string format = AlbumInfoSheet.Format(info, this._texts, this._formats);
+
+        if (info.Year is int year)
+            facts.Add(year.ToString(CultureInfo.CurrentCulture));
+        if (info.Tracks is int tracks)
+            facts.Add(this._formats.Tracks(tracks));
+        if (info.Duration is double duration)
+            facts.Add(Formats.TrackTime(duration));
+        return new DetailFacts(facts, string.IsNullOrEmpty(format) ? null : format);
     }
 
     /// <summary>
