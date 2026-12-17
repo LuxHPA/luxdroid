@@ -365,7 +365,7 @@ public sealed class QueueSheet : Grid
             Trailing = entry.Duration is null ? null : Formats.TrackTime(entry.Duration.Value),
             Current = at == current,
             Played = at < current,
-            Elapsed = at == current ? this._elapsed : null,
+            Elapsed = this._elapsed,
             Open = () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.PlayFromQueue(entry.Id))),
             Actions = new List<RowAction>
             {

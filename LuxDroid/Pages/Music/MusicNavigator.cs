@@ -58,6 +58,11 @@ public sealed class MusicNavigator
     /// </summary>
     private readonly IStringLocalizer<AppTexts> _texts;
 
+    /// <summary>
+    /// Reads the time played of the track of the player, for the rows of tracks
+    /// </summary>
+    private readonly Func<string> _elapsed;
+
     #endregion
 
     #region Constructor
@@ -78,6 +83,7 @@ public sealed class MusicNavigator
         this._commands = commands;
         this._formats = services.GetRequiredService<Formats>();
         this._texts = texts;
+        this._elapsed = () => Formats.TrackTime(services.GetRequiredService<Pages.Player.PhoneStatus>().TrackPosition);
     }
 
     #endregion
@@ -192,6 +198,7 @@ public sealed class MusicNavigator
         {
             ImageKey = track.ImageKey,
             Trailing = track.Duration.HasValue ? Formats.TrackTime(track.Duration.Value) : null,
+            Elapsed = this._elapsed,
             Open = play ?? (() => this._commands.PlayAsync(track.Ref, ItemAction.PlayNow)),
             Actions = actions,
             Plays = string.IsNullOrEmpty(track.Ref) ? null : now => now.Ref == track.Ref,

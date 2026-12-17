@@ -291,7 +291,7 @@ public sealed class MediaRowView : FrameLayout
     /// <param name="current">The row plays</param>
     /// <param name="played">The row was already played</param>
     /// <param name="chosen">The row is the chosen one of a master</param>
-    /// <param name="elapsed">Reads the time played, shown before the datum; null for none</param>
+    /// <param name="elapsed">Reads the time played, shown before the datum while the row plays; null for none</param>
     public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool played, bool chosen, Func<string>? elapsed)
     {
         Context context = this.Context!;
@@ -306,7 +306,7 @@ public sealed class MediaRowView : FrameLayout
         this._subtitle.Text = subtitle;
         this._subtitle.Visibility = string.IsNullOrEmpty(subtitle) ? ViewStates.Gone : ViewStates.Visible;
         this._total = datum;
-        this._elapsed = datum is null ? null : elapsed;
+        this._elapsed = datum is null || !current ? null : elapsed;
         this.ShowDatum();
         this._datum.Visibility = datum is null ? ViewStates.Gone : ViewStates.Visible;
         this.RemoveCallbacks(this._tick);

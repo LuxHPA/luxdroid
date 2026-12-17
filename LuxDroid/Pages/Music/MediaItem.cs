@@ -65,7 +65,8 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public Func<CurrentTrack, bool>? Plays { get; init; }
 
     /// <summary>
-    /// The time played of the current item, shown before its duration; null for none
+    /// The time played of the track, shown before its duration while the item is current; null for an item whose datum is
+    /// not a duration
     /// </summary>
     public Func<string>? Elapsed { get; init; }
 

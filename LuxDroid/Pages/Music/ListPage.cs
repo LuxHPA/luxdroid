@@ -2,7 +2,6 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
 using LuxDroid.Localization;
-using LuxDroid.Pages.Player;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Collections.ObjectModel;
@@ -102,11 +101,6 @@ public sealed class ListPage : AppPage, IReloadable
     /// The labels of numbers and rates
     /// </summary>
     private readonly Formats _formats;
-
-    /// <summary>
-    /// Reads the time played of the track of the player, for the row that plays
-    /// </summary>
-    private readonly Func<string> _elapsed;
 
     /// <summary>
     /// The rows read
@@ -233,8 +227,6 @@ public sealed class ListPage : AppPage, IReloadable
         this._server = services.GetRequiredService<PhoneServer>();
         this._client = services.GetRequiredService<LuxDspClient>();
         this._formats = services.GetRequiredService<Formats>();
-        PhoneStatus status = services.GetRequiredService<PhoneStatus>();
-        this._elapsed = () => Formats.TrackTime(status.TrackPosition);
         this._status = new ListStatus(this._texts["common.retry"], this.Reload);
         this._list = this.BuildList(move, albums);
         // A grid takes the whole width, the rows stand in the column of lists
@@ -369,8 +361,8 @@ public sealed class ListPage : AppPage, IReloadable
     }
 
     /// <summary>
-    /// <paramref name="item"/> marked as the row that plays when the track of the player is it, or is on it, with the
-    /// time played; unmarked otherwise
+    /// <paramref name="item"/> marked as the row that plays when the track of the player is it, or is on it; unmarked
+    /// otherwise
     /// </summary>
     /// <param name="item">The item</param>
     /// <param name="now">The track of the player; null for none</param>
@@ -379,7 +371,7 @@ public sealed class ListPage : AppPage, IReloadable
     {
         bool current = now is not null && item.Plays?.Invoke(now) == true;
 
-        return current == item.Current ? item : item with { Current = current, Elapsed = current ? this._elapsed : null };
+        return current == item.Current ? item : item with { Current = current };
     }
 
     /// <summary>
