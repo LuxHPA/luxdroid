@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The background of the adaptive launcher icon, behind the logo. -->
-    <color name="ic_launcher_background">#0D0E13</color>
+    <!-- The background of the adaptive launcher icon, behind the logo: surface.bg of the dark theme. -->
+    <color name="ic_launcher_background">#090A0C</color>
 </resources>
