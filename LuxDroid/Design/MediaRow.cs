@@ -16,8 +16,9 @@ namespace LuxDroid.Design;
 /// the arrow of a row that opens a page, the bin of an editable list and «…». A track row is 50 dp tall: the number
 /// in <c>type.mono</c> in a column of 20 dp aligned to the right, the title in <c>type.body</c>, then the same end.
 /// The row that plays has its title heavier and a thread of light under it, from the text to the end; a track row
-/// shows the mark chip in place of its number. Given the time played, the row that plays shows it in <c>text.1</c>
-/// before its duration, as «1:42 / 3:47», moving on while the row is on the screen. The chosen row of a master, whose page stands in the detail, has the
+/// shows the mark chip in place of its number. A row already played has its title in <c>type.body</c> and
+/// <c>text.2</c>. Given the time played, the row that plays shows it before its
+/// duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the row is on the screen. The chosen row of a master, whose page stands in the detail, has the
 /// thread of light alone. A heading shows only its label, 16 dp under the row before and 4 dp
 /// over the next. Texts stay on one line, cut at the end.
 /// </summary>
@@ -287,9 +288,10 @@ public sealed class MediaRowView : FrameLayout
     /// <param name="datum">The datum at the end, as the duration; null for none</param>
     /// <param name="opens">The row opens a page: it shows the arrow</param>
     /// <param name="current">The row plays</param>
+    /// <param name="played">The row was already played</param>
     /// <param name="chosen">The row is the chosen one of a master</param>
     /// <param name="elapsed">Reads the time played, shown before the datum; null for none</param>
-    public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool chosen, Func<string>? elapsed)
+    public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool played, bool chosen, Func<string>? elapsed)
     {
         Context context = this.Context!;
 
@@ -298,8 +300,8 @@ public sealed class MediaRowView : FrameLayout
         this._current = current;
         this._chosen = chosen;
         this._title.Text = title;
-        Typography.Apply(this._title, this._track ? TRACK_TITLE : LuxType.BodyStrong, current);
-        this._title.SetTextColor(Natives.Native(Palette.Text1));
+        Typography.Apply(this._title, played ? LuxType.Body : this._track ? TRACK_TITLE : LuxType.BodyStrong, current);
+        this._title.SetTextColor(Natives.Native(played ? Palette.Text2 : Palette.Text1));
         this._subtitle.Text = subtitle;
         this._subtitle.Visibility = string.IsNullOrEmpty(subtitle) ? ViewStates.Gone : ViewStates.Visible;
         this._total = datum;
@@ -333,7 +335,8 @@ public sealed class MediaRowView : FrameLayout
     #region Private methods
 
     /// <summary>
-    /// Shows the datum at the end: the duration, after the time played in <c>text.1</c> while there is one
+    /// Shows the datum at the end: the duration, after the time played while there is one, in <c>text.1</c> on a track
+    /// row
     /// </summary>
     private void ShowDatum()
     {
@@ -348,7 +351,8 @@ public sealed class MediaRowView : FrameLayout
 
         elapsed = this._elapsed();
         text = new Android.Text.SpannableString($"{elapsed} / {this._total}");
-        text.SetSpan(new Android.Text.Style.ForegroundColorSpan(Natives.Native(Palette.Text1)), 0, elapsed.Length, Android.Text.SpanTypes.ExclusiveExclusive);
+        if (this._track)
+            text.SetSpan(new Android.Text.Style.ForegroundColorSpan(Natives.Native(Palette.Text1)), 0, elapsed.Length, Android.Text.SpanTypes.ExclusiveExclusive);
         this._datum.TextFormatted = text;
     }
 

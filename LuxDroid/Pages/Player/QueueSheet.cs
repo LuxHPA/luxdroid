@@ -13,8 +13,8 @@ using LuxHPA.Design.Icons;
 namespace LuxDroid.Pages.Player;
 
 /// <summary>
-/// The queue of the player of the phone in a sheet: its title with «N tracks · X min left», the current item with the
-/// thread of light, a tap plays from an item, and its action sheet closes the sheet for the album or the artist. With an editable queue the rows move
+/// The queue of the player of the phone in a sheet: its title with «N tracks · X min left», the items already played
+/// dimmed, the current item with the thread of light and its time played, a tap plays from an item, and its action sheet closes the sheet for the album or the artist. With an editable queue the rows move
 /// by dragging and leave with the bin, and the queue clears after a confirmation; the queue saves as a playlist where
 /// the music server saves it. It follows the queue while open, a page of 100 items at a time.
 /// </summary>
@@ -65,6 +65,11 @@ public sealed class QueueSheet : Grid
     /// The log
     /// </summary>
     private readonly ILogger<QueueSheet> _logger;
+
+    /// <summary>
+    /// Reads the time played of the current item
+    /// </summary>
+    private readonly Func<string> _elapsed;
 
     /// <summary>
     /// The rows of the queue read so far
@@ -136,6 +141,8 @@ public sealed class QueueSheet : Grid
         CollectionView list;
 
         this._server = services.GetRequiredService<PhoneServer>();
+        PhoneStatus status = services.GetRequiredService<PhoneStatus>();
+        this._elapsed = () => Formats.TrackTime(status.TrackPosition);
         this._client = services.GetRequiredService<LuxDspClient>();
         this._navigator = services.GetRequiredService<MusicNavigator>();
         this._commands = services.GetRequiredService<MusicCommands>();
@@ -338,6 +345,8 @@ public sealed class QueueSheet : Grid
             ImageKey = entry.ImageKey,
             Trailing = entry.Duration is null ? null : Formats.TrackTime(entry.Duration.Value),
             Current = at == current,
+            Played = at < current,
+            Elapsed = at == current ? this._elapsed : null,
             Open = () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.PlayFromQueue(entry.Id))),
             Actions = new List<RowAction>
             {

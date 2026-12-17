@@ -48,6 +48,11 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public bool Current { get; init; }
 
     /// <summary>
+    /// The item was already played, as an item of the queue before the current one
+    /// </summary>
+    public bool Played { get; init; }
+
+    /// <summary>
     /// Tells whether the track of the player is the item, or is on it, as the album of a track; null for an item the
     /// player does not mark
     /// </summary>
