@@ -208,6 +208,57 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
+    /// The format the player of the phone receives and the output it plays on, as «32/192 · Topping G5» or «DSD128 ·
+    /// USB Audio»; null without a signal path or while the hub is down
+    /// </summary>
+    public string? OutputFormat
+    {
+        get
+        {
+            SignalStep? transport;
+            OutputChoice? chosen;
+            string format;
+
+            if (this.Reconnecting)
+                return null;
+            transport = this._server.PhoneStatus?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Transport);
+            if (transport is null)
+                return null;
+
+            format = transport.Output switch
+            {
+                StepFormat.Dsd dsd => this._formats.Source(string.Empty, dsd.BitRateHz, 0, true),
+                StepFormat.Pcm pcm => this._formats.Source(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
+                _ => string.Empty,
+            };
+            chosen = this._host.OutputList.ChosenOutput();
+            format = string.Join(" · ", new[] { format, chosen?.Output.Name }.Where(part => !string.IsNullOrEmpty(part)));
+            return format.Length > 0 ? format : null;
+        }
+    }
+
+    /// <summary>
+    /// The control of the volume of the phone while an output is open, as the step of the phone in the signal path
+    /// tells it: «Fixed», «Android» on a driver of Android, whose music volume attenuates, otherwise «Hardware» or
+    /// «Software»; null while no output is open
+    /// </summary>
+    public string? VolumeControl
+    {
+        get
+        {
+            OpenedOutput? opened = this._player.Output;
+
+            if (opened is null)
+                return null;
+            if (this._player.Volume?.Fixed == true)
+                return this._texts["signalPath.volume.fixed"];
+            if (this.AndroidVolume)
+                return this._texts["signalPath.volume.android"];
+            return this._texts[opened.HardwareVolume ? "signalPath.volume.hardware" : "signalPath.volume.software"];
+        }
+    }
+
+    /// <summary>
     /// Why the music tabs cannot work, for the player without a server, with the side to update when LuxDSP refused the
     /// player of the phone for its protocol version; null when it can
     /// </summary>

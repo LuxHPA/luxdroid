@@ -290,6 +290,8 @@ public sealed class PlayerView : ContentView
         PhoneProblem problem;
 
         this._signal.Indicator = this._status.Indicator;
+        this._signal.Output = this._status.OutputFormat;
+        this._volumeRow.Control = this._status.VolumeControl;
         this._signal.Reconnecting = this._status.Reconnecting;
         if (this._serverless)
         {

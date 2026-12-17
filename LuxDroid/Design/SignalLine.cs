@@ -7,7 +7,8 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The line of the signal path of the player, in <c>type.mono</c>: the time played in <c>text.1</c> and the duration
-/// at the start, the indicator of the signal path at the end, after a dot of <c>warning</c> while LuxDSP is coming back.
+/// at the start, the indicator of the signal path after a dot of <c>warning</c> while LuxDSP is coming back, and the
+/// format at the output in <c>accent</c> at the end; without the output the indicator stands at the end.
 /// It is the way to the signal path: a tap anywhere on it opens it. As a tag, without the times, it carries the state
 /// of the player in <c>type.caption</c> at the start.
 /// </summary>
@@ -53,6 +54,21 @@ public sealed class SignalLine : NativeView
     /// The indicator
     /// </summary>
     private TextView? _indicator;
+
+    /// <summary>
+    /// The format at the output
+    /// </summary>
+    private TextView? _output;
+
+    /// <summary>
+    /// The room between the indicator and the output
+    /// </summary>
+    private Android.Views.View? _outputRoom;
+
+    /// <summary>
+    /// The format at the output shown; null for none
+    /// </summary>
+    private string? _outputText;
 
     /// <summary>
     /// The time played shown
@@ -117,6 +133,11 @@ public sealed class SignalLine : NativeView
         row.AddView(new Android.Views.View(android), new LinearLayout.LayoutParams(0, 0, this._tag ? 0 : 1));
         row.AddView(this._dot, new LinearLayout.LayoutParams(dot, dot) { MarginEnd = android.Px(DOT_GAP) });
         row.AddView(this._indicator, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { Weight = this._tag ? 1 : 0 });
+        this._outputRoom = new Android.Views.View(android);
+        row.AddView(this._outputRoom, new LinearLayout.LayoutParams(0, 0, 1));
+        this._output = android.Text(LuxType.Mono);
+        this._output.SetTextColor(Natives.Native(Palette.Accent));
+        row.AddView(this._output, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
         LuxStates.Row(row);
         row.Click += (_, _) => this._tapped();
         this.Show();
@@ -141,6 +162,9 @@ public sealed class SignalLine : NativeView
         this._duration.Visibility = this._tag || this._durationText is null ? ViewStates.Gone : ViewStates.Visible;
         this._dot!.Visibility = this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
         this._indicator.Text = this._indicatorText;
+        this._output!.Text = this._outputText;
+        this._output.Visibility = this._tag || this._outputText is null ? ViewStates.Gone : ViewStates.Visible;
+        this._outputRoom!.Visibility = this._output.Visibility;
     }
 
     #endregion
@@ -183,6 +207,20 @@ public sealed class SignalLine : NativeView
         set
         {
             this._indicatorText = value;
+            this.Show();
+        }
+    }
+
+    /// <summary>
+    /// The format at the output, as «32/192 · USB»; null for none
+    /// </summary>
+    public string? Output
+    {
+        set
+        {
+            if (value == this._outputText)
+                return;
+            this._outputText = value;
             this.Show();
         }
     }
