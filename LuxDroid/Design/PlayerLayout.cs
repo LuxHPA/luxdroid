@@ -88,34 +88,15 @@ public sealed class PlayerLayout : Grid
     private const double BUTTON_OVERHANG = (LuxSizes.TouchMin - LuxSizes.Icon) / 2 - LuxSpace.Space4;
 
     /// <summary>
-    /// The distance of the title from the cover, upright
+    /// The distance between the groups of the player, upright: the cover, the title with the artist, the wings with the
+    /// line of the signal path, the transport, the volume, the queue with LuxDSP
     /// </summary>
-    private const double TITLE_ABOVE = 22;
-
-    /// <summary>
-    /// The distance of the wings from the artist
-    /// </summary>
-    private const double WINGS_ABOVE = LuxSpace.Space16;
+    private const double GROUP_GAP = LuxSpace.Space36;
 
     /// <summary>
     /// The distance of the text of the line of the signal path from the wings
     /// </summary>
     private const double SIGNAL_ABOVE = LuxSpace.Space4;
-
-    /// <summary>
-    /// The distance of the icons of the transport from the text of the line of the signal path
-    /// </summary>
-    private const double TRANSPORT_ABOVE = 22;
-
-    /// <summary>
-    /// The distance between the icons of the transport and of the volume
-    /// </summary>
-    private const double VOLUME_ABOVE = LuxSpace.Space28;
-
-    /// <summary>
-    /// The distance between the icons of the volume and of the queue
-    /// </summary>
-    private const double ACTIONS_ABOVE = LuxSpace.Space20;
 
     /// <summary>
     /// The room under the player, above the bar of the system
@@ -153,14 +134,10 @@ public sealed class PlayerLayout : Grid
     private const double WIDE_TITLE_ABOVE = LuxSpace.Space4;
 
     /// <summary>
-    /// The distance of the wings from the artist, beside the cover
+    /// The distance between the groups of the player beside the cover: the title with the artist, the wings with the
+    /// line of the signal path, the transport with the queue and LuxDSP, the volume
     /// </summary>
-    private const double WIDE_WINGS_ABOVE = LuxSpace.Space12;
-
-    /// <summary>
-    /// The distance of the icons of the transport from the text of the line of the signal path, beside the cover
-    /// </summary>
-    private const double WIDE_TRANSPORT_ABOVE = LuxSpace.Space16;
+    private const double WIDE_GROUP_GAP = LuxSpace.Space16;
 
     #endregion
 
@@ -444,8 +421,8 @@ public sealed class PlayerLayout : Grid
 
         // The line, the transport and the volume are as tall as the touch area: their texts and icons keep the
         // distances of the design
-        this._heading.Margin = new Thickness(0, this._serverless ? 0 : wide ? WIDE_TITLE_ABOVE : TITLE_ABOVE, 0, 0);
-        parts.Wings?.Margin = parts.Wings.Margin with { Top = wide ? WIDE_WINGS_ABOVE : WINGS_ABOVE };
+        this._heading.Margin = new Thickness(0, this._serverless ? 0 : wide ? WIDE_TITLE_ABOVE : GROUP_GAP, 0, 0);
+        parts.Wings?.Margin = parts.Wings.Margin with { Top = wide ? WIDE_GROUP_GAP : GROUP_GAP };
         parts.Signal.Margin = new Thickness(0, this._serverless ? 0 : SIGNAL_ABOVE - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2, 0, 0);
         // Beside the cover the album follows the arrow; upright it stands in the middle of the row
         this._album.HorizontalTextAlignment = wide ? TextAlignment.Start : TextAlignment.Center;
@@ -454,11 +431,10 @@ public sealed class PlayerLayout : Grid
         this._transport.JustifyContent = Microsoft.Maui.Layouts.FlexJustify.SpaceBetween;
         this._transport.Margin = this._transport.Margin with
         {
-            Top = (wide ? WIDE_TRANSPORT_ABOVE : TRANSPORT_ABOVE) - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2 - (LuxSizes.TouchMin - LuxSizes.Icon) / 2,
+            Top = (wide ? WIDE_GROUP_GAP : GROUP_GAP) - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2 - (LuxSizes.TouchMin - LuxSizes.Icon) / 2,
         };
-        // Beside the cover the volume follows the transport, both as tall as the touch area
-        parts.Volume?.Margin = parts.Volume.Margin with { Top = wide ? 0 : VOLUME_ABOVE - (LuxSizes.TouchMin - LuxSizes.Icon) };
-        this._actions.Margin = new Thickness(0, ACTIONS_ABOVE - (LuxSizes.TouchMin - LuxSizes.Icon), 0, 0);
+        parts.Volume?.Margin = parts.Volume.Margin with { Top = (wide ? WIDE_GROUP_GAP : GROUP_GAP) - (LuxSizes.TouchMin - LuxSizes.Icon) };
+        this._actions.Margin = new Thickness(0, GROUP_GAP - (LuxSizes.TouchMin - LuxSizes.Icon), 0, 0);
 
         // The top row, or the tag at home, heads the column beside the cover and the page above it
         if (wide)
@@ -487,8 +463,8 @@ public sealed class PlayerLayout : Grid
         {
             this._face.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)];
             this._face.ColumnSpacing = WIDE_GAP;
-            // The player starts at the top beside the cover; at home the cause stands in the middle
-            this._column.VerticalOptions = this._serverless ? LayoutOptions.Center : LayoutOptions.Start;
+            // The player and, at home, the cause stand in the middle of the height beside the cover
+            this._column.VerticalOptions = LayoutOptions.Center;
             this._scroll.Content = this._column;
             this._face.Add(this._cover, 0, 0);
             this._face.Add(this._scroll, 1, 0);
@@ -520,8 +496,8 @@ public sealed class PlayerLayout : Grid
         this._cover.IsVisible = !this._dead;
         parts.Wings?.IsVisible = this._dead;
         parts.Remedy?.IsVisible = this._dead;
-        // Beside the cover the cause follows the wings as close as the title of the player does
-        this._heading.Margin = new Thickness(0, this._dead ? this._wide == true ? WIDE_WINGS_ABOVE : DEAD_TITLE_ABOVE : 0, 0, 0);
+        // Beside the cover the cause follows the wings at the distance between the groups of the player
+        this._heading.Margin = new Thickness(0, this._dead ? this._wide == true ? WIDE_GROUP_GAP : DEAD_TITLE_ABOVE : 0, 0, 0);
         this._title.Largest = this._dead ? LuxType.DisplayMd : LuxType.DisplaySm;
         if (this._wide == true)
         {

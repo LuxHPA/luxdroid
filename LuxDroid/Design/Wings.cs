@@ -661,7 +661,7 @@ public sealed class Wings : NativeView
         set
         {
             this._reach = value;
-            this.Margin = new Thickness(0, 0, -value, 0);
+            this.Margin = this.Margin with { Right = -value };
             if (this._view is not null && this.Width > 0)
                 this._view.Content = Math.Max(0, this.Width - value);
         }
