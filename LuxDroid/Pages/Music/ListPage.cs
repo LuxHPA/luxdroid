@@ -358,6 +358,7 @@ public sealed class ListPage : AppPage, IReloadable
         {
             if (this._header is not null)
                 this.Contents.ShowHeader(scrolled.VerticalOffset > this._header.TitleBottom - PageHeader.SCROLLED_ROW);
+            this._index?.Follow(this._first + scrolled.FirstVisibleItemIndex);
             // The rows before those read come as the first ones near the top, as the next ones near the end
             if (this._first > 0 && scrolled.FirstVisibleItemIndex < list.RemainingItemsThreshold)
                 _ = this.LoadEarlierAsync();
@@ -488,6 +489,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (letters is not null && letters.Count > 0)
         {
             this._index!.Show([.. letters.Select(letter => new LetterOffset(letter.Letter[0], letter.Offset))]);
+            this._index.Follow(this._first);
             this._index.Shown = true;
         }
 

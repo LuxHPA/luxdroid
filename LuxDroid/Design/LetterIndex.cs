@@ -13,7 +13,8 @@ namespace LuxDroid.Design;
 /// over its height, a letter without items dimmed, in a column 28 dp wide that the list leaves to it. A touch or a drag
 /// on a letter lights it in <c>accent</c> 700, shows it in the letter bubble, an action chip 16 dp at the left of the
 /// column level with the finger, and jumps to where the letter starts: while the finger moves to the rows already
-/// read, once it lifts to any. Only the column takes the touches; the room of the bubble lets them through to the list.
+/// read, once it lifts to any. Without a touch the letter of the first row in view is lit, following the scrolling. Only
+/// the column takes the touches; the room of the bubble lets them through to the list.
 /// </summary>
 public sealed class LetterIndexView : NativeView
 {
@@ -64,6 +65,16 @@ public sealed class LetterIndexView : NativeView
     private int[] _jumps = Array.Empty<int>();
 
     /// <summary>
+    /// The letters with items and the index of the first item of each; empty before <see cref="Show"/>
+    /// </summary>
+    private IReadOnlyList<LetterOffset> _letters = Array.Empty<LetterOffset>();
+
+    /// <summary>
+    /// The letter of the first row in view, by its index in <see cref="LetterJumps.LETTERS"/>; -1 for none
+    /// </summary>
+    private int _current = -1;
+
+    /// <summary>
     /// The column of Android, once built
     /// </summary>
     private LetterStripView? _strip;
@@ -101,6 +112,7 @@ public sealed class LetterIndexView : NativeView
     /// not empty</param>
     public void Show(IReadOnlyList<LetterOffset> letters)
     {
+        this._letters = letters;
         this._jumps = LetterJumps.Of(letters);
         for (int letter = 0; letter < this._present.Length; letter++)
         {
@@ -112,6 +124,19 @@ public sealed class LetterIndexView : NativeView
             }
         }
         this._strip?.Invalidate();
+    }
+
+    /// <summary>
+    /// Lights the letter of the row at <paramref name="offset"/>, the first one in view
+    /// </summary>
+    /// <param name="offset">The index in the list of the row</param>
+    public void Follow(int offset)
+    {
+        if (this._letters.Count == 0)
+            return;
+
+        this._current = LetterJumps.LetterOf(this._letters, offset);
+        this._strip?.Current = this._current;
     }
 
     #endregion
@@ -151,7 +176,7 @@ public sealed class LetterIndexView : NativeView
         {
             bubble.Visibility = ViewStates.Gone;
             this._jump(this._jumps[letter], true);
-        }) { ContentDescription = this._description };
+        }) { ContentDescription = this._description, Current = this._current };
         frame.AddView(this._strip, new FrameLayout.LayoutParams(android.Px(STRIP_WIDTH), ViewGroup.LayoutParams.MatchParent, GravityFlags.End));
         return frame;
     }
@@ -177,7 +202,7 @@ public sealed class LetterIndexView : NativeView
 
 /// <summary>
 /// The column of Android of a <see cref="LetterIndexView"/>: the letters in equal parts of its height, the one under the
-/// finger lit, and the touches that move from one to another
+/// finger lit, or without a touch the current one, and the touches that move from one to another
 /// </summary>
 public sealed class LetterStripView : Android.Views.View
 {
@@ -212,6 +237,11 @@ public sealed class LetterStripView : Android.Views.View
     /// The letter under the finger; -1 without a touch
     /// </summary>
     private int _letter = -1;
+
+    /// <summary>
+    /// The letter of the first row in view, lit without a touch; -1 for none
+    /// </summary>
+    private int _current = -1;
 
     #endregion
 
@@ -282,12 +312,32 @@ public sealed class LetterStripView : Android.Views.View
         this._paint.TextSize = Math.Min(this._textSize, part * 0.9f);
         for (int letter = 0; letter < LetterJumps.LETTERS.Length; letter++)
         {
-            bool touched = letter == this._letter;
-            this._paint.SetTypeface(LuxFonts.Get(LuxType.Index.Family, touched ? LuxType.Index.ActiveWeight ?? LuxType.Index.Weight : LuxType.Index.Weight));
-            this._paint.Color = touched ? lit : this._present[letter] ? present : absent;
+            // The letter under the finger, or without a touch the one of the first row in view
+            bool active = letter == (this._letter >= 0 ? this._letter : this._current);
+            this._paint.SetTypeface(LuxFonts.Get(LuxType.Index.Family, active ? LuxType.Index.ActiveWeight ?? LuxType.Index.Weight : LuxType.Index.Weight));
+            this._paint.Color = active ? lit : this._present[letter] ? present : absent;
             // From the centre of a part to the baseline of its letter
             baseline = -(this._paint.Ascent() + this._paint.Descent()) / 2;
             canvas.DrawText(LetterJumps.LETTERS, letter, letter + 1, this.Width / 2f, (letter + 0.5f) * part + baseline, this._paint);
+        }
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The letter of the first row in view, by its index in <see cref="LetterJumps.LETTERS"/>, lit without a touch; -1
+    /// for none
+    /// </summary>
+    public int Current
+    {
+        set
+        {
+            if (this._current == value)
+                return;
+            this._current = value;
+            this.Invalidate();
         }
     }
 

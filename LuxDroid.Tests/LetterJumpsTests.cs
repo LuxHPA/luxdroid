@@ -50,6 +50,21 @@ public class LetterJumpsTests
     }
 
     /// <summary>
+    /// An item takes the last letter that starts at it or before it, and an item before all letters the first one
+    /// </summary>
+    [Fact]
+    public void AnItemTakesTheLastLetterStartingAtItOrBefore()
+    {
+        LetterOffset[] index = new LetterOffset[] { new LetterOffset('B', 2), new LetterOffset('C', 10), new LetterOffset('M', 40) };
+
+        Assert.Equal(LetterJumps.LETTERS.IndexOf('B'), LetterJumps.LetterOf(index, 0));
+        Assert.Equal(LetterJumps.LETTERS.IndexOf('B'), LetterJumps.LetterOf(index, 9));
+        Assert.Equal(LetterJumps.LETTERS.IndexOf('C'), LetterJumps.LetterOf(index, 10));
+        Assert.Equal(LetterJumps.LETTERS.IndexOf('C'), LetterJumps.LetterOf(index, 39));
+        Assert.Equal(LetterJumps.LETTERS.IndexOf('M'), LetterJumps.LetterOf(index, 500));
+    }
+
+    /// <summary>
     /// The strip is divided in equal parts, one per letter
     /// </summary>
     [Fact]
