@@ -52,11 +52,6 @@ public sealed class ChipView : Android.Views.View
     private const float PRESSED_SCALE = 0.94f;
 
     /// <summary>
-    /// The share of the side the icon takes
-    /// </summary>
-    private const double ICON_RATIO = 0.46;
-
-    /// <summary>
     /// The widest glow of the light, the room it takes around the body
     /// </summary>
     private const double GLOW_REACH = 14;
@@ -114,7 +109,7 @@ public sealed class ChipView : Android.Views.View
         : base(context)
     {
         this._shape = ChipGeometry.For(side);
-        this._iconSide = side * ICON_RATIO;
+        this._iconSide = side * ChipGeometry.IconRatio;
         this._state = state;
         LuxPaint.Glowing(this);
     }
@@ -314,7 +309,7 @@ public sealed class ChipView : Android.Views.View
     }
 
     /// <summary>
-    /// The side of the body in dp, for the window class now: the icon takes 0.46 of it again
+    /// The side of the body in dp, for the window class now: the icon takes its share of it again
     /// </summary>
     public double Side
     {
@@ -323,14 +318,14 @@ public sealed class ChipView : Android.Views.View
             if (value == this._shape.Side)
                 return;
             this._shape = ChipGeometry.For(value);
-            this._iconSide = value * ICON_RATIO;
+            this._iconSide = value * ChipGeometry.IconRatio;
             this.RequestLayout();
             this.Invalidate();
         }
     }
 
     /// <summary>
-    /// The side of the icon in dp, 0.46 of the side of the body unless told otherwise
+    /// The side of the icon in dp, <see cref="ChipGeometry.IconRatio"/> of the side of the body unless told otherwise
     /// </summary>
     public double IconSide
     {
