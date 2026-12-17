@@ -2,6 +2,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
@@ -148,11 +149,11 @@ public sealed class CatalogPages
 
         actions = new List<RowAction>();
         if (item.Playable)
-            actions.Add(new RowAction(this._texts["player.actions.play_now"], () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNow)));
+            actions.Add(new RowAction(this._texts["player.actions.play_now"], () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNow), Icon: LuxIcons.Play));
         if (item.Queues)
         {
-            actions.Add(new RowAction(this._texts["player.actions.play_next"], () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNext)));
-            actions.Add(new RowAction(this._texts["player.actions.add_to_queue"], () => this._commands.PlayAsync(item.Ref, ItemAction.AddToQueue)));
+            actions.Add(new RowAction(this._texts["player.actions.play_next"], () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNext), Icon: LuxIcons.PlayNext));
+            actions.Add(new RowAction(this._texts["player.actions.add_to_queue"], () => this._commands.PlayAsync(item.Ref, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue));
         }
         folder = item.Kind == CatalogKind.Folder;
         switch (item.Kind)

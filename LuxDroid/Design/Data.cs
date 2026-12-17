@@ -39,6 +39,11 @@ public enum StatusTone
     Good,
 
     /// <summary>
+    /// <c>accent</c>, as a player that is ready
+    /// </summary>
+    On,
+
+    /// <summary>
     /// <c>warning</c>, as a connection that is coming back
     /// </summary>
     Warning,
@@ -151,7 +156,7 @@ public sealed class StatusDot : NativeView
     /// <summary>
     /// The node of Android
     /// </summary>
-    private sealed class DotView : Android.Views.View
+    internal sealed class DotView : Android.Views.View
     {
         /// <summary>
         /// The paint of the node
@@ -187,7 +192,7 @@ public sealed class StatusDot : NativeView
         /// <inheritdoc />
         protected override void OnDraw(Canvas canvas)
         {
-            this._paint.Color = Natives.Native(this._tone switch { StatusTone.Good => Palette.Good, StatusTone.Warning => Palette.Warning, _ => Palette.Error });
+            this._paint.Color = Natives.Native(this._tone switch { StatusTone.Good => Palette.Good, StatusTone.On => Palette.Accent, StatusTone.Warning => Palette.Warning, _ => Palette.Error });
             LuxPaint.DrawNode(canvas, this.Context!, this.Width / 2f, this.Height / 2f, LuxShape.NodeSmallSide, this._paint);
         }
     }

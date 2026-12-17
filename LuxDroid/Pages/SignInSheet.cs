@@ -70,20 +70,19 @@ public sealed class SignInSheet : ScrollView
     /// <param name="services">The services of the app</param>
     private SignInSheet(IServiceProvider services)
     {
-        VerticalStackLayout body = new VerticalStackLayout { Spacing = 12 };
+        FormColumn fields = new FormColumn();
 
         this._server = services.GetRequiredService<PhoneServer>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._logger = services.GetRequiredService<ILogger<SignInSheet>>();
         this._password = new TextField(this._texts["signIn.password"], null, password: true);
-        this._code = new TextField(this._texts["signIn.code"], null, Keyboard.Numeric);
-        this._submit = new Button(this._texts["signIn.submit"]) { HorizontalOptions = LayoutOptions.End };
+        this._code = new TextField(this._texts["signIn.code"], null, Keyboard.Numeric) { Mono = true };
+        this._submit = new Button(this._texts["signIn.submit"]);
         this._submit.Clicked += async (_, _) => await this.SubmitAsync();
-        body.Add(new TaperTitle { Text = this._texts["signIn.title"] });
-        body.Add(this._password);
-        body.Add(this._code);
-        body.Add(this._submit);
-        this.Content = body;
+        fields.Add(this._password);
+        fields.Add(this._code);
+        fields.Add(new SubmitRow(this._submit));
+        this.Content = new VerticalStackLayout { new SheetTitle(this._texts["signIn.title"]), fields };
     }
 
     #endregion

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Localization;
+using LuxDroid.Design;
 using LuxDroid.Localization;
 using LuxHPA.Api;
 using LuxHPA.Api.Json;
@@ -7,121 +8,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace LuxDroid.Pages.Player;
-
-/// <summary>
-/// The drawing of a step: one of the icons of the signal path, as in the signal path of LuxDSP
-/// </summary>
-public enum SignalPathIcon
-{
-    /// <summary>
-    /// The source file or stream
-    /// </summary>
-    Source,
-
-    /// <summary>
-    /// The decoding of SoX
-    /// </summary>
-    Decode,
-
-    /// <summary>
-    /// A rate conversion
-    /// </summary>
-    Resample,
-
-    /// <summary>
-    /// A gain
-    /// </summary>
-    Headroom,
-
-    /// <summary>
-    /// A filter or another effect
-    /// </summary>
-    Filter,
-
-    /// <summary>
-    /// A change of the sample, as dither and write
-    /// </summary>
-    Quantize,
-
-    /// <summary>
-    /// The modulator of DSD
-    /// </summary>
-    Modulate,
-
-    /// <summary>
-    /// The format delivered to the player
-    /// </summary>
-    Transport,
-
-    /// <summary>
-    /// The volume of the player
-    /// </summary>
-    Volume,
-
-    /// <summary>
-    /// The device
-    /// </summary>
-    Device,
-
-    /// <summary>
-    /// The chain of SoX on the processor
-    /// </summary>
-    Cpu,
-
-    /// <summary>
-    /// The chain of SoX on Vulkan
-    /// </summary>
-    Gpu,
-}
-
-/// <summary>
-/// A live value next to a step
-/// </summary>
-/// <param name="Text">The value</param>
-/// <param name="Danger">Clipping or underruns</param>
-/// <param name="Pulse">A chain that runs</param>
-public sealed record SignalPathChip(string Text, bool Danger = false, bool Pulse = false);
-
-/// <summary>
-/// A parameter or a measurement of a step, shown in its details
-/// </summary>
-/// <param name="Label">What it is</param>
-/// <param name="Value">Its value</param>
-public sealed record SignalPathFact(string Label, string Value);
-
-/// <summary>
-/// A row of the path: a step, or the heading of the chain of SoX
-/// </summary>
-/// <param name="Key">What keeps the details of the row open across updates</param>
-/// <param name="Icon">The drawing of the row</param>
-/// <param name="Title">The name of the step</param>
-/// <param name="Fact">The one-line fact of the step; empty for a heading</param>
-/// <param name="Chips">The live values</param>
-/// <param name="Details">The parameters and measurements shown on demand</param>
-/// <param name="Code">The SoX command shown on demand; empty for none</param>
-/// <param name="Problem">A live value is a problem</param>
-/// <param name="Steps">The steps of the chain under a heading; empty for a step</param>
-public sealed record SignalPathRow(
-    string Key,
-    SignalPathIcon Icon,
-    string Title,
-    string Fact,
-    IReadOnlyList<SignalPathChip> Chips,
-    IReadOnlyList<SignalPathFact> Details,
-    string Code,
-    bool Problem,
-    IReadOnlyList<SignalPathRow> Steps)
-{
-    /// <summary>
-    /// The key of the heading of the chain of SoX
-    /// </summary>
-    public const string CHAIN_KEY = "chain";
-
-    /// <summary>
-    /// The row is the heading of the chain of SoX
-    /// </summary>
-    public bool Band => this.Key == CHAIN_KEY;
-}
 
 /// <summary>
 /// The steps of the current track of the player of the phone, the chain of SoX under one band, and the clipping of
@@ -315,7 +201,6 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
 
             return new SignalPathRow(
                 SignalPathRow.CHAIN_KEY,
-                vulkan is null ? SignalPathIcon.Cpu : SignalPathIcon.Gpu,
                 string.Join(" · ", title),
                 string.Empty,
                 chips,
@@ -398,11 +283,11 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
             }
 
             code = step.Kind == StepKind.Decode ? CommandLine.Posix(step.Command) : string.Empty;
-            return new SignalPathRow(index.ToString(CultureInfo.InvariantCulture), face.Icon, face.Title, face.Fact, chips, face.Details, code, chips.Exists(chip => chip.Danger), Array.Empty<SignalPathRow>());
+            return new SignalPathRow(index.ToString(CultureInfo.InvariantCulture), face.Title, face.Fact, chips, face.Details, code, chips.Exists(chip => chip.Danger), Array.Empty<SignalPathRow>());
         }
 
         /// <summary>
-        /// The drawing, the name, the one-line fact and the parameters of a step, by its kind
+        /// The name, the one-line fact and the parameters of a step, by its kind
         /// </summary>
         /// <param name="path">The path</param>
         /// <param name="index">The index of the step in the path</param>
@@ -419,16 +304,16 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     List<string> parts = this.FormatParts(step.Output, true);
                     parts.Insert(0, Text(p["container"]).ToUpperInvariant());
                     return new StepFace(
-                        SignalPathIcon.Source, this._texts["signalPath.source"], string.Join(" · ", parts),
+                        this._texts["signalPath.source"], string.Join(" · ", parts),
                         [new SignalPathFact(this._texts["signalPath.container"], Text(p["container"]))]);
                 }
                 case StepKind.Decode:
-                    return new StepFace(SignalPathIcon.Decode, this._texts["signalPath.decode"], string.Join(" · ", this.FormatParts(step.Output, false)), []);
+                    return new StepFace(this._texts["signalPath.decode"], string.Join(" · ", this.FormatParts(step.Output, false)), []);
                 case StepKind.Resample:
                 {
                     string from = index > 0 ? this._formats.Rate(RateOf(path.Steps[index - 1].Output)) : MISSING;
                     return new StepFace(
-                        SignalPathIcon.Resample, this._texts["signalPath.resample"], $"{from} → {this._formats.Rate((uint)(Number(p["rate_hz"]) ?? 0))}",
+                        this._texts["signalPath.resample"], $"{from} → {this._formats.Rate((uint)(Number(p["rate_hz"]) ?? 0))}",
                         [
                             new SignalPathFact(this._texts["signalPath.quality"], this._formats.ResamplerQuality(Text(p["quality"]))),
                             new SignalPathFact(this._texts["signalPath.phase"], this._formats.ResamplerPhase(Text(p["phase"]))),
@@ -439,7 +324,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     string fact = p["automatic"]?.GetValueKind() == JsonValueKind.True
                         ? $"{this.SignedDb(Number(p["gain_db"]), 1)} · {this._texts["signalPath.auto"]}"
                         : this.SignedDb(Number(p["gain_db"]), 1);
-                    return new StepFace(SignalPathIcon.Headroom, this._texts["signalPath.headroom"], fact, []);
+                    return new StepFace(this._texts["signalPath.headroom"], fact, []);
                 }
                 case StepKind.Equalizer:
                     return this.Equalizer(p);
@@ -447,10 +332,10 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     return this.Fir(p);
                 case StepKind.Gain:
                     return new StepFace(
-                        SignalPathIcon.Headroom, Named(p, this._texts["elements.names.gain"]), $"{this.SignedDb(Number(p["gain_db"]), 1)} · {this.Channels(p["channels"])}", []);
+                        Named(p, this._texts["elements.names.gain"]), $"{this.SignedDb(Number(p["gain_db"]), 1)} · {this.Channels(p["channels"])}", []);
                 case StepKind.Delay:
                     return new StepFace(
-                        SignalPathIcon.Filter, Named(p, this._texts["elements.names.delay"]), $"{this.NumberText(p["delay_ms"], 3)} ms · {this.Channels(p["channels"])}", []);
+                        Named(p, this._texts["elements.names.delay"]), $"{this.NumberText(p["delay_ms"], 3)} ms · {this.Channels(p["channels"])}", []);
                 case StepKind.Crossfeed:
                     return this.Crossfeed(p);
                 case StepKind.Align:
@@ -463,10 +348,10 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                             parts.Add(Text(delay));
                         fact = string.Join(" · ", parts);
                     }
-                    return new StepFace(SignalPathIcon.Filter, this._texts["signalPath.align"], fact, []);
+                    return new StepFace(this._texts["signalPath.align"], fact, []);
                 }
                 case StepKind.Pad:
-                    return new StepFace(SignalPathIcon.Filter, this._texts["signalPath.pad"], this._texts["signalPath.samples", this.NumberText(p["tail_samples"], 0)], []);
+                    return new StepFace(this._texts["signalPath.pad"], this._texts["signalPath.samples", this.NumberText(p["tail_samples"], 0)], []);
                 case StepKind.Dither:
                     return this.Dither(p);
                 case StepKind.Write:
@@ -479,7 +364,6 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     parts.Insert(0, "Opus");
                     parts.Add("VBR");
                     return new StepFace(
-                        SignalPathIcon.Quantize,
                         this._texts["signalPath.encode"],
                         string.Join(" · ", parts),
                         [new SignalPathFact(this._texts["signalPath.complexity"], Text(p["complexity"]))]);
@@ -488,12 +372,12 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                 {
                     List<string> parts = this.FormatParts(step.Output, false);
                     parts.Insert(0, Carried(step.Output));
-                    return new StepFace(SignalPathIcon.Transport, this._texts["signalPath.transport"], string.Join(" · ", parts), []);
+                    return new StepFace(this._texts["signalPath.transport"], string.Join(" · ", parts), []);
                 }
                 case StepKind.Volume:
                     return this.Volume(p);
                 default:
-                    return new StepFace(SignalPathIcon.Filter, SnakeCaseEnumConverter<StepKind>.Name(step.Kind), string.Join(" · ", this.FormatParts(step.Output, false)), []);
+                    return new StepFace(SnakeCaseEnumConverter<StepKind>.Name(step.Kind), string.Join(" · ", this.FormatParts(step.Output, false)), []);
             }
         }
 
@@ -520,7 +404,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                 details.Add(new SignalPathFact(this._texts["signalPath.gain"], gain));
             }
             details.Add(new SignalPathFact(this._texts["signalPath.channels"], this.Channels(p["channels"])));
-            return new StepFace(SignalPathIcon.Filter, Named(p, this._texts["elements.names.eq"]), string.Join(" · ", parts), details);
+            return new StepFace(Named(p, this._texts["elements.names.eq"]), string.Join(" · ", parts), details);
         }
 
         /// <summary>
@@ -533,7 +417,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
             string taps = this._texts["signalPath.taps", this.NumberText(p["taps"], 0)];
 
             return new StepFace(
-                SignalPathIcon.Filter, Named(p, this._texts["elements.names.fir"]), $"{Text(p["impulse_name"])} · {taps}",
+                Named(p, this._texts["elements.names.fir"]), $"{Text(p["impulse_name"])} · {taps}",
                 [
                     new SignalPathFact(this._texts["signalPath.variant"], this._formats.Rate((uint)(Number(p["variant_rate_hz"]) ?? 0))),
                     new SignalPathFact(this._texts["signalPath.length"], taps),
@@ -554,7 +438,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
             string feed = $"{this.NumberText(p["feed_db"], 1)} dB";
 
             return new StepFace(
-                SignalPathIcon.Filter, Named(p, this._texts["elements.names.crossfeed"]), $"{preset} · {cutoff} · {feed}",
+                Named(p, this._texts["elements.names.crossfeed"]), $"{preset} · {cutoff} · {feed}",
                 [
                     new SignalPathFact(this._texts["signalPath.preset"], preset),
                     new SignalPathFact(this._texts["signalPath.cutoff"], cutoff),
@@ -587,7 +471,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     kind = this._texts["signalPath.none"].Value;
                     break;
             }
-            return new StepFace(SignalPathIcon.Quantize, this._texts["signalPath.dither"], $"{this._texts["formats.bits", this.NumberText(p["bits"], 0)]} · {kind}", []);
+            return new StepFace(this._texts["signalPath.dither"], $"{this._texts["formats.bits", this.NumberText(p["bits"], 0)]} · {kind}", []);
         }
 
         /// <summary>
@@ -610,7 +494,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                 parts = this.FormatParts(step.Output, false);
             }
             parts.Insert(0, Carried(step.Output));
-            return new StepFace(SignalPathIcon.Quantize, this._texts["signalPath.write"], string.Join(" · ", parts), []);
+            return new StepFace(this._texts["signalPath.write"], string.Join(" · ", parts), []);
         }
 
         /// <summary>
@@ -638,7 +522,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
             }
             if (p["trellis"] is JsonObject trellis)
                 details.Add(new SignalPathFact(this._texts["signalPath.trellis"], this._texts["signalPath.trellisValue", Text(trellis["order"]), Text(trellis["paths"]), Text(trellis["latency"])]));
-            return new StepFace(SignalPathIcon.Modulate, this._texts["signalPath.modulate"], $"{modulator} · {this._formats.Rate(RateOf(step.Output))}", details);
+            return new StepFace(this._texts["signalPath.modulate"], $"{modulator} · {this._formats.Rate(RateOf(step.Output))}", details);
         }
 
         /// <summary>
@@ -692,7 +576,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     parts.Add(this._texts["signalPath.playerSilence"]);
                 }
             }
-            return new StepFace(SignalPathIcon.Volume, this._texts["signalPath.volumeStep"], string.Join(" · ", parts), []);
+            return new StepFace(this._texts["signalPath.volumeStep"], string.Join(" · ", parts), []);
         }
 
         /// <summary>
@@ -955,11 +839,10 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
         /// <summary>
         /// What a step is, apart from its live values
         /// </summary>
-        /// <param name="Icon">The drawing of the step</param>
         /// <param name="Title">The name of the step</param>
         /// <param name="Fact">The one-line fact of the step</param>
         /// <param name="Details">The parameters of the step, which its measurements follow</param>
-        private sealed record StepFace(SignalPathIcon Icon, string Title, string Fact, List<SignalPathFact> Details);
+        private sealed record StepFace(string Title, string Fact, List<SignalPathFact> Details);
 
         #endregion
     }

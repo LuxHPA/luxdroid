@@ -2,14 +2,14 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxHPA.Api;
 using System.Globalization;
-using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Music;
 
 /// <summary>
-/// The information of an album of the library in a sheet, under its title: year, duration, tracks, discs when more than
-/// one, format, date of addition, folder and dynamic range, each only when the music server has it. The format is
+/// The information of an album of the library in a sheet, under its title, a row of data for each fact: year, duration,
+/// tracks, discs when more than one, format, date of addition, folder in <c>type.mono</c> and dynamic range, each only
+/// when the music server has it. The format is
 /// written as the player indicator writes it, as «FLAC 24/96» or «DSF · DSD64»; an album whose tracks differ has mixed
 /// formats.
 /// </summary>
@@ -24,21 +24,11 @@ public sealed class AlbumInfoSheet : ScrollView
     /// <param name="rows">The facts</param>
     private AlbumInfoSheet(string title, IEnumerable<AlbumFact> rows)
     {
-        VerticalStackLayout body = new VerticalStackLayout { Spacing = 12 };
+        VerticalStackLayout body = new VerticalStackLayout();
 
-        body.Add(new TaperTitle { Text = title });
+        body.Add(new SheetTitle(title));
         foreach (AlbumFact row in rows)
-        {
-            body.Add(new VerticalStackLayout
-            {
-                Spacing = 2,
-                Children =
-                {
-                    new Label { Text = row.Label }.Typed(LuxType.Caption).Themed(Label.TextColorProperty, Palette.Text2),
-                    new Label { Text = row.Value, LineBreakMode = LineBreakMode.CharacterWrap }.Typed(LuxType.Body).Themed(Label.TextColorProperty, Palette.Text1),
-                },
-            });
-        }
+            body.Add(new KeyValue(row.Label, row.Value) { Mono = row.Mono });
         this.Content = body;
     }
 
@@ -80,7 +70,7 @@ public sealed class AlbumInfoSheet : ScrollView
         if (info.Added is DateTimeOffset added)
             rows.Add(new AlbumFact(texts["music.info.added"], added.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)));
         if (!string.IsNullOrEmpty(info.Path))
-            rows.Add(new AlbumFact(texts["music.info.path"], info.Path));
+            rows.Add(new AlbumFact(texts["music.info.path"], info.Path, Mono: true));
         if (info.DynamicRange is double range)
             rows.Add(new AlbumFact(texts["music.info.dynamicRange"], formats.Number(range)));
 
@@ -96,7 +86,8 @@ public sealed class AlbumInfoSheet : ScrollView
     /// </summary>
     /// <param name="Label">What it is</param>
     /// <param name="Value">Its value</param>
-    private sealed record AlbumFact(string Label, string Value);
+    /// <param name="Mono">The value is technical, in <c>type.mono</c></param>
+    private sealed record AlbumFact(string Label, string Value, bool Mono = false);
 
     #endregion
 }

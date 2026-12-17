@@ -6,7 +6,6 @@ using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Player;
 using LuxDroid.Server;
 using LuxHPA.Design.Icons;
-using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages;
 
@@ -52,7 +51,7 @@ public sealed class HomePage : AppPage, IReloadable
     /// <summary>
     /// The shelves, one under the other; the last one rests above the fade at the bottom of the page
     /// </summary>
-    private readonly VerticalStackLayout _shelves = new VerticalStackLayout { Padding = new Thickness(0, 0, 0, LuxSpace.Space16) };
+    private readonly ShelfColumn _shelves = new ShelfColumn();
 
     /// <summary>
     /// The loading thread, the empty state or the failure, and Riprova, while no shelf shows
@@ -225,16 +224,16 @@ public sealed class HomePage : AppPage, IReloadable
     }
 
     /// <summary>
-    /// The card of an item of a shelf: a tap does what a tap on its row does, a long press opens the «…» menu of the
-    /// row
+    /// The card of an item of a shelf: a tap does what a tap on its row does, a long press opens the action sheet of
+    /// the row
     /// </summary>
     /// <param name="item">The item</param>
     /// <returns>The card</returns>
-    private static CardContent Card(MediaItem item)
+    private CardContent Card(MediaItem item)
     {
         return new CardContent(
             item.Title, item.Subtitle, item.ImageKey, item.Icon ?? LuxIcons.TrackPlaceholder, () => item.Open?.Invoke(),
-            item.Actions.Count > 0 ? anchor => RowMenu.Show(anchor, item.Actions) : null);
+            item.Actions.Count > 0 ? () => item.ShowActions(this._images) : null);
     }
 
     /// <summary>

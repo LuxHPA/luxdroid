@@ -131,9 +131,9 @@ public sealed class MediaRowView : FrameLayout
     private Action? _removed;
 
     /// <summary>
-    /// What «…» does, from the button; null for a row without it
+    /// What «…» does; null for a row without it
     /// </summary>
-    private Action<Android.Views.View>? _moreTapped;
+    private Action? _moreTapped;
 
     /// <summary>
     /// The row is a track row
@@ -210,7 +210,7 @@ public sealed class MediaRowView : FrameLayout
 
         this._remove = context.IconButton(LuxIcons.Delete, () => this._removed?.Invoke());
         this._row.AddView(this._remove, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)));
-        this._more = context.IconButton(LuxIcons.More, () => this._moreTapped?.Invoke(this._more!));
+        this._more = context.IconButton(LuxIcons.More, () => this._moreTapped?.Invoke());
         this._row.AddView(this._more, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)) { MarginEnd = -context.Px(MORE_OVERHANG) });
 
         this._heading = context.Text(LuxType.Label);
@@ -365,9 +365,9 @@ public sealed class MediaRowView : FrameLayout
     }
 
     /// <summary>
-    /// What «…» does, from its button; null hides it
+    /// What «…» does; null hides it
     /// </summary>
-    public Action<Android.Views.View>? More
+    public Action? More
     {
         set
         {

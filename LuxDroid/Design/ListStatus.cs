@@ -108,11 +108,13 @@ public sealed class ListStatus : NativeView
     }
 
     /// <summary>
-    /// Creates the state of a failure the user resolves outside the app
+    /// Creates the state of a failure the user resolves outside the app, on a page without the frame: 16 from the sides
+    /// of the room
     /// </summary>
     /// <param name="failure">The failure, with what resolves it</param>
     public ListStatus(string failure)
     {
+        this.Margin = new Thickness(LuxSpace.Space16, 0);
         this._loading = false;
         this._message = failure;
         this._failed = true;

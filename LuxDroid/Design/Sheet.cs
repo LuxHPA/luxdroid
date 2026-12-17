@@ -3,7 +3,9 @@ using Android.Views;
 using Android.Widget;
 using AndroidX.Core.View;
 using Google.Android.Material.BottomSheet;
+using AndroidX.CoordinatorLayout.Widget;
 using Microsoft.Maui.Platform;
+using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 using View = Microsoft.Maui.Controls.View;
 
@@ -13,7 +15,7 @@ namespace LuxDroid.Design;
 /// A sheet over the window, on the bottom sheet of Material: on <c>surface.1</c> with the radius of a sheet at the top
 /// and the ring of <c>rule</c>, the handle of <c>line</c> 12 dp from its edge, the content 24 dp from its sides, over
 /// the scrim. It closes when dragged down, touched outside or with Back, and opens at most up to 48 dp below the
-/// status bar.
+/// status bar. On a tablet it is 480 dp wide, from <c>content.left</c> of the frame.
 /// </summary>
 public static class Sheet
 {
@@ -33,6 +35,11 @@ public static class Sheet
     /// The room between the handle and the content
     /// </summary>
     private const double HANDLE_BOTTOM = LuxSpace.Space14;
+
+    /// <summary>
+    /// The width of a sheet on a tablet
+    /// </summary>
+    private const double TABLET_WIDTH = 480;
 
     #endregion
 
@@ -61,11 +68,17 @@ public static class Sheet
         int tallest;
         int side;
         float radius;
+        WindowClass window;
+        bool tablet;
 
         if (activity is null || context is null)
             return () => { };
 
-        dialog = new BottomSheetDialog(activity);
+        // On a tablet the sheet stands at content.left: its margin at the start is the one of the frame, not the one of
+        // the bars of the system that Material gives it
+        window = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>().Class;
+        tablet = window is WindowClass.TabletPortrait or WindowClass.TabletLandscape;
+        dialog = tablet ? new BottomSheetDialog(activity, Resource.Style.LuxDroid_TabletSheetDialog) : new BottomSheetDialog(activity);
 
         // The window runs under the bars of the system, and the sheet stays between them
         decor = activity.Window!.DecorView;
@@ -112,6 +125,13 @@ public static class Sheet
         // goes on it there
         if (dialog.FindViewById(Resource.Id.design_bottom_sheet) is { } container)
         {
+            if (tablet && container.LayoutParameters is CoordinatorLayout.LayoutParams place)
+            {
+                dialog.Behavior.MaxWidth = activity.Px(TABLET_WIDTH);
+                place.Gravity = (int)(GravityFlags.Top | GravityFlags.Start);
+                place.MarginStart = activity.Px(LuxFrame.For(window).ContentLeft);
+                container.LayoutParameters = place;
+            }
             container.LayoutChange += (_, _) =>
             {
                 if (container.Background != face)
@@ -128,6 +148,94 @@ public static class Sheet
         };
         dialog.Show();
         return dialog.Dismiss;
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// The title of a sheet: tapered in <c>type.display-sm</c>, with an optional summary in <c>type.secondary</c> after it
+/// on its line, and 12 dp under it before the content
+/// </summary>
+public sealed class SheetTitle : NativeView
+{
+    #region Constants
+
+    /// <summary>
+    /// The room between the title and its summary
+    /// </summary>
+    private const double SUMMARY_GAP = LuxSpace.Space12;
+
+    #endregion
+
+    #region Class fields
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    private readonly string _title;
+
+    /// <summary>
+    /// The summary; null for none
+    /// </summary>
+    private string? _summary;
+
+    /// <summary>
+    /// The summary of Android, once built
+    /// </summary>
+    private TextView? _summaryText;
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the title
+    /// </summary>
+    /// <param name="title">The title</param>
+    public SheetTitle(string title)
+    {
+        this._title = title;
+    }
+
+    #endregion
+
+    #region Internal methods
+
+    /// <inheritdoc />
+    protected internal override Android.Views.View Build(IMauiContext context)
+    {
+        Android.Content.Context android = context.Context!;
+        WideLayout row = new WideLayout(android);
+        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Text = this._title };
+
+        row.SetGravity(GravityFlags.Bottom);
+        row.SetPadding(0, 0, 0, android.Px(LuxSpace.Space12));
+        row.AddView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { Weight = 0 });
+        this._summaryText = android.Text(LuxType.Secondary);
+        this._summaryText.SetTextColor(Natives.Native(Palette.Text2));
+        row.AddView(this._summaryText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginStart = android.Px(SUMMARY_GAP) });
+        this.Summary = this._summary;
+        return row;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The summary after the title; null for none
+    /// </summary>
+    public string? Summary
+    {
+        set
+        {
+            this._summary = value;
+            if (this._summaryText is null)
+                return;
+            this._summaryText.Text = value;
+            this._summaryText.Visibility = value is null ? ViewStates.Gone : ViewStates.Visible;
+        }
     }
 
     #endregion

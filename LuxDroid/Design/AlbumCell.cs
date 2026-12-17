@@ -52,7 +52,7 @@ public sealed class AlbumCellView : LinearLayout
     /// <summary>
     /// What a long press does, from the cell; null for nothing
     /// </summary>
-    private Action<Android.Views.View>? _longPressed;
+    private Action? _longPressed;
 
     #endregion
 
@@ -72,7 +72,7 @@ public sealed class AlbumCellView : LinearLayout
         this.LongClickable = true;
         LuxStates.Row(this);
         this.Click += (_, _) => this._tapped?.Invoke();
-        this.LongClick += (_, _) => this._longPressed?.Invoke(this);
+        this.LongClick += (_, _) => this._longPressed?.Invoke();
 
         this._cover = new CoverView(context, covers, coverSide);
         this.AddView(this._cover, new LayoutParams(ViewGroup.LayoutParams.MatchParent, 0));
@@ -94,8 +94,8 @@ public sealed class AlbumCellView : LinearLayout
     /// <param name="imageKey">The key of the cover; null for none</param>
     /// <param name="icon">The icon of the placeholder of the cover</param>
     /// <param name="tapped">What a tap does</param>
-    /// <param name="longPressed">What a long press does, from the cell; null for nothing</param>
-    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, Action tapped, Action<Android.Views.View>? longPressed)
+    /// <param name="longPressed">What a long press does; null for nothing</param>
+    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, Action tapped, Action? longPressed)
     {
         this._tapped = tapped;
         this._longPressed = longPressed;

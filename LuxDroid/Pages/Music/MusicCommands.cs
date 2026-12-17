@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 using LuxHPA.Api;
 
 namespace LuxDroid.Pages.Music;
@@ -119,20 +120,20 @@ public sealed class MusicCommands
         ControlInfo? info = this._server.Info;
         List<RowAction> actions = new List<RowAction>
         {
-            new RowAction(this._texts["player.actions.play_now"], () => this.PlayAsync(itemRef, ItemAction.PlayNow)),
-            new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext)),
-            new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue)),
+            new RowAction(this._texts["player.actions.play_now"], () => this.PlayAsync(itemRef, ItemAction.PlayNow), Icon: LuxIcons.Play),
+            new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext), Icon: LuxIcons.PlayNext),
+            new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue),
         };
 
         if (startsRadio)
-            actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this.PlayAsync(itemRef, ItemAction.StartRadio)));
+            actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this.PlayAsync(itemRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio));
         if (addsToPlaylist && info is not null)
         {
             actions.Add(new RowAction(this._texts["player.addToPlaylist"], () =>
             {
                 PlaylistSheet.Show(this._services, itemRef, () => (TabsPage.Shown.FrontPage as IReloadable)?.Reload());
                 return Task.CompletedTask;
-            }));
+            }, Icon: LuxIcons.AddToPlaylist));
         }
         return actions;
     }
@@ -160,7 +161,7 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => (TabsPage.Shown.FrontPage as IReloadable)?.Reload());
-        }, 2));
+        }, 2, Icon: LuxIcons.Edit));
         actions.Add(new RowAction(this._texts["player.deletePlaylist"], async () =>
         {
             bool confirmed = await ConfirmDialog.AskAsync(
@@ -171,7 +172,7 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Delete(), deleted);
-        }, 2));
+        }, 2, Icon: LuxIcons.Delete, Danger: true));
     }
 
     /// <summary>
@@ -220,7 +221,7 @@ public sealed class MusicCommands
     public RowAction AlbumInfoAction(Album album)
     {
         return new RowAction(this._texts["music.info"], () => this.RunAsync("player.browseFailed", async () =>
-            AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), 2);
+            AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), 2, Icon: LuxIcons.Info);
     }
 
     #endregion

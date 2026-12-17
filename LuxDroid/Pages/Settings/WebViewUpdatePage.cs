@@ -1,4 +1,3 @@
-using LuxHPA.Design.Tokens;
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Design;
@@ -20,11 +19,7 @@ public sealed class WebViewUpdatePage : AppPage
     /// <param name="installed">The version of the WebView of the phone</param>
     public WebViewUpdatePage(IStringLocalizer<AppTexts> texts, int minimum, int installed)
     {
-        this.Body = new ContentView
-        {
-            Padding = new Thickness(LuxSpace.Space16, 0),
-            Content = new ListStatus(texts["webview.message", minimum, installed]),
-        };
+        this.Body = new ListStatus(texts["webview.message", minimum, installed]);
     }
 
     /// <inheritdoc />

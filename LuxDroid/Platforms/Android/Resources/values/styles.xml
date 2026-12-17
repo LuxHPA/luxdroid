@@ -28,4 +28,14 @@
         <item name="android:statusBarColor">@color/lux_surface_bg</item>
         <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
     </style>
+
+    <!-- The bottom sheets of a tablet: their margins at the sides are the ones of the app, which puts them at
+         content.left, and not the insets of the bars of the system. -->
+    <style name="LuxDroid.TabletSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/LuxDroid.TabletSheet</item>
+    </style>
+    <style name="LuxDroid.TabletSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="marginLeftSystemWindowInsets">false</item>
+        <item name="marginRightSystemWindowInsets">false</item>
+    </style>
 </resources>

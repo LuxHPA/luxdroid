@@ -83,7 +83,7 @@ public sealed class MediaRow : NativeView
         this._view.ShowCover(item.ImageKey, item.Icon ?? LuxIcons.TrackPlaceholder, item.Person);
         this._view.Tapped = () => item.Open?.Invoke();
         this._view.Removed = item.Remove is null ? null : () => _ = item.Remove();
-        this._view.More = item.Actions.Count > 0 ? anchor => RowMenu.Show(anchor, item.Actions) : null;
+        this._view.More = item.Actions.Count > 0 ? () => item.ShowActions(this._images) : null;
         this._view.ShowRow(item.Title, item.Subtitle, item.Trailing, item.Opens, item.Current);
     }
 

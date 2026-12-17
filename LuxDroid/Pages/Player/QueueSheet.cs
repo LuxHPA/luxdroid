@@ -8,12 +8,13 @@ using LuxHPA.Api;
 using System.Collections.ObjectModel;
 using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
+using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Player;
 
 /// <summary>
-/// The queue of the player of the phone in a sheet: «N tracks · X min left», the current item highlighted, a tap plays
-/// from an item, and its «…» menu closes the sheet for the album or the artist. With an editable queue the rows move
+/// The queue of the player of the phone in a sheet: its title with «N tracks · X min left», the current item with the
+/// thread of light, a tap plays from an item, and its action sheet closes the sheet for the album or the artist. With an editable queue the rows move
 /// by dragging and leave with the bin, and the queue clears after a confirmation; the queue saves as a playlist where
 /// the music server saves it. It follows the queue while open, a page of 100 items at a time.
 /// </summary>
@@ -71,14 +72,14 @@ public sealed class QueueSheet : Grid
     private readonly ObservableCollection<MediaItem> _items = new ObservableCollection<MediaItem>();
 
     /// <summary>
-    /// «N tracks · X min left»
+    /// The title, with «N tracks · X min left»
     /// </summary>
-    private readonly Label _summary = new Label { VerticalTextAlignment = TextAlignment.Center }.Typed(LuxType.Title);
+    private readonly SheetTitle _title;
 
     /// <summary>
-    /// The text of the empty queue
+    /// The empty state of the empty queue
     /// </summary>
-    private readonly Label _empty = new Label { VerticalOptions = LayoutOptions.Start, Margin = new Thickness(16) }.Typed(LuxType.Body);
+    private readonly ListStatus _empty;
 
     /// <summary>
     /// Saves the queue as a playlist
@@ -133,7 +134,6 @@ public sealed class QueueSheet : Grid
         bool editable;
         MusicServerImages images = services.GetRequiredService<MusicServerImages>();
         CollectionView list;
-        VerticalStackLayout header;
 
         this._server = services.GetRequiredService<PhoneServer>();
         this._client = services.GetRequiredService<LuxDspClient>();
@@ -143,9 +143,8 @@ public sealed class QueueSheet : Grid
         this._formats = services.GetRequiredService<Formats>();
         this._logger = services.GetRequiredService<ILogger<QueueSheet>>();
         editable = this._server.Info?.EditableQueue == true;
-        this._summary.Themed(Label.TextColorProperty, Palette.Text1);
-        this._empty.Themed(Label.TextColorProperty, Palette.Text2);
-        this._empty.Text = this._texts["player.queueEmpty"];
+        this._title = new SheetTitle(this._texts["player.queueTitle"]);
+        this._empty = new ListStatus(this._texts["common.retry"], () => _ = this.LoadAsync(0)) { Loading = false };
 
         this._save = new Button(this._texts["player.saveQueue"]) { Ghost = true, Small = true };
         this._save.Clicked += (_, _) => _ = this.SaveAsync();
@@ -172,17 +171,12 @@ public sealed class QueueSheet : Grid
             if (from >= 0)
                 await this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.MoveInQueue(from, this._items.IndexOf(this._before[from]))));
         };
-        header = new VerticalStackLayout
-        {
-            Padding = new Thickness(0, 0, 0, 4),
-            Children = { this._summary, new HorizontalStackLayout { HorizontalOptions = LayoutOptions.End, Children = { this._save, this._clear } } },
-        };
-
-        this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
-        this.Add(header, 0, 0);
-        this.Add(list, 0, 1);
+        this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
+        this.Add(this._title, 0, 0);
+        this.Add(new ActionRow(this._save, this._clear), 0, 1);
+        this.Add(list, 0, 2);
         // Over the list: CollectionView of Android loses rows inserted while a footer view changes
-        this.Add(this._empty, 0, 1);
+        this.Add(this._empty, 0, 2);
     }
 
     #endregion
@@ -254,7 +248,7 @@ public sealed class QueueSheet : Grid
         tracks = this._formats.Tracks(this._total);
         if (queue?.RemainingSeconds is null)
         {
-            this._summary.Text = tracks;
+            this._title.Summary = tracks;
         }
         else
         {
@@ -262,11 +256,11 @@ public sealed class QueueSheet : Grid
             string left = seconds >= 3600
                 ? this._texts["player.hoursMinutes", (int)(seconds / 3600), (int)(seconds % 3600 / 60)]
                 : this._texts["player.minutes", (int)Math.Round(seconds / 60)];
-            this._summary.Text = this._texts["player.queueSummary", tracks, left];
+            this._title.Summary = this._texts["player.queueSummary", tracks, left];
         }
         this._save.IsEnabled = this._total > 0;
         this._clear.IsEnabled = this._total > 0;
-        this._empty.IsVisible = this._total == 0;
+        this._empty.Message = this._total == 0 ? this._texts["player.queueEmpty"].Value : null;
 
         if (queue?.Version != this._version || queue?.CurrentIndex != this._currentIndex)
         {
@@ -327,7 +321,7 @@ public sealed class QueueSheet : Grid
     }
 
     /// <summary>
-    /// The row of an item of the queue: a tap plays from it, its «…» menu closes the sheet for the album or the
+    /// The row of an item of the queue: a tap plays from it, its action sheet closes the sheet for the album or the
     /// artist, and the bin removes it from an editable queue
     /// </summary>
     /// <param name="entry">The item</param>
@@ -351,12 +345,12 @@ public sealed class QueueSheet : Grid
                 {
                     this._close();
                     return this._navigator.GoToAlbumAsync(entry);
-                }),
+                }, Icon: LuxIcons.GoToAlbum),
                 new RowAction(this._texts["music.goToArtist"], () =>
                 {
                     this._close();
                     return this._navigator.GoToArtistAsync(entry);
-                }),
+                }, Icon: LuxIcons.GoToArtist),
             },
             Remove = editable ? () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.RemoveFromQueue(at))) : null,
         };

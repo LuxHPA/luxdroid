@@ -4,6 +4,7 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Globalization;
+using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
@@ -178,8 +179,8 @@ public sealed class MusicNavigator
 
         actions.Add(new RowAction(
             this._texts["music.goToAlbum"],
-            () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), 1));
-        actions.Add(new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), 1));
+            () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), 1, Icon: LuxIcons.GoToAlbum));
+        actions.Add(new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), 1, Icon: LuxIcons.GoToArtist));
         return new MediaItem(track.Title, string.Join(" · ", new string?[] { track.Artist, track.Album }.Where(part => !string.IsNullOrEmpty(part))))
         {
             ImageKey = track.ImageKey,
@@ -471,7 +472,7 @@ public sealed class MusicNavigator
     /// <returns>The action</returns>
     private RowAction GoToArtistAction(Album album)
     {
-        return new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), 1);
+        return new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), 1, Icon: LuxIcons.GoToArtist);
     }
 
     #endregion

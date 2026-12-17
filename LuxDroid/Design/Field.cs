@@ -129,7 +129,8 @@ public abstract class Field : NativeView
 }
 
 /// <summary>
-/// A text field: the value in <c>type.body</c>, without a hint; a password hides its characters
+/// A text field: the value in <c>type.body</c>, or <c>type.mono-lg</c> for a code, without a hint; a password hides its
+/// characters
 /// </summary>
 public sealed class TextField : Field
 {
@@ -216,7 +217,7 @@ public sealed class TextField : Field
                 : this._keyboard == Keyboard.Url
                     ? InputTypes.ClassText | InputTypes.TextVariationUri
                     : InputTypes.ClassText | InputTypes.TextFlagNoSuggestions;
-        line.Hold(input, LuxType.Body);
+        line.Hold(input, this.Mono ? LuxType.MonoLg : LuxType.Body);
 
         // A single line sets a transformation of its own, and the password hides its characters with its own
         if (this._password)
@@ -258,6 +259,11 @@ public sealed class TextField : Field
     /// The text, trimmed; empty for none
     /// </summary>
     public string Text => this._value.Trim();
+
+    /// <summary>
+    /// Whether the value is a code, in <c>type.mono-lg</c>
+    /// </summary>
+    public bool Mono { get; init; }
 
     #endregion
 }

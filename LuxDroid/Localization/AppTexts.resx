@@ -219,6 +219,7 @@
   <data name="player.queueFailed" xml:space="preserve"><value>Queue not read</value></data>
   <data name="player.queueSaved" xml:space="preserve"><value>Queue saved as «{0}»</value></data>
   <data name="player.queueSummary" xml:space="preserve"><value>{0} · {1} left</value></data>
+  <data name="player.queueTitle" xml:space="preserve"><value>Queue</value></data>
   <data name="player.radio" xml:space="preserve"><value>Auto radio</value></data>
   <data name="player.renamePlaylist" xml:space="preserve"><value>Rename</value></data>
   <data name="player.renamePlaylistTitle" xml:space="preserve"><value>Rename the playlist</value></data>

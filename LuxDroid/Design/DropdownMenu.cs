@@ -11,10 +11,11 @@ using WindowManagerLayoutParams = Android.Views.WindowManagerLayoutParams;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// The menu of a select: <c>surface.1</c> with the radius of a card and a ring of <c>rule</c>, as wide as the line of
-/// the field plus 12 on each side, under the field, or above it when there is no room below. Its items are 48 dp high
-/// with a node before the label; the item picked has the node in <c>accent</c> and its label at 600. Past six items the
-/// menu scrolls, at most six and a half high. It closes on a tap outside, on Back and on a choice, fading out; it opens
+/// The menu of a select or of a control such as the order of a list: <c>surface.1</c> with the radius of a card and a
+/// ring of <c>rule</c>; from a field as wide as its line plus 12 on each side, from a control as wide as its widest
+/// item with its end at the end of the control; under the field or the control, or above it when there is no room
+/// below. Its items are 48 dp high with a node before the label; the item picked has the node in <c>accent</c> and its
+/// label at 600. Past six items the menu scrolls, at most six and a half high. It closes on a tap outside, on Back and on a choice, fading out; it opens
 /// fading in from a scale of 0.96. A menu whose field leaves the window closes at once.
 /// </summary>
 public sealed class DropdownMenu : PopupWindow
@@ -100,7 +101,7 @@ public sealed class DropdownMenu : PopupWindow
     #region Public methods
 
     /// <summary>
-    /// Opens the menu of <paramref name="labels"/> from the line of a field
+    /// Opens the menu of <paramref name="labels"/> from the line of a field, as wide as the line plus 12 dp on each side
     /// </summary>
     /// <param name="line">The line of the field; the field is its parent</param>
     /// <param name="labels">The labels of the items</param>
@@ -110,84 +111,39 @@ public sealed class DropdownMenu : PopupWindow
     /// <returns>The menu</returns>
     public static DropdownMenu Show(Android.Views.View line, IReadOnlyList<string> labels, int picked, Action<int> choose, Action closed)
     {
-        Context context = line.Context!;
-        Android.Views.View field = line.Parent as Android.Views.View ?? line;
-        Android.Widget.ScrollView scroll = new Android.Widget.ScrollView(context) { VerticalScrollBarEnabled = true, ClipToOutline = true };
-        LinearLayout items = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        int reach = line.Context!.Px(LuxSpace.Space12);
+        int[] origin = new int[2];
+
+        line.GetLocationOnScreen(origin);
+        return Open(line, line.Parent as Android.Views.View ?? line, labels, picked, choose, closed, line.Width + 2 * reach, origin[0] - reach);
+    }
+
+    /// <summary>
+    /// Opens the menu of <paramref name="labels"/> from a control, such as an icon button: as wide as its widest item,
+    /// with its end at the end of the control
+    /// </summary>
+    /// <param name="control">The control</param>
+    /// <param name="labels">The labels of the items</param>
+    /// <param name="picked">The index of the item picked; -1 for none</param>
+    /// <param name="choose">What the choice of an item does, with its index</param>
+    /// <param name="closed">Runs once the menu closed</param>
+    /// <returns>The menu</returns>
+    public static DropdownMenu ShowFrom(Android.Views.View control, IReadOnlyList<string> labels, int picked, Action<int> choose, Action closed)
+    {
+        Context context = control.Context!;
+        TextView probe = context.Text(LuxType.Body);
         Android.Graphics.Rect frame = new Android.Graphics.Rect();
         int[] origin = new int[2];
-        int[] top = new int[2];
-        int[] window = new int[2];
-        int item = context.Px(LuxSizes.RowMenu);
-        int padding = context.Px(PADDING_Y);
-        int gap = context.Px(GAP);
-        int reach = context.Px(LuxSpace.Space12);
-        int wanted = (int)(item * Math.Min(labels.Count, VISIBLE_ITEMS)) + 2 * padding;
-        int below;
-        int above;
-        int height;
-        int y;
-        DropdownMenu? menu = null;
-        Android.Views.View page;
-        EventHandler<Android.Views.View.LayoutChangeEventArgs> resized;
+        float widest = 0;
+        int width;
 
-        items.SetPadding(0, padding, 0, padding);
-        for (int index = 0; index < labels.Count; index++)
-        {
-            int chosen = index;
-            items.AddView(Item(context, labels[index], index == picked, () =>
-            {
-                if (menu!._closing)
-                    return;
-                menu.Dismiss();
-                choose(chosen);
-            }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, item));
-        }
-        scroll.AddView(items);
-
-        // Below the line when the menu fits there, otherwise above the field when it fits there, otherwise on the side
-        // with more room, shorter
-        line.GetWindowVisibleDisplayFrame(frame);
-        line.GetLocationOnScreen(origin);
-        field.GetLocationOnScreen(top);
-        below = frame.Bottom - (origin[1] + line.Height + gap);
-        above = top[1] - gap - frame.Top;
-        if (wanted <= below || below >= above)
-        {
-            height = Math.Min(wanted, below);
-            y = origin[1] + line.Height + gap;
-        }
-        else
-        {
-            height = Math.Min(wanted, above);
-            y = top[1] - gap - height;
-        }
-
-        // The room is measured on the screen, the menu stands in the window of the page
-        line.RootView!.GetLocationOnScreen(window);
-        menu = new DropdownMenu(scroll, line, line.Width + 2 * reach, height, closed);
-        menu.ShowAtLocation(line, GravityFlags.NoGravity, origin[0] - reach - window[0], y - window[1]);
-
-        // From Android 15 the page lays out over the display cutout, and the menu over it does as well
-        if (OperatingSystem.IsAndroidVersionAtLeast(35) && scroll.RootView?.LayoutParameters is WindowManagerLayoutParams own)
-        {
-            own.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
-            context.GetSystemService(Context.WindowService)!.JavaCast<IWindowManager>()!.UpdateViewLayout(scroll.RootView, own);
-        }
-
-        // A page that changes size, as on a rotation, moves the field away from the menu: the menu closes
-        page = line.RootView!;
-        resized = (_, change) =>
-        {
-            if (change.Right - change.Left != change.OldRight - change.OldLeft || change.Bottom - change.Top != change.OldBottom - change.OldTop)
-                menu.Dismiss();
-        };
-        page.LayoutChange += resized;
-        menu.DismissEvent += (_, _) => page.LayoutChange -= resized;
-        if (picked >= 0)
-            scroll.Post(() => scroll.ScrollTo(0, Math.Max(0, padding + picked * item - (height - item) / 2)));
-        menu.Enter(y < origin[1]);
-        return menu;
+        Typography.ApplyFamily(probe, PICKED_WEIGHT);
+        foreach (string label in labels)
+            widest = Math.Max(widest, probe.Paint!.MeasureText(label));
+        control.GetWindowVisibleDisplayFrame(frame);
+        control.GetLocationOnScreen(origin);
+        width = Math.Min((int)Math.Ceiling(widest) + context.Px(2 * LuxSpace.Space16 + LuxShape.NodeSmallSide + LuxSpace.Space14), frame.Width());
+        return Open(control, control, labels, picked, choose, closed, width, Math.Max(frame.Left, origin[0] + control.Width - width));
     }
 
     /// <inheritdoc />
@@ -214,6 +170,99 @@ public sealed class DropdownMenu : PopupWindow
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Opens the menu of <paramref name="labels"/> under <paramref name="anchor"/> when it fits there, otherwise above
+    /// <paramref name="top"/> when it fits there, otherwise on the side with more room, shorter
+    /// </summary>
+    /// <param name="anchor">The view the menu opens under</param>
+    /// <param name="top">The view the menu opens above: the anchor or the field it is part of</param>
+    /// <param name="labels">The labels of the items</param>
+    /// <param name="picked">The index of the item picked; -1 for none</param>
+    /// <param name="choose">What the choice of an item does, with its index</param>
+    /// <param name="closed">Runs once the menu closed</param>
+    /// <param name="width">The width of the menu, in pixels</param>
+    /// <param name="x">The left of the menu on the screen, in pixels</param>
+    /// <returns>The menu</returns>
+    private static DropdownMenu Open(
+        Android.Views.View anchor, Android.Views.View top, IReadOnlyList<string> labels, int picked, Action<int> choose, Action closed, int width, int x)
+    {
+        Context context = anchor.Context!;
+        Android.Widget.ScrollView scroll = new Android.Widget.ScrollView(context) { VerticalScrollBarEnabled = true, ClipToOutline = true };
+        LinearLayout items = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        Android.Graphics.Rect frame = new Android.Graphics.Rect();
+        int[] origin = new int[2];
+        int[] above = new int[2];
+        int[] window = new int[2];
+        int item = context.Px(LuxSizes.RowMenu);
+        int padding = context.Px(PADDING_Y);
+        int gap = context.Px(GAP);
+        int wanted = (int)(item * Math.Min(labels.Count, VISIBLE_ITEMS)) + 2 * padding;
+        int roomBelow;
+        int roomAbove;
+        int height;
+        int y;
+        DropdownMenu? menu = null;
+        Android.Views.View page;
+        EventHandler<Android.Views.View.LayoutChangeEventArgs> resized;
+
+        items.SetPadding(0, padding, 0, padding);
+        for (int index = 0; index < labels.Count; index++)
+        {
+            int chosen = index;
+            items.AddView(Item(context, labels[index], index == picked, () =>
+            {
+                if (menu!._closing)
+                    return;
+                menu.Dismiss();
+                choose(chosen);
+            }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, item));
+        }
+        scroll.AddView(items);
+
+        anchor.GetWindowVisibleDisplayFrame(frame);
+        anchor.GetLocationOnScreen(origin);
+        top.GetLocationOnScreen(above);
+        roomBelow = frame.Bottom - (origin[1] + anchor.Height + gap);
+        roomAbove = above[1] - gap - frame.Top;
+        if (wanted <= roomBelow || roomBelow >= roomAbove)
+        {
+            height = Math.Min(wanted, roomBelow);
+            y = origin[1] + anchor.Height + gap;
+        }
+        else
+        {
+            height = Math.Min(wanted, roomAbove);
+            y = above[1] - gap - height;
+        }
+
+        // The room is measured on the screen, the menu stands in the window of the page
+        anchor.RootView!.GetLocationOnScreen(window);
+        menu = new DropdownMenu(scroll, anchor, width, height, closed);
+        menu.ShowAtLocation(anchor, GravityFlags.NoGravity, x - window[0], y - window[1]);
+
+        // From Android 15 the page lays out over the display cutout, and the menu over it does as well
+        if (OperatingSystem.IsAndroidVersionAtLeast(35) && scroll.RootView?.LayoutParameters is WindowManagerLayoutParams own)
+        {
+            own.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
+            context.GetSystemService(Context.WindowService)!.JavaCast<IWindowManager>()!.UpdateViewLayout(scroll.RootView, own);
+        }
+
+        // A page that changes size, as on a rotation, moves the anchor away from the menu: the menu closes
+        page = anchor.RootView!;
+        resized = (_, change) =>
+        {
+            if (change.Right - change.Left != change.OldRight - change.OldLeft || change.Bottom - change.Top != change.OldBottom - change.OldTop)
+                menu.Dismiss();
+        };
+        page.LayoutChange += resized;
+        menu.DismissEvent += (_, _) => page.LayoutChange -= resized;
+        if (picked >= 0)
+            scroll.Post(() => scroll.ScrollTo(0, Math.Max(0, padding + picked * item - (height - item) / 2)));
+        menu.Enter(y < origin[1]);
+        return menu;
+    }
+
 
     /// <summary>
     /// Fades the menu in from a scale of 0.96, growing from the field

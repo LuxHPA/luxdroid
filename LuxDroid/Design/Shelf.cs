@@ -16,8 +16,27 @@ namespace LuxDroid.Design;
 /// <param name="ImageKey">The key of the cover; null for none</param>
 /// <param name="Icon">The icon of the placeholder of the cover</param>
 /// <param name="Tapped">What a tap does</param>
-/// <param name="LongPressed">What a long press does, from the card; null for nothing</param>
-public sealed record CardContent(string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, Action Tapped, Action<Android.Views.View>? LongPressed);
+/// <param name="LongPressed">What a long press does; null for nothing</param>
+public sealed record CardContent(string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, Action Tapped, Action? LongPressed);
+
+/// <summary>
+/// The shelves of a page, one under the other, with 16 dp under the last one, which rests above the fade at the bottom
+/// of the page
+/// </summary>
+public sealed class ShelfColumn : VerticalStackLayout
+{
+    #region Constructor
+
+    /// <summary>
+    /// Creates the column
+    /// </summary>
+    public ShelfColumn()
+    {
+        this.Padding = new Thickness(0, 0, 0, LuxSpace.Space16);
+    }
+
+    #endregion
+}
 
 /// <summary>
 /// A shelf: its heading in <c>type.label</c> with the small ghost button «see all» at the right, and its media cards in
@@ -360,7 +379,7 @@ public sealed class ShelfView : NativeView
             this.LongClickable = true;
             LuxStates.Row(this);
             this.Click += (_, _) => this._content?.Tapped();
-            this.LongClick += (_, _) => this._content?.LongPressed?.Invoke(this);
+            this.LongClick += (_, _) => this._content?.LongPressed?.Invoke();
 
             this._cover = new CoverView(context, covers, LuxSizes.ShelfCoverTablet);
             this.AddView(this._cover);

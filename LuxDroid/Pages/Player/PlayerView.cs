@@ -17,9 +17,9 @@ namespace LuxDroid.Pages.Player;
 /// <summary>
 /// The player of the phone, drawn around the cover: the tint of the cover behind, the indicator of the signal path on
 /// top, the cover, title and artist, the position, the transport, the volume in dB with the mute, and the queue, the
-/// heart, LuxDSP and the «…» menu. Without a server it is Home: the indicator and why the music tabs cannot work,
-/// in place of the title. It follows the state while it is on screen, and moves the position on while the
-/// app is visible.
+/// heart, LuxDSP and «…», which opens the action sheet. Without a server it is Home: the indicator and why the music
+/// tabs cannot work, in place of the title. It follows the state while it is on screen, and moves the position on
+/// while the app is visible.
 /// </summary>
 public sealed class PlayerView : Grid
 {
@@ -160,9 +160,14 @@ public sealed class PlayerView : Grid
     private readonly IconButton _favorite;
 
     /// <summary>
-    /// The «…» menu
+    /// «…», which opens the action sheet of the track
     /// </summary>
     private readonly IconButton _more;
+
+    /// <summary>
+    /// The images of the music server
+    /// </summary>
+    private readonly MusicServerImages _images;
 
     /// <summary>
     /// The position with the time played and the duration
@@ -227,7 +232,8 @@ public sealed class PlayerView : Grid
         this._host = services.GetRequiredService<LuxDroidHost>();
         this.Themed(BackgroundColorProperty, Palette.SurfaceBg);
 
-        this._cover = new Cover(services.GetRequiredService<MusicServerImages>(), CoverSide);
+        this._images = services.GetRequiredService<MusicServerImages>();
+        this._cover = new Cover(this._images, CoverSide);
         this._cover.Fetched += this.Tint;
         this._coverCell.Content = this._cover;
         this._loading.Themed(ActivityIndicator.ColorProperty, Palette.Accent);
@@ -533,8 +539,8 @@ public sealed class PlayerView : Grid
     }
 
     /// <summary>
-    /// Opens the «…» menu: Go to album, Go to artist, Start radio where the track offers it, and Auto radio where the
-    /// music server offers it
+    /// Opens the action sheet of the track: Go to album, Go to artist, Start radio where the track offers it, and Auto
+    /// radio where the music server offers it; without a track its head is the player
     /// </summary>
     private void ShowMenu()
     {
@@ -545,12 +551,12 @@ public sealed class PlayerView : Grid
 
         if (track is not null)
         {
-            actions.Add(new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track)));
-            actions.Add(new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track)));
+            actions.Add(new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track), Icon: LuxIcons.GoToAlbum));
+            actions.Add(new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: LuxIcons.GoToArtist));
             if (track.StartsRadio && track.Ref is not null)
             {
                 string trackRef = track.Ref;
-                actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this._commands.PlayAsync(trackRef, ItemAction.StartRadio)));
+                actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this._commands.PlayAsync(trackRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio));
             }
         }
         if (radio == RadioState.On || radio == RadioState.Off)
@@ -558,7 +564,9 @@ public sealed class PlayerView : Grid
             bool on = radio == RadioState.On;
             actions.Add(new RowAction(this._texts["player.radio"], () => this._server.SendAsync(new PlayerCommand.SetRadio(!on)), 1, on));
         }
-        RowMenu.Show(this._more, actions);
+        ActionSheet.Show(this._images, track is null
+            ? new ActionHead(current?.Player.Name ?? string.Empty, null, null, LuxIcons.Players)
+            : new ActionHead(track.Line1, track.Line2, track.ImageKey, LuxIcons.TrackPlaceholder), actions);
     }
 
     /// <summary>

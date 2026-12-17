@@ -101,7 +101,7 @@ public sealed class PlaylistSheet : Grid
         this._items.Add(new MediaItem(this._texts["player.newPlaylist"]) { Icon = LuxIcons.Add, Open = this.CreateAsync });
 
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
-        this.Add(new TaperTitle { Text = this._texts["player.addToPlaylist"], Margin = new Thickness(0, 0, 0, 8) }, 0, 0);
+        this.Add(new SheetTitle(this._texts["player.addToPlaylist"]), 0, 0);
         this.Add(new CollectionView { ItemsSource = this._items, ItemTemplate = new DataTemplate(() => new MediaRow(images)) }, 0, 1);
     }
 

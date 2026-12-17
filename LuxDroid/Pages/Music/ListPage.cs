@@ -192,7 +192,11 @@ public sealed class ListPage : AppPage, IReloadable
         if (sort is not null && sort.Offered.Count > 1)
         {
             IconButton? order = null;
-            order = new IconButton(LuxIcons.Sort, () => RowMenu.Show(order!, this.SortActions()));
+            order = new IconButton(LuxIcons.Sort, () =>
+            {
+                if (order!.Handler?.PlatformView is Android.Views.View control)
+                    this.ShowSorts(control);
+            });
             SemanticProperties.SetDescription(order, this._texts["music.sort"]);
             this.Header.AddAction(order);
         }
@@ -298,28 +302,24 @@ public sealed class ListPage : AppPage, IReloadable
     }
 
     /// <summary>
-    /// The entries of the menu of the order: each order the music server offers, the one chosen checked; choosing one
-    /// reads the list again in it
+    /// Opens the menu of the order from its button: each order the music server offers, the one chosen picked; choosing
+    /// another one reads the list again in it
     /// </summary>
-    /// <returns>The entries</returns>
-    private List<RowAction> SortActions()
+    /// <param name="control">The button of the order</param>
+    private void ShowSorts(Android.Views.View control)
     {
-        List<RowAction> actions = new List<RowAction>();
+        IReadOnlyList<LibrarySort> offered = this._sort!.Offered;
 
-        foreach (LibrarySort offered in this._sort!.Offered)
-        {
-            LibrarySort sort = offered;
-            actions.Add(new RowAction(this._texts[this._sort.TextKey(sort)], () =>
+        DropdownMenu.ShowFrom(
+            control, [.. offered.Select(sort => this._texts[this._sort.TextKey(sort)].Value)], offered.ToList().FindIndex(sort => sort == this._sort.Current),
+            index =>
             {
-                if (this._sort.Current != sort)
-                {
-                    this._sort.Choose(sort);
-                    this.Reload();
-                }
-                return Task.CompletedTask;
-            }, Checked: sort == this._sort.Current));
-        }
-        return actions;
+                if (this._sort.Current == offered[index])
+                    return;
+                this._sort.Choose(offered[index]);
+                this.Reload();
+            },
+            () => { });
     }
 
     /// <summary>
@@ -500,7 +500,7 @@ public sealed class ListPage : AppPage, IReloadable
         this._header!.Show(
             header.Title, header.Subtitle, header.ImageKey, header.Icon, header.Person, header.PlayNowText,
             header.PlayNow is { } play ? () => play() : null,
-            header.Actions.Count > 0 ? anchor => RowMenu.Show(anchor, header.Actions) : null);
+            header.Actions.Count > 0 ? () => header.ShowActions(this._images) : null);
     }
 
     /// <summary>

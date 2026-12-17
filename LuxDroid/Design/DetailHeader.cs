@@ -96,8 +96,8 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// <param name="person">The cover is the image of a person</param>
     /// <param name="playText">The text of the action that plays</param>
     /// <param name="play">Plays the item; null hides the action</param>
-    /// <param name="more">Opens «…» from its button; null hides it</param>
-    public void Show(string title, string? subtitle, string? imageKey, LuxIcon icon, bool person, string playText, Action? play, Action<Android.Views.View>? more)
+    /// <param name="more">What «…» does; null hides it</param>
+    public void Show(string title, string? subtitle, string? imageKey, LuxIcon icon, bool person, string playText, Action? play, Action? more)
     {
         this._cover.Icon = icon;
         this._cover.Key = imageKey;
@@ -171,9 +171,9 @@ public sealed class DetailHeaderView : VerticalStackLayout
         private Action? _play;
 
         /// <summary>
-        /// Opens «…»; null hides it
+        /// What «…» does; null hides it
         /// </summary>
-        private Action<Android.Views.View>? _more;
+        private Action? _more;
 
         /// <summary>
         /// The action that plays, once built
@@ -199,8 +199,8 @@ public sealed class DetailHeaderView : VerticalStackLayout
         /// </summary>
         /// <param name="playText">The text of the action that plays</param>
         /// <param name="play">Plays the item; null hides the action</param>
-        /// <param name="more">Opens «…» from its button; null hides it</param>
-        public void Show(string playText, Action? play, Action<Android.Views.View>? more)
+        /// <param name="more">What «…» does; null hides it</param>
+        public void Show(string playText, Action? play, Action? more)
         {
             this._playText = playText;
             this._play = play;
@@ -238,7 +238,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
             this._playView.AddView(this._text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { LeftMargin = android.Px(TEXT_GAP - reach) });
             row.AddView(this._playView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
-            this._moreView = android.IconButton(LuxIcons.More, () => this._more?.Invoke(this._moreView!));
+            this._moreView = android.IconButton(LuxIcons.More, () => this._more?.Invoke());
             row.AddView(this._moreView, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin)) { MarginEnd = -android.Px(MORE_OVERHANG) });
             this.Refresh();
             return row;

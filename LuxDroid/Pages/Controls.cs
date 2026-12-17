@@ -1,53 +1,6 @@
 using Microsoft.Maui.Layouts;
-using LuxDroid.Design;
-using LuxDroid.Pages.Music;
 
 namespace LuxDroid.Pages;
-
-/// <summary>
-/// The «…» menu of Android over a view
-/// </summary>
-public static class RowMenu
-{
-    /// <summary>
-    /// Opens the menu of <paramref name="actions"/> under <paramref name="anchor"/>; a divider parts the
-    /// groups
-    /// </summary>
-    /// <param name="anchor">The view the menu opens from</param>
-    /// <param name="actions">The entries</param>
-    public static void Show(View anchor, IReadOnlyList<RowAction> actions)
-    {
-        if (anchor.Handler?.PlatformView is Android.Views.View view)
-            Show(view, actions);
-    }
-
-    /// <summary>
-    /// Opens the menu of <paramref name="actions"/> under the view of Android <paramref name="anchor"/>; a divider
-    /// parts the groups
-    /// </summary>
-    /// <param name="anchor">The view the menu opens from</param>
-    /// <param name="actions">The entries</param>
-    public static void Show(Android.Views.View anchor, IReadOnlyList<RowAction> actions)
-    {
-        Android.Widget.PopupMenu menu = new Android.Widget.PopupMenu(anchor.Context, anchor);
-
-        if (OperatingSystem.IsAndroidVersionAtLeast(28))
-            menu.Menu!.SetGroupDividerEnabled(true);
-
-        for (int index = 0; index < actions.Count; index++)
-        {
-            RowAction action = actions[index];
-            Android.Views.IMenuItem item = menu.Menu!.Add(action.Group, index, index, new Java.Lang.String(action.Text))!;
-            if (action.Checked.HasValue)
-            {
-                item.SetCheckable(true);
-                item.SetChecked(action.Checked.Value);
-            }
-        }
-        menu.MenuItemClick += (_, click) => _ = actions[click.Item!.ItemId].Run();
-        menu.Show();
-    }
-}
 
 /// <summary>
 /// A room that lays its only child out as the largest square that fits in it, centered, in the same pass as the rest

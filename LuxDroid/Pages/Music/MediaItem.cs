@@ -1,15 +1,7 @@
+using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
-
-/// <summary>
-/// An entry of the «…» menu of a row, or of the player
-/// </summary>
-/// <param name="Text">What it says</param>
-/// <param name="Run">What it does</param>
-/// <param name="Group">The group: a new group starts after a divider</param>
-/// <param name="Checked">For an entry with a check mark, whether it is checked</param>
-public sealed record RowAction(string Text, Func<Task> Run, int Group = 0, bool? Checked = null);
 
 /// <summary>
 /// A row of a list of the music tabs: an artist, an album, a track, a folder of a catalog and the like, or the
@@ -65,7 +57,7 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public bool Opens { get; init; }
 
     /// <summary>
-    /// The entries of the «…» menu; none hides the button
+    /// The entries of its action sheet; none hides «…»
     /// </summary>
     public IReadOnlyList<RowAction> Actions { get; init; } = Array.Empty<RowAction>();
 
@@ -73,6 +65,15 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     /// Takes the row out of an editable list; null when it cannot be
     /// </summary>
     public Func<Task>? Remove { get; init; }
+
+    /// <summary>
+    /// Opens the action sheet of the item, under its cover, title and subtitle
+    /// </summary>
+    /// <param name="covers">Where the cover comes from</param>
+    public void ShowActions(ICoverSource covers)
+    {
+        ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon ?? LuxIcons.TrackPlaceholder, this.Person), this.Actions);
+    }
 }
 
 /// <summary>
@@ -100,8 +101,18 @@ public sealed record Shelf(string Title, Func<CancellationToken, Task<List<Media
 /// <param name="Icon">The icon shown without the image</param>
 /// <param name="PlayNowText">The text of the button that plays the item now</param>
 /// <param name="PlayNow">Plays the item now; null when it does not play</param>
-/// <param name="Actions">The entries of its «…» menu</param>
+/// <param name="Actions">The entries of its action sheet</param>
 /// <param name="Person">The image is of a person, as an artist</param>
 public sealed record DetailHeader(
     string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, string PlayNowText, Func<Task>? PlayNow,
-    IReadOnlyList<RowAction> Actions, bool Person = false);
+    IReadOnlyList<RowAction> Actions, bool Person = false)
+{
+    /// <summary>
+    /// Opens the action sheet of the item, under its image, title and subtitle
+    /// </summary>
+    /// <param name="covers">Where the image comes from</param>
+    public void ShowActions(ICoverSource covers)
+    {
+        ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon, this.Person), this.Actions);
+    }
+}

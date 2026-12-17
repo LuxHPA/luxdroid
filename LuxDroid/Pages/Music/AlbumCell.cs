@@ -5,7 +5,7 @@ namespace LuxDroid.Pages.Music;
 
 /// <summary>
 /// A cell of a grid of albums, for the <see cref="MediaItem"/> it is bound to: a tap does what a tap on its row does,
-/// a long press opens the «…» menu of the row
+/// a long press opens the action sheet of the row
 /// </summary>
 public sealed class AlbumCell : NativeView
 {
@@ -71,7 +71,7 @@ public sealed class AlbumCell : NativeView
 
         this._view.Show(
             item.Title, item.Subtitle, item.ImageKey, item.Icon ?? LuxIcons.Album, () => item.Open?.Invoke(),
-            item.Actions.Count > 0 ? anchor => RowMenu.Show(anchor, item.Actions) : null);
+            item.Actions.Count > 0 ? () => item.ShowActions(this._images) : null);
     }
 
     #endregion

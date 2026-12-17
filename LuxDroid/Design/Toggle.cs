@@ -320,7 +320,7 @@ public sealed class Checkbox : Toggle
     /// <summary>
     /// The compound button of Android that draws the checkbox
     /// </summary>
-    private sealed class CheckboxView : CompoundButton
+    internal sealed class CheckboxView : CompoundButton
     {
         #region Constants
 
