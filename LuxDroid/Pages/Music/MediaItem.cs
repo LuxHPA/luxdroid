@@ -33,9 +33,15 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public string? Number { get; init; }
 
     /// <summary>
-    /// The text at the right: the duration of a track
+    /// The text at the right: the duration of a track, the format of an album
     /// </summary>
     public string? Trailing { get; init; }
+
+    /// <summary>
+    /// The album whose format the music server reads apart from the page of the row; null for a row that has its
+    /// format, or none to read
+    /// </summary>
+    public string? FormatRef { get; init; }
 
     /// <summary>
     /// A heading of a section: only the title

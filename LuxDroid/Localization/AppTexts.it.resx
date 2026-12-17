@@ -165,8 +165,10 @@
   <data name="music.playFailed.PlayShuffled" xml:space="preserve"><value>Impossibile riprodurre in ordine casuale</value></data>
   <data name="music.playFailed.StartRadio" xml:space="preserve"><value>Impossibile avviare la radio</value></data>
   <data name="music.sort" xml:space="preserve"><value>Ordina</value></data>
+  <data name="music.sort.added" xml:space="preserve"><value>Data di aggiunta</value></data>
   <data name="music.sort.album" xml:space="preserve"><value>Album</value></data>
   <data name="music.sort.artist" xml:space="preserve"><value>Artista</value></data>
+  <data name="music.sort.most_played" xml:space="preserve"><value>Più ascoltati</value></data>
   <data name="music.sort.name" xml:space="preserve"><value>Nome</value></data>
   <data name="music.sort.title" xml:space="preserve"><value>Titolo</value></data>
   <data name="music.sort.year" xml:space="preserve"><value>Anno</value></data>

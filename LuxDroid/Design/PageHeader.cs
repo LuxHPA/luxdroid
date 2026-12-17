@@ -30,6 +30,11 @@ public sealed class PageHeader : Grid
     private readonly TaperTitle? _title;
 
     /// <summary>
+    /// The field in the place of the title; null for a header without it
+    /// </summary>
+    private View? _field;
+
+    /// <summary>
     /// The header lies over the top of the body and shows only once the title of the body scrolled under it
     /// </summary>
     private readonly bool _overBody;
@@ -173,8 +178,21 @@ public sealed class PageHeader : Grid
         set
         {
             value.VerticalOptions = LayoutOptions.End;
+            this._field = value;
             this.Add(value, 0, 0);
             this.IsVisible = true;
+        }
+    }
+
+    /// <summary>
+    /// The field shows in the place of the title; false shows the title, with the field hidden
+    /// </summary>
+    public bool FieldShown
+    {
+        set
+        {
+            this._field?.IsVisible = value;
+            this._title?.IsVisible = !value;
         }
     }
 

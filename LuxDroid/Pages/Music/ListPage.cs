@@ -52,6 +52,11 @@ public sealed class ListPage : AppPage, IReloadable
     /// </summary>
     public const int PAGE_SIZE = 100;
 
+    /// <summary>
+    /// The albums whose formats are read at a time
+    /// </summary>
+    private const int FORMATS_SIZE = 200;
+
     #endregion
 
     #region Class fields
@@ -82,6 +87,16 @@ public sealed class ListPage : AppPage, IReloadable
     private readonly PhoneServer _server;
 
     /// <summary>
+    /// LuxDSP, for the formats of the albums read apart from their rows
+    /// </summary>
+    private readonly LuxDspClient _client;
+
+    /// <summary>
+    /// The labels of numbers and rates
+    /// </summary>
+    private readonly Formats _formats;
+
+    /// <summary>
     /// Reads the time played of the track of the player, for the row that plays
     /// </summary>
     private readonly Func<string> _elapsed;
@@ -102,9 +117,15 @@ public sealed class ListPage : AppPage, IReloadable
     private readonly LoadingThread _paging = new LoadingThread { IsVisible = false, VerticalOptions = LayoutOptions.End, InputTransparent = true };
 
     /// <summary>
-    /// The search field of a search, which reads only the matches of its text; null for a list that is not a search
+    /// The search field of a search, which reads only the matches of its text, or of a list the music server filters,
+    /// which reads the whole list while it is empty; null for any other list
     /// </summary>
     private readonly SearchField? _search;
+
+    /// <summary>
+    /// The list reads the whole list while its search field is empty: the music server filters it
+    /// </summary>
+    private readonly bool _filtered;
 
     /// <summary>
     /// The loading thread, the empty state or the failure, and Riprova, while there are no rows
@@ -181,13 +202,16 @@ public sealed class ListPage : AppPage, IReloadable
     /// <param name="index">Reads where each initial letter starts in the order of the loader, for the strip of the
     /// letters; null for a list without it</param>
     /// <param name="albums">The list holds only albums, shown as cells of a grid</param>
+    /// <param name="filtered">The music server filters the list by a text: the header has the search button after the
+    /// order, which shows the search field in the place of the title, and the loader reads the matches of its text;
+    /// while a text is searched the list has no strip of the letters</param>
     /// <param name="master">The list is a master: on a landscape tablet the item a row opens shows at its right, the
     /// row marked as chosen; a search always is</param>
     public ListPage(
         IServiceProvider services, string title, MediaLoader loader, bool search = false, string? text = null,
         bool back = true, Func<int, int, Task>? move = null,
         DetailHeader? header = null, SortChoice? sort = null, View? action = null,
-        Func<CancellationToken, Task<List<IndexLetter>>>? index = null, bool albums = false, bool master = false)
+        Func<CancellationToken, Task<List<IndexLetter>>>? index = null, bool albums = false, bool filtered = false, bool master = false)
         : base(search ? null : title, back, header is not null, search || master)
     {
         Grid grid = new Grid();
@@ -200,6 +224,8 @@ public sealed class ListPage : AppPage, IReloadable
         this._images = services.GetRequiredService<MusicServerImages>();
         this._logger = services.GetRequiredService<ILogger<ListPage>>();
         this._server = services.GetRequiredService<PhoneServer>();
+        this._client = services.GetRequiredService<LuxDspClient>();
+        this._formats = services.GetRequiredService<Formats>();
         PhoneStatus status = services.GetRequiredService<PhoneStatus>();
         this._elapsed = () => Formats.TrackTime(status.TrackPosition);
         this._status = new ListStatus(this._texts["common.retry"], this.Reload);
@@ -216,14 +242,36 @@ public sealed class ListPage : AppPage, IReloadable
             });
             this.Header.AddAction(order);
         }
-        if (action is not null)
-            this.Header.AddAction(action);
-
-        if (search)
+        this._filtered = filtered;
+        if (search || filtered)
         {
             this._search = new SearchField(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
             this.Header.Field = this._search;
         }
+        if (filtered)
+        {
+            bool searching = false;
+            IconButton? searchButton = null;
+
+            // The button, lit while open, shows the field in the place of the title; closed, the whole list comes back
+            this.Header.FieldShown = false;
+            searchButton = new IconButton(LuxIcons.Search, this._texts["player.search"], () =>
+            {
+                searching = !searching;
+                searchButton!.Selected = searching;
+                this.Header.FieldShown = searching;
+                this._search!.Edit(searching);
+                if (!searching && this._search.Text.Length > 0)
+                {
+                    this._search.Text = string.Empty;
+                    this.Reload();
+                }
+            });
+            this.Header.AddAction(searchButton);
+        }
+        if (action is not null)
+            this.Header.AddAction(action);
+
         grid.Add(this._list, 0, 0);
         if (header is not null)
         {
@@ -254,7 +302,12 @@ public sealed class ListPage : AppPage, IReloadable
     /// <inheritdoc />
     public void Reload()
     {
-        _ = this.LoadAsync(0, true, this._indexLoader is not null);
+        bool lettered = this._indexLoader is not null && string.IsNullOrWhiteSpace(this._search?.Text);
+
+        // The letters are those of the whole list: a list filtered goes without them
+        if (this._indexLoader is not null && !lettered)
+            this._index!.Shown = false;
+        _ = this.LoadAsync(0, true, lettered);
         // The data of the heading come apart from the rows, with the reading just started
         if (this._facts is not null)
             _ = this.LoadFactsAsync(this._facts, this._reading.Token);
@@ -405,7 +458,7 @@ public sealed class ListPage : AppPage, IReloadable
         try
         {
             string? text = this._search is not null && !string.IsNullOrEmpty(this._search.Text) ? this._search.Text.Trim() : null;
-            if (text is null && this._search is not null)
+            if (text is null && this._search is not null && !this._filtered)
             {
                 this._status.Loading = false;
                 return;
@@ -503,6 +556,7 @@ public sealed class ListPage : AppPage, IReloadable
 
         foreach (MediaItem item in page.Items)
             this._items.Add(this.Marked(this.Choosable(item), now));
+        _ = this.LoadFormatsAsync(page.Items, this._reading.Token);
         this._more = this._first + this._items.Count < page.Total && page.Items.Count > 0;
         if (this._items.Count > 0)
             this._status.Message = null;
@@ -516,9 +570,50 @@ public sealed class ListPage : AppPage, IReloadable
     }
 
     /// <summary>
+    /// Reads the formats of the albums of a page whose rows came without them, and gives each row its format in place;
+    /// a failure is only logged, and the rows stay without
+    /// </summary>
+    /// <param name="page">The rows of the page</param>
+    /// <param name="token">Stops the reading, with the one of the rows</param>
+    /// <returns>A task that completes once the formats are shown</returns>
+    private async Task LoadFormatsAsync(IReadOnlyList<MediaItem> page, CancellationToken token)
+    {
+        List<string> refs = page.Select(item => item.FormatRef).OfType<string>().Distinct().ToList();
+
+        try
+        {
+            foreach (string[] chunk in refs.Chunk(FORMATS_SIZE))
+            {
+                List<AlbumFormat> read = await this._client.AlbumFormatsAsync(chunk, token);
+                if (token.IsCancellationRequested)
+                    return;
+
+                foreach (AlbumFormat album in read)
+                {
+                    string format = this._formats.Album(album.Codec, album.SampleRate, album.BitDepth, album.MixedFormats, false);
+                    for (int index = 0; index < this._items.Count; index++)
+                    {
+                        if (this._items[index].FormatRef == album.Ref)
+                            this._items[index] = this._items[index] with { Trailing = format.Length > 0 ? format : null, FormatRef = null };
+                    }
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            if (token.IsCancellationRequested && error is OperationCanceledException)
+                return;
+            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                throw;
+
+            this._logger.LogWarning(error, "The formats of the albums could not be read");
+        }
+    }
+
+    /// <summary>
     /// Reads the page before the rows, after a jump to a letter, and puts it before them; the list keeps the rows in
-    /// view where they are. Only a list of the library jumps, and it has no search field, so the page is read without
-    /// a text. A failure comes as a Snackbar with Riprova, and the page is not read again until then.
+    /// view where they are. Only a list of the library jumps, and only while it searches no text, so the page is read
+    /// without a text. A failure comes as a Snackbar with Riprova, and the page is not read again until then.
     /// </summary>
     private async Task LoadEarlierAsync()
     {
@@ -539,6 +634,7 @@ public sealed class ListPage : AppPage, IReloadable
 
             for (int index = 0; index < page.Items.Count; index++)
                 this._items.Insert(index, this.Marked(this.Choosable(page.Items[index]), now));
+            _ = this.LoadFormatsAsync(page.Items, token);
             this._first = from;
             this._earlier = false;
         }

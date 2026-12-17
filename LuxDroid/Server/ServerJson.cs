@@ -144,6 +144,7 @@ public sealed record QueueEntries(int Offset, List<QueueEntry> Items);
 [JsonSerializable(typeof(ArtistDetail))]
 [JsonSerializable(typeof(AlbumDetail))]
 [JsonSerializable(typeof(AlbumInfo))]
+[JsonSerializable(typeof(List<AlbumFormat>))]
 [JsonSerializable(typeof(GenreDetail))]
 [JsonSerializable(typeof(PlaylistDetail))]
 [JsonSerializable(typeof(string))]

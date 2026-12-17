@@ -248,7 +248,7 @@ public sealed class LibraryPages
     }
 
     /// <summary>
-    /// Opens a list of the library, without a search field, as the tab Search searches the library. The playlists of a
+    /// Opens a list of the library, with the search button where the music server filters it by a text. The playlists of a
     /// music server that edits them have «+» in the bar, which asks for the name of a new empty playlist and reads the
     /// list again. The artists, the albums and the genres of a music server that indexes them have the strip of the
     /// initial letters, read in the order chosen. The artists, the albums, the genres and the playlists are masters: on a
@@ -264,6 +264,7 @@ public sealed class LibraryPages
     {
         LibrarySorts? sorts = this._server.Info?.Sorts;
         LibraryIndexes? indexes = this._server.Info?.Indexes;
+        LibraryFilters? filters = this._server.Info?.Filters;
         List<LibrarySort>? offered = kind switch
         {
             "artists" => sorts?.Artists,
@@ -280,6 +281,15 @@ public sealed class LibraryPages
             "genres" => indexes?.Genres == true,
             _ => false,
         };
+        bool filtered = kind switch
+        {
+            "artists" => filters?.Artists == true,
+            "albums" => filters?.Albums == true,
+            "tracks" => filters?.Tracks == true,
+            "genres" => filters?.Genres == true,
+            "playlists" => filters?.Playlists == true,
+            _ => false,
+        };
         SortChoice sort = new SortChoice(this._preferences, kind, offered ?? new List<LibrarySort>());
         IconButton? create = null;
         ListPage? page = null;
@@ -288,13 +298,13 @@ public sealed class LibraryPages
         if (kind == "playlists" && this._server.Info is not null)
             create = new IconButton(LuxIcons.Add, this._texts["player.newPlaylist"], () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
         page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,
-            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums",
+            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums", filtered: filtered,
             master: kind is "artists" or "albums" or "genres" or "playlists");
         return TabsPage.Shown.OpenAsync(page);
     }
 
     /// <summary>
-    /// A list of the library a page at a time
+    /// A list of the library a page at a time, filtered by the text searched where there is one
     /// </summary>
     /// <param name="kind">The list of the library</param>
     /// <param name="type">The JSON of a page of the list</param>
@@ -304,9 +314,9 @@ public sealed class LibraryPages
     /// <returns>The loader of the list</returns>
     private MediaLoader Paged<T>(string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row, SortChoice? sort = null)
     {
-        return async (offset, count, _, token) =>
+        return async (offset, count, text, token) =>
         {
-            Page<T> page = await this._client.LibraryAsync(kind, null, offset, count, type, token, sort?.Current);
+            Page<T> page = await this._client.LibraryAsync(kind, null, offset, count, type, token, sort?.Current, text);
             return new MediaPage(page.Items.Select(row).ToList(), page.Total);
         };
     }

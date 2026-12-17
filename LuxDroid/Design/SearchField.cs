@@ -79,6 +79,33 @@ public sealed class SearchField : NativeView
 
     #endregion
 
+    #region Public methods
+
+    /// <summary>
+    /// Puts the cursor in the field and opens the keyboard, or closes the keyboard and takes the cursor away
+    /// </summary>
+    /// <param name="editing">The field is being written in</param>
+    public void Edit(bool editing)
+    {
+        InputMethodManager keyboard;
+
+        if (this._input is null)
+            return;
+        keyboard = (InputMethodManager)this._input.Context!.GetSystemService(Context.InputMethodService)!;
+        if (editing)
+        {
+            this._input.RequestFocus();
+            keyboard.ShowSoftInput(this._input, ShowFlags.Implicit);
+        }
+        else
+        {
+            this._input.ClearFocus();
+            keyboard.HideSoftInputFromWindow(this._input.WindowToken, HideSoftInputFlags.None);
+        }
+    }
+
+    #endregion
+
     #region Internal methods
 
     /// <inheritdoc />

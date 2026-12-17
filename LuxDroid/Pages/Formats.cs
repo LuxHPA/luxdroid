@@ -172,6 +172,28 @@ public sealed partial class Formats
     }
 
     /// <summary>
+    /// The format of an album as the player indicator writes it, as «FLAC 24/96» or «DSF · DSD64», DSD by its rate,
+    /// or without the codec, as «24/96» or «DSD64», where the room is short; mixed formats for an album whose tracks
+    /// differ
+    /// </summary>
+    /// <param name="codec">The codec of the tracks; null when unknown</param>
+    /// <param name="rateHz">The sample rate; null when unknown</param>
+    /// <param name="bits">The bits per sample; null when unknown</param>
+    /// <param name="mixed">The tracks have different formats</param>
+    /// <param name="withCodec">The codec comes before the rate</param>
+    /// <returns>The format; empty when the music server tells none</returns>
+    public string Album(string? codec, int? rateHz, int? bits, bool mixed, bool withCodec = true)
+    {
+        string container = withCodec ? codec ?? string.Empty : string.Empty;
+
+        if (mixed)
+            return this._texts["music.info.mixedFormats"];
+        if (rateHz is int rate)
+            return this.Source(container, (uint)rate, bits ?? 0, DsdName((uint)rate) is not null);
+        return codec ?? string.Empty;
+    }
+
+    /// <summary>
     /// A level in dB with one decimal, minus infinity for silence
     /// </summary>
     /// <param name="level">The level; null for silence</param>

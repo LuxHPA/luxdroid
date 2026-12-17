@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Host;
 using LuxDroid.Settings;
 using LuxHPA.Api;
+using LuxHPA.Api.Json;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -415,13 +416,17 @@ public sealed class LuxDspClient
     /// <param name="type">The JSON of the answer</param>
     /// <param name="cancellationToken">Stops the request</param>
     /// <param name="sort">The order of a list, one of those the music server offers for it; null for its own</param>
+    /// <param name="filter">The text the music server filters a list by, for a list it filters; null for the whole
+    /// list</param>
     /// <returns>The list or the item</returns>
     public Task<T> LibraryAsync<T>(
-        string kind, string? itemRef, int offset, int count, JsonTypeInfo<T> type, CancellationToken cancellationToken, LibrarySort? sort = null)
+        string kind, string? itemRef, int offset, int count, JsonTypeInfo<T> type, CancellationToken cancellationToken, LibrarySort? sort = null,
+        string? filter = null)
     {
         string item = itemRef is null ? "" : "/" + Uri.EscapeDataString(itemRef);
-        string order = sort is null ? "" : "&sort=" + sort.Value.ToString().ToLowerInvariant();
-        return this.GetAsync(FormattableString.Invariant($"api/library/{kind}{item}?offset={offset}&count={count}{order}"), type, cancellationToken);
+        string order = sort is null ? "" : "&sort=" + SnakeCaseEnumConverter<LibrarySort>.Name(sort.Value);
+        string filtered = filter is null ? "" : "&filter=" + Uri.EscapeDataString(filter);
+        return this.GetAsync(FormattableString.Invariant($"api/library/{kind}{item}?offset={offset}&count={count}{order}{filtered}"), type, cancellationToken);
     }
 
     /// <summary>
@@ -436,6 +441,18 @@ public sealed class LuxDspClient
     }
 
     /// <summary>
+    /// The formats of albums of the library whose page carried none, in the order of <paramref name="albumRefs"/>
+    /// </summary>
+    /// <param name="albumRefs">The albums, at most 200</param>
+    /// <param name="cancellationToken">Stops the request</param>
+    /// <returns>The formats</returns>
+    public Task<List<AlbumFormat>> AlbumFormatsAsync(IEnumerable<string> albumRefs, CancellationToken cancellationToken)
+    {
+        string refs = string.Join(",", albumRefs.Select(Uri.EscapeDataString));
+        return this.GetAsync($"api/library/albums/formats?refs={refs}", ServerJsonContext.Default.ListAlbumFormat, cancellationToken);
+    }
+
+    /// <summary>
     /// Where each initial letter starts in a list of the library: <paramref name="kind"/> is <c>artists</c>,
     /// <c>albums</c> or <c>genres</c>
     /// </summary>
@@ -445,7 +462,7 @@ public sealed class LuxDspClient
     /// <returns>The letters with items, in the order of the list</returns>
     public Task<List<IndexLetter>> IndexAsync(string kind, LibrarySort? sort, CancellationToken cancellationToken)
     {
-        string order = sort is null ? "" : "?sort=" + sort.Value.ToString().ToLowerInvariant();
+        string order = sort is null ? "" : "?sort=" + SnakeCaseEnumConverter<LibrarySort>.Name(sort.Value);
         return this.GetAsync($"api/library/{kind}/index{order}", ServerJsonContext.Default.ListIndexLetter, cancellationToken);
     }
 

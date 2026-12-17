@@ -8,8 +8,8 @@ using LuxHPA.Design.Tokens;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// An album cell of a grid: the square cover as wide as the cell, the title under it and the artist in
-/// <c>type.secondary</c>. The cell of the album that plays, and the chosen cell of a master, whose page stands in the
+/// An album cell of a grid: the square cover as wide as the cell, the title under it, and under the title the artist in
+/// <c>type.secondary</c> with the format in <c>type.mono</c> at the end. The cell of the album that plays, and the chosen cell of a master, whose page stands in the
 /// detail, have a light 3 dp thick at the base of their cover. A tap and a long press do what the cell is given.
 /// </summary>
 public sealed class AlbumCellView : LinearLayout
@@ -49,6 +49,11 @@ public sealed class AlbumCellView : LinearLayout
     /// The artist
     /// </summary>
     private readonly TextView _artist;
+
+    /// <summary>
+    /// The format
+    /// </summary>
+    private readonly TextView _format;
 
     /// <summary>
     /// The light under the cover of a lit cell
@@ -99,8 +104,13 @@ public sealed class AlbumCellView : LinearLayout
         this.AddView(this._cover, new LayoutParams(ViewGroup.LayoutParams.MatchParent, 0));
         this._title = context.Text(TITLE);
         this._artist = context.Text(LuxType.Secondary);
+        this._format = context.Text(LuxType.Mono);
         this.AddView(this._title, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = context.Px(TITLE_GAP) });
-        this.AddView(this._artist, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+        LinearLayout line = new LinearLayout(context) { Orientation = Orientation.Horizontal };
+        line.SetGravity(GravityFlags.CenterVertical);
+        line.AddView(this._artist, new LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        line.AddView(this._format, new LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = context.Px(LuxSpace.Space8) });
+        this.AddView(line, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
     }
 
     #endregion
@@ -112,12 +122,13 @@ public sealed class AlbumCellView : LinearLayout
     /// </summary>
     /// <param name="title">The title</param>
     /// <param name="artist">The artist; null for none</param>
+    /// <param name="format">The format; null for none</param>
     /// <param name="imageKey">The key of the cover; null for none</param>
     /// <param name="icon">The icon of the placeholder of the cover</param>
     /// <param name="lit">The cell is lit: its album plays, or it is the chosen one of a master</param>
     /// <param name="tapped">What a tap does</param>
     /// <param name="longPressed">What a long press does; null for nothing</param>
-    public void Show(string title, string? artist, string? imageKey, LuxIcon icon, bool lit, Action tapped, Action? longPressed)
+    public void Show(string title, string? artist, string? format, string? imageKey, LuxIcon icon, bool lit, Action tapped, Action? longPressed)
     {
         this._lit = lit;
         this.Invalidate();
@@ -128,6 +139,9 @@ public sealed class AlbumCellView : LinearLayout
         this._artist.Text = artist;
         this._artist.Visibility = string.IsNullOrEmpty(artist) ? ViewStates.Invisible : ViewStates.Visible;
         this._artist.SetTextColor(Natives.Native(Palette.Text2));
+        this._format.Text = format;
+        this._format.Visibility = string.IsNullOrEmpty(format) ? ViewStates.Gone : ViewStates.Visible;
+        this._format.SetTextColor(Natives.Native(Palette.Text2));
         this._cover.Show(imageKey, icon);
     }
 

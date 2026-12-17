@@ -1,4 +1,5 @@
 using LuxHPA.Api;
+using LuxHPA.Api.Json;
 
 namespace LuxDroid.Pages.Music;
 
@@ -82,7 +83,7 @@ public sealed class SortChoice
     {
         if (sort == LibrarySort.Name && this._titled)
             return "music.sort.title";
-        return "music.sort." + sort.ToString().ToLowerInvariant();
+        return "music.sort." + SnakeCaseEnumConverter<LibrarySort>.Name(sort);
     }
 
     #endregion
