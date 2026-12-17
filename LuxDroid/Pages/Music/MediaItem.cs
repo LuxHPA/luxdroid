@@ -30,12 +30,22 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public LuxIcon? Icon { get; init; } = LuxIcons.TrackPlaceholder;
 
     /// <summary>
+    /// The image is of a person, as an artist
+    /// </summary>
+    public bool Person { get; init; }
+
+    /// <summary>
+    /// The number of a track of an album, shown before its title; null for any other row
+    /// </summary>
+    public string? Number { get; init; }
+
+    /// <summary>
     /// The text at the right: the duration of a track
     /// </summary>
     public string? Trailing { get; init; }
 
     /// <summary>
-    /// A heading of a section: only the title, in the accent
+    /// A heading of a section: only the title
     /// </summary>
     public bool Heading { get; init; }
 
@@ -91,6 +101,7 @@ public sealed record Shelf(string Title, Func<CancellationToken, Task<List<Media
 /// <param name="PlayNowText">The text of the button that plays the item now</param>
 /// <param name="PlayNow">Plays the item now; null when it does not play</param>
 /// <param name="Actions">The entries of its «…» menu</param>
+/// <param name="Person">The image is of a person, as an artist</param>
 public sealed record DetailHeader(
     string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, string PlayNowText, Func<Task>? PlayNow,
-    IReadOnlyList<RowAction> Actions);
+    IReadOnlyList<RowAction> Actions, bool Person = false);

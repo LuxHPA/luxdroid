@@ -1,46 +1,45 @@
 using Android.Content;
 using Android.Graphics;
-using Android.Graphics.Drawables;
 using Android.Views;
 using Android.Widget;
 using LuxDroid.Core;
-using Paint = Android.Graphics.Paint;
-using LuxDroid.Design;
 using LuxHPA.Design.Tokens;
+using Paint = Android.Graphics.Paint;
 
-namespace LuxDroid.Pages.Music;
+namespace LuxDroid.Design;
 
 /// <summary>
-/// The strip of the initial letters at the right of a list of the library, <c>#</c> and A to Z, a letter without items
-/// dimmed: a tap or a drag on a letter shows it in a bubble beside the finger and jumps to where the letter starts,
-/// while the finger moves to the rows already read and once it lifts to any. Only the strip takes the touches; the room
-/// of the bubble lets them through to the list.
+/// The letter index at the right of a list the music server indexes: <c>#</c> and A to Z in <c>type.index</c> spread
+/// over its height, a letter without items dimmed, in a column 28 dp wide that the list leaves to it. A touch or a drag
+/// on a letter lights it in <c>accent</c> 700, shows it in the letter bubble, an action chip 16 dp at the left of the
+/// column level with the finger, and jumps to where the letter starts: while the finger moves to the rows already
+/// read, once it lifts to any. Only the column takes the touches; the room of the bubble lets them through to the list.
 /// </summary>
 public sealed class LetterIndexView : NativeView
 {
     #region Constants
 
     /// <summary>
-    /// The width of the strip in dp, which the rows of the list leave to it
+    /// The width of the column, which the list leaves to it
     /// </summary>
-    public const int STRIP_WIDTH = 28;
+    private const double STRIP_WIDTH = 28;
 
     /// <summary>
-    /// The side of the bubble in dp
+    /// The room between the body of the bubble and the column
     /// </summary>
-    private const int BUBBLE_SIZE = 64;
+    private const double BUBBLE_GAP = 16;
 
     /// <summary>
-    /// The room between the bubble and the strip in dp
+    /// The letter in the bubble
     /// </summary>
-    private const int BUBBLE_GAP = 16;
+    private static readonly LuxTypeStyle BUBBLE_LETTER = new LuxTypeStyle("letter-bubble", LuxFontFamily.Sans, 28, 28, 300);
 
     #endregion
 
     #region Class fields
 
     /// <summary>
-    /// The description of the strip, for TalkBack
+    /// The description of the column, for TalkBack
     /// </summary>
     private readonly string _description;
 
@@ -50,7 +49,12 @@ public sealed class LetterIndexView : NativeView
     private readonly Action<int, bool> _jump;
 
     /// <summary>
-    /// Whether each letter of <see cref="LetterJumps.LETTERS"/> has items, which the strip draws
+    /// The list the index stands beside, which leaves it its room while it shows
+    /// </summary>
+    private readonly Microsoft.Maui.Controls.View _list;
+
+    /// <summary>
+    /// Whether each letter of <see cref="LetterJumps.LETTERS"/> has items, which the column draws
     /// </summary>
     private readonly bool[] _present = new bool[LetterJumps.LETTERS.Length];
 
@@ -60,7 +64,7 @@ public sealed class LetterIndexView : NativeView
     private int[] _jumps = Array.Empty<int>();
 
     /// <summary>
-    /// The strip of Android, once built
+    /// The column of Android, once built
     /// </summary>
     private LetterStripView? _strip;
 
@@ -69,18 +73,20 @@ public sealed class LetterIndexView : NativeView
     #region Constructor
 
     /// <summary>
-    /// Creates the strip, hidden until it has letters
+    /// Creates the index, hidden until it has letters
     /// </summary>
-    /// <param name="description">The description of the strip, for TalkBack</param>
+    /// <param name="description">The description of the column, for TalkBack</param>
     /// <param name="jump">Jumps to the index in the list of the row where a letter starts, with whether the finger
     /// lifted on the letter</param>
-    public LetterIndexView(string description, Action<int, bool> jump)
+    /// <param name="list">The list the index stands beside</param>
+    public LetterIndexView(string description, Action<int, bool> jump, Microsoft.Maui.Controls.View list)
     {
         this._description = description;
         this._jump = jump;
+        this._list = list;
         this.HorizontalOptions = LayoutOptions.End;
-        this.WidthRequest = BUBBLE_SIZE + BUBBLE_GAP + STRIP_WIDTH;
-        this.IsVisible = false;
+        this.WidthRequest = LuxChips.LetterBubble + ChipView.Reach(LuxChips.LetterBubble) + BUBBLE_GAP + STRIP_WIDTH;
+        this.Shown = false;
     }
 
     #endregion
@@ -117,22 +123,28 @@ public sealed class LetterIndexView : NativeView
     {
         Context android = context.Context!;
         FrameLayout frame = new FrameLayout(android);
-        TextView bubble = new TextView(android) { Gravity = GravityFlags.Center, Visibility = ViewStates.Gone };
-        GradientDrawable round = new GradientDrawable();
-        int bubbleSize = android.Px(BUBBLE_SIZE);
+        FrameLayout bubble = new FrameLayout(android) { Visibility = ViewStates.Gone };
+        ChipView chip = new ChipView(android, LuxChips.LetterBubble, ChipState.On);
+        TextView letterText = new TextView(android) { Gravity = GravityFlags.Center };
+        int box = android.Px(LuxChips.LetterBubble + 2 * ChipView.Reach(LuxChips.LetterBubble));
 
-        round.SetShape(ShapeType.Oval);
-        round.SetColor(Natives.Native(Palette.Accent));
-        bubble.Background = round;
-        bubble.SetTextColor(Natives.Native(Palette.OnAccent));
-        Typography.Apply(bubble, LuxType.DisplayMd);
-        frame.AddView(bubble, new FrameLayout.LayoutParams(bubbleSize, bubbleSize, GravityFlags.Top | GravityFlags.Start));
+        frame.SetClipChildren(false);
+        Typography.Apply(letterText, BUBBLE_LETTER);
+        letterText.SetTextColor(Natives.Native(Palette.OnAccent));
+        letterText.SetIncludeFontPadding(false);
+        bubble.AddView(chip, new FrameLayout.LayoutParams(box, box));
+        bubble.AddView(letterText, new FrameLayout.LayoutParams(box, box));
+        // The body of the chip ends 16 dp before the column; its room for the pins and the glow passes over it
+        frame.AddView(bubble, new FrameLayout.LayoutParams(box, box, GravityFlags.Top | GravityFlags.End)
+        {
+            RightMargin = android.Px(STRIP_WIDTH + BUBBLE_GAP - ChipView.Reach(LuxChips.LetterBubble)),
+        });
 
         this._strip = new LetterStripView(android, this._present, (letter, centre) =>
         {
-            // The bubble stands level with the letter, within the strip
-            bubble.Text = LetterJumps.LETTERS[letter].ToString();
-            bubble.TranslationY = Math.Clamp(centre - bubbleSize / 2f, 0, Math.Max(0, frame.Height - bubbleSize));
+            // The bubble stands level with the letter, within the column
+            letterText.Text = LetterJumps.LETTERS[letter].ToString();
+            bubble.TranslationY = Math.Clamp(centre - box / 2f, 0, Math.Max(0, frame.Height - box));
             bubble.Visibility = ViewStates.Visible;
             this._jump(this._jumps[letter], false);
         }, letter =>
@@ -145,11 +157,27 @@ public sealed class LetterIndexView : NativeView
     }
 
     #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// The index shows, and the list leaves it its room so that the end of its rows stays free
+    /// </summary>
+    public bool Shown
+    {
+        set
+        {
+            this.IsVisible = value;
+            this._list.Margin = new Thickness(0, 0, value ? STRIP_WIDTH : 0, 0);
+        }
+    }
+
+    #endregion
 }
 
 /// <summary>
-/// The strip of Android of a <see cref="LetterIndexView"/>: the letters in equal parts of its height, and the touches
-/// that move from one to another
+/// The column of Android of a <see cref="LetterIndexView"/>: the letters in equal parts of its height, the one under the
+/// finger lit, and the touches that move from one to another
 /// </summary>
 public sealed class LetterStripView : Android.Views.View
 {
@@ -190,7 +218,7 @@ public sealed class LetterStripView : Android.Views.View
     #region Constructor
 
     /// <summary>
-    /// Creates the strip
+    /// Creates the column
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <param name="present">Whether each letter has items, which the owner changes</param>
@@ -202,9 +230,8 @@ public sealed class LetterStripView : Android.Views.View
         this._present = present;
         this._touched = touched;
         this._released = released;
-        // The letters are in type.index, smaller when the strip is too short for them
+        // The letters are in type.index, smaller when the column is too short for them
         this._textSize = Android.Util.TypedValue.ApplyDimension(Android.Util.ComplexUnitType.Sp, (float)LuxType.Index.Size, context.Resources!.DisplayMetrics);
-        this._paint.SetTypeface(LuxFonts.Get(LuxType.Index.Family, LuxType.Index.Weight));
     }
 
     #endregion
@@ -221,10 +248,11 @@ public sealed class LetterStripView : Android.Views.View
         {
             this._released(this._letter);
             this._letter = -1;
+            this.Invalidate();
         }
         else if (action == MotionEventActions.Down || action == MotionEventActions.Move)
         {
-            // The list does not take a drag that starts on the strip
+            // The list does not take a drag that starts on the column
             this.Parent?.RequestDisallowInterceptTouchEvent(true);
             letter = LetterJumps.LetterAt(e.GetY(), this.Height);
             if (letter != this._letter)
@@ -232,6 +260,7 @@ public sealed class LetterStripView : Android.Views.View
                 this._letter = letter;
                 this.PerformHapticFeedback(FeedbackConstants.ClockTick);
                 this._touched(letter, (letter + 0.5f) * this.Height / LetterJumps.LETTERS.Length);
+                this.Invalidate();
             }
         }
         return true;
@@ -247,14 +276,17 @@ public sealed class LetterStripView : Android.Views.View
         float part = this.Height / (float)LetterJumps.LETTERS.Length;
         Android.Graphics.Color present = Natives.Native(Palette.Text2);
         Android.Graphics.Color absent = Natives.Native(Palette.Text2.Faded((float)DisabledFade.OPACITY));
+        Android.Graphics.Color lit = Natives.Native(Palette.Accent);
         float baseline;
 
         this._paint.TextSize = Math.Min(this._textSize, part * 0.9f);
-        // From the centre of a part to the baseline of its letter
-        baseline = -(this._paint.Ascent() + this._paint.Descent()) / 2;
         for (int letter = 0; letter < LetterJumps.LETTERS.Length; letter++)
         {
-            this._paint.Color = this._present[letter] ? present : absent;
+            bool touched = letter == this._letter;
+            this._paint.SetTypeface(LuxFonts.Get(LuxType.Index.Family, touched ? LuxType.Index.ActiveWeight ?? LuxType.Index.Weight : LuxType.Index.Weight));
+            this._paint.Color = touched ? lit : this._present[letter] ? present : absent;
+            // From the centre of a part to the baseline of its letter
+            baseline = -(this._paint.Ascent() + this._paint.Descent()) / 2;
             canvas.DrawText(LetterJumps.LETTERS, letter, letter + 1, this.Width / 2f, (letter + 0.5f) * part + baseline, this._paint);
         }
     }

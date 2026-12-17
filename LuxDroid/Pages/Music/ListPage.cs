@@ -170,11 +170,12 @@ public sealed class ListPage : AppPage, IReloadable
     /// playlist</param>
     /// <param name="index">Reads where each initial letter starts in the order of the loader, for the strip of the
     /// letters; null for a list without it</param>
+    /// <param name="albums">The list holds only albums, shown as cells of a grid</param>
     public ListPage(
         IServiceProvider services, string title, MediaLoader loader, bool search = false, string? text = null,
         bool back = true, Func<int, int, Task>? move = null,
         DetailHeader? header = null, SortChoice? sort = null, View? action = null,
-        Func<CancellationToken, Task<List<IndexLetter>>>? index = null)
+        Func<CancellationToken, Task<List<IndexLetter>>>? index = null, bool albums = false)
         : base(search ? null : title, back, header is not null)
     {
         Grid grid = new Grid();
@@ -187,7 +188,7 @@ public sealed class ListPage : AppPage, IReloadable
         this._images = services.GetRequiredService<MusicServerImages>();
         this._logger = services.GetRequiredService<ILogger<ListPage>>();
         this._status = new ListStatus(this._texts["common.retry"], this.Reload);
-        this._list = this.BuildList(move);
+        this._list = this.BuildList(move, albums);
         if (sort is not null && sort.Offered.Count > 1)
         {
             IconButton? order = null;
@@ -206,7 +207,8 @@ public sealed class ListPage : AppPage, IReloadable
         grid.Add(this._list, 0, 0);
         if (header is not null)
         {
-            this._header = new DetailHeaderView(this._images, header, this._status);
+            this._header = new DetailHeaderView(this._images, this._status);
+            this.ShowHeader(header);
             this._list.Header = this._header;
         }
         else
@@ -217,7 +219,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (index is not null)
         {
             this._indexLoader = index;
-            this._index = new LetterIndexView(this._texts["music.letters"], this.JumpTo);
+            this._index = new LetterIndexView(this._texts["music.letters"], this.JumpTo, this._list);
             grid.Add(this._index, 0, 0);
         }
         this.Body = grid;
@@ -245,16 +247,26 @@ public sealed class ListPage : AppPage, IReloadable
     /// </summary>
     /// <param name="move">Moves a row of an editable list from an index to another; null for a list that is not
     /// editable</param>
+    /// <param name="albums">The list holds only albums, shown as cells of a grid that fits its columns to its
+    /// width</param>
     /// <returns>The list</returns>
-    private CollectionView BuildList(Func<int, int, Task>? move)
+    private CollectionView BuildList(Func<int, int, Task>? move, bool albums)
     {
         CollectionView list = new CollectionView
         {
             ItemsSource = this._items,
-            ItemTemplate = new DataTemplate(() => new MediaRow(this._images)),
+            ItemTemplate = albums ? new DataTemplate(() => new AlbumCell(this._images)) : new DataTemplate(() => new MediaRow(this._images)),
             RemainingItemsThreshold = 20,
             CanReorderItems = move is not null,
         };
+
+        if (albums)
+        {
+            CellGrid grid = new CellGrid();
+            list.ItemsLayout = grid;
+            // The columns are counted on the width of the content, the room of the letter strip included: a phone shows two
+            list.SizeChanged += (_, _) => grid.Fit(list.Width + list.Margin.Right);
+        }
 
         list.RemainingItemsThresholdReached += (_, _) =>
         {
@@ -386,8 +398,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (lettered)
         {
             // The strip goes with the rows it served, and comes back with the new ones
-            this._index!.IsVisible = false;
-            this._list.Margin = new Thickness(0);
+            this._index!.Shown = false;
             letters = this.LoadIndexAsync(this._reading.Token);
         }
         this._more = false;
@@ -413,15 +424,13 @@ public sealed class ListPage : AppPage, IReloadable
         if (letters is not null && letters.Count > 0)
         {
             this._index!.Show([.. letters.Select(letter => new LetterOffset(letter.Letter[0], letter.Offset))]);
-            this._index.IsVisible = true;
-            // The rows leave the strip its room, so that their «…» stays free
-            this._list.Margin = new Thickness(0, 0, LetterIndexView.STRIP_WIDTH, 0);
+            this._index.Shown = true;
         }
 
         if (offset == 0 && page.Header is not null && this._header is not null)
         {
             // The heading of a detail shows the item read, which comes with the first page
-            this._header.Show(page.Header);
+            this.ShowHeader(page.Header);
             this.Header.Title = page.Header.Title;
         }
         foreach (MediaItem item in page.Items)
@@ -480,6 +489,18 @@ public sealed class ListPage : AppPage, IReloadable
                     _ = this.LoadEarlierAsync();
                 }));
         }
+    }
+
+    /// <summary>
+    /// Shows the item of a detail in its heading: «Play now» plays it, «…» opens its menu
+    /// </summary>
+    /// <param name="header">What the heading shows</param>
+    private void ShowHeader(DetailHeader header)
+    {
+        this._header!.Show(
+            header.Title, header.Subtitle, header.ImageKey, header.Icon, header.Person, header.PlayNowText,
+            header.PlayNow is { } play ? () => play() : null,
+            header.Actions.Count > 0 ? anchor => RowMenu.Show(anchor, header.Actions) : null);
     }
 
     /// <summary>

@@ -13,7 +13,7 @@ namespace LuxDroid.Pages.Music;
 /// of the app and decoded by Android from the file, so that no image passes through the memory of .NET; the last ones
 /// decoded stay as bitmaps
 /// </summary>
-public sealed class MusicServerImages
+public sealed class MusicServerImages : ICoverSource
 {
     #region Constants
 
@@ -98,6 +98,13 @@ public sealed class MusicServerImages
         Directory.CreateDirectory(this._folder);
         _ = Task.Run(this.Trim);
     }
+
+    #endregion
+
+    #region Properties
+
+    /// <inheritdoc />
+    public double PreviewSide => ROW_SIDE;
 
     #endregion
 
@@ -331,122 +338,3 @@ internal readonly record struct AskedImage(string Key, int Pixels);
 /// <param name="Bitmap">The bitmap</param>
 /// <param name="Bytes">The bytes of its pixels</param>
 internal sealed record KeptBitmap(AskedImage Image, Bitmap Bitmap, int Bytes);
-
-/// <summary>
-/// An image of the music server in a rounded square, drawn by a <see cref="CoverView"/> of Android
-/// </summary>
-public sealed class MusicServerImage : NativeView
-{
-    #region Static fields
-
-    /// <summary>
-    /// The key of the image
-    /// </summary>
-    public static readonly BindableProperty KeyProperty = BindableProperty.Create(
-        nameof(Key), typeof(string), typeof(MusicServerImage), propertyChanged: (view, _, _) => ((MusicServerImage)view).Show());
-
-    /// <summary>
-    /// The icon shown without the image
-    /// </summary>
-    public static readonly BindableProperty IconProperty = BindableProperty.Create(
-        nameof(Icon), typeof(LuxIcon), typeof(MusicServerImage), LuxIcons.TrackPlaceholder, propertyChanged: (view, _, _) => ((MusicServerImage)view).Show());
-
-    #endregion
-
-    #region Class fields
-
-    /// <summary>
-    /// The images of the music server
-    /// </summary>
-    private readonly MusicServerImages _images;
-
-    /// <summary>
-    /// The side in dp asked of LuxDSP
-    /// </summary>
-    private readonly double _side;
-
-    /// <summary>
-    /// The radius of the corners
-    /// </summary>
-    private readonly double _corner;
-
-    /// <summary>
-    /// The square of Android, once built
-    /// </summary>
-    private CoverView? _view;
-
-    #endregion
-
-    #region Constructor
-
-    /// <summary>
-    /// Creates the image
-    /// </summary>
-    /// <param name="images">The images of the music server</param>
-    /// <param name="side">The side in dp asked of LuxDSP, as large as the image is shown</param>
-    /// <param name="corner">The radius of the corners</param>
-    public MusicServerImage(MusicServerImages images, double side, double corner)
-    {
-        this._images = images;
-        this._side = side;
-        this._corner = corner;
-    }
-
-    #endregion
-
-    #region Events
-
-    /// <summary>
-    /// Raised with each image of the side asked once shown
-    /// </summary>
-    public event Action<Bitmap>? Fetched;
-
-    #endregion
-
-    #region Internal methods
-
-    /// <inheritdoc />
-    protected internal override Android.Views.View Build(IMauiContext context)
-    {
-        this._view = new CoverView(context.Context!, this._images, this._side, this._corner);
-        this._view.Fetched += bitmap => this.Fetched?.Invoke(bitmap);
-        this.Show();
-        return this._view;
-    }
-
-    #endregion
-
-    #region Private methods
-
-    /// <summary>
-    /// Shows the image of <see cref="Key"/>, once the square is built
-    /// </summary>
-    private void Show()
-    {
-        this._view?.Show(this.Key, this.Icon);
-    }
-
-    #endregion
-
-    #region Properties
-
-    /// <summary>
-    /// The key of the image; null for none
-    /// </summary>
-    public string? Key
-    {
-        get { return (string?)this.GetValue(KeyProperty); }
-        set { this.SetValue(KeyProperty, value); }
-    }
-
-    /// <summary>
-    /// The icon shown without the image
-    /// </summary>
-    public LuxIcon Icon
-    {
-        get { return (LuxIcon)this.GetValue(IconProperty); }
-        set { this.SetValue(IconProperty, value); }
-    }
-
-    #endregion
-}

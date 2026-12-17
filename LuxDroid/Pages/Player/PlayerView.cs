@@ -82,7 +82,7 @@ public sealed class PlayerView : Grid
     /// <summary>
     /// The cover of the track
     /// </summary>
-    private readonly MusicServerImage _cover;
+    private readonly Cover _cover;
 
     /// <summary>
     /// The room of the cover, which takes the largest square in it
@@ -227,7 +227,7 @@ public sealed class PlayerView : Grid
         this._host = services.GetRequiredService<LuxDroidHost>();
         this.Themed(BackgroundColorProperty, Palette.SurfaceBg);
 
-        this._cover = new MusicServerImage(services.GetRequiredService<MusicServerImages>(), CoverSide, 16);
+        this._cover = new Cover(services.GetRequiredService<MusicServerImages>(), CoverSide);
         this._cover.Fetched += this.Tint;
         this._coverCell.Content = this._cover;
         this._loading.Themed(ActivityIndicator.ColorProperty, Palette.Accent);

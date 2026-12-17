@@ -1,0 +1,268 @@
+using Android.Content;
+using Android.Views;
+using Android.Widget;
+using LuxHPA.Design.Geometry;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
+
+namespace LuxDroid.Design;
+
+/// <summary>
+/// The heading of a detail, as an album, an artist, a genre or a playlist: the cover at the left, 148 dp on the phone
+/// and 220 on the tablet, the tapered title in <c>type.display-md</c>, the subtitle in <c>type.secondary</c>, then the
+/// row of the actions: the action chip that plays with its text, and «…» at the end. Under it, the state of the
+/// reading of the list. A new item replaces what it shows in place, so the page keeps its layout.
+/// </summary>
+public sealed class DetailHeaderView : VerticalStackLayout
+{
+    #region Constants
+
+    /// <summary>
+    /// The room above the cover and above the title
+    /// </summary>
+    private const double BLOCK_GAP = 18;
+
+    /// <summary>
+    /// The room under the row of the actions
+    /// </summary>
+    private const double ACTIONS_BOTTOM = 10;
+
+    #endregion
+
+    #region Class fields
+
+    /// <summary>
+    /// The measures of the window, for the side of the cover
+    /// </summary>
+    private readonly WindowMetrics _metrics;
+
+    /// <summary>
+    /// The cover
+    /// </summary>
+    private readonly Cover _cover;
+
+    /// <summary>
+    /// The title
+    /// </summary>
+    private readonly TaperTitle _title = new TaperTitle { Largest = LuxType.DisplayMd, Margin = new Thickness(0, BLOCK_GAP, 0, 0) };
+
+    /// <summary>
+    /// The subtitle, hidden while there is none
+    /// </summary>
+    private readonly Label _subtitle = new Label();
+
+    /// <summary>
+    /// The row of the actions
+    /// </summary>
+    private readonly ActionRow _actions = new ActionRow();
+
+    #endregion
+
+    #region Constructor
+
+    /// <summary>
+    /// Creates the heading
+    /// </summary>
+    /// <param name="covers">Where the covers come from</param>
+    /// <param name="status">The state of the reading of the list, under the actions</param>
+    public DetailHeaderView(ICoverSource covers, Microsoft.Maui.Controls.View status)
+    {
+        this._metrics = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>();
+        this._cover = new Cover(covers, LuxSizes.DetailCoverTablet) { HorizontalOptions = LayoutOptions.Start, Margin = new Thickness(0, BLOCK_GAP, 0, 0) };
+        this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
+        this._subtitle.LineBreakMode = LineBreakMode.TailTruncation;
+        this._subtitle.MaxLines = 1;
+        this.Add(this._cover);
+        this.Add(this._title);
+        this.Add(this._subtitle);
+        this.Add(this._actions);
+        this.Add(status);
+        this.FitCover();
+        // A turn of the screen or a new window class lays the heading out again
+        this.SizeChanged += (_, _) => this.FitCover();
+    }
+
+    #endregion
+
+    #region Public methods
+
+    /// <summary>
+    /// Shows an item, which replaces what the heading shows; the cover is read again only for another image
+    /// </summary>
+    /// <param name="title">The title</param>
+    /// <param name="subtitle">The subtitle; null for none</param>
+    /// <param name="imageKey">The key of the cover; null for none</param>
+    /// <param name="icon">The icon of the placeholder of the cover</param>
+    /// <param name="person">The cover is the image of a person</param>
+    /// <param name="playText">The text of the action that plays</param>
+    /// <param name="play">Plays the item; null hides the action</param>
+    /// <param name="more">Opens «…» from its button; null hides it</param>
+    public void Show(string title, string? subtitle, string? imageKey, LuxIcon icon, bool person, string playText, Action? play, Action<Android.Views.View>? more)
+    {
+        this._cover.Icon = icon;
+        this._cover.Key = imageKey;
+        this._cover.Person = person;
+        this._title.Text = title;
+        this._subtitle.Text = subtitle;
+        this._subtitle.IsVisible = !string.IsNullOrEmpty(subtitle);
+        this._actions.Show(playText, play, more);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Gives the cover the side of the window class in use
+    /// </summary>
+    private void FitCover()
+    {
+        double side = this._metrics.Class is WindowClass.TabletPortrait or WindowClass.TabletLandscape ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
+
+        if (this._cover.WidthRequest == side)
+            return;
+        this._cover.WidthRequest = side;
+        this._cover.HeightRequest = side;
+    }
+
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// Where the title ends, from the top of the heading: past it under the header of the page, the header shows the
+    /// title
+    /// </summary>
+    public double TitleBottom => this._title.Y + this._title.Height;
+
+    #endregion
+
+    #region Nested classes
+
+    /// <summary>
+    /// The row of the actions: the action chip with its text, which play the item, and «…» at the end
+    /// </summary>
+    private sealed class ActionRow : NativeView
+    {
+        #region Constants
+
+        /// <summary>
+        /// The room between the body of the chip and its text
+        /// </summary>
+        private const double TEXT_GAP = 26;
+
+        /// <summary>
+        /// How far «…» stands past the end of the row, so that its icon lines up with the content edge
+        /// </summary>
+        private const double MORE_OVERHANG = 10;
+
+        #endregion
+
+        #region Class fields
+
+        /// <summary>
+        /// The text of the action that plays
+        /// </summary>
+        private string _playText = string.Empty;
+
+        /// <summary>
+        /// Plays the item; null hides the action
+        /// </summary>
+        private Action? _play;
+
+        /// <summary>
+        /// Opens «…»; null hides it
+        /// </summary>
+        private Action<Android.Views.View>? _more;
+
+        /// <summary>
+        /// The action that plays, once built
+        /// </summary>
+        private LinearLayout? _playView;
+
+        /// <summary>
+        /// The text of the action that plays, once built
+        /// </summary>
+        private TextView? _text;
+
+        /// <summary>
+        /// «…», once built
+        /// </summary>
+        private Android.Widget.ImageButton? _moreView;
+
+        #endregion
+
+        #region Public methods
+
+        /// <summary>
+        /// Shows the actions of an item
+        /// </summary>
+        /// <param name="playText">The text of the action that plays</param>
+        /// <param name="play">Plays the item; null hides the action</param>
+        /// <param name="more">Opens «…» from its button; null hides it</param>
+        public void Show(string playText, Action? play, Action<Android.Views.View>? more)
+        {
+            this._playText = playText;
+            this._play = play;
+            this._more = more;
+            this.Refresh();
+        }
+
+        #endregion
+
+        #region Internal methods
+
+        /// <inheritdoc />
+        protected internal override Android.Views.View Build(IMauiContext context)
+        {
+            Context android = context.Context!;
+            WideLayout row = new WideLayout(android);
+            double reach = ChipView.Reach(LuxChips.Action);
+            ChipView chip = new ChipView(android, LuxChips.Action, ChipState.On) { Icon = LuxIcons.Play, DuplicateParentStateEnabled = true };
+
+            row.SetClipChildren(false);
+            row.SetClipToPadding(false);
+            row.SetPadding(0, android.Px(LuxSpace.Space14), 0, android.Px(ACTIONS_BOTTOM));
+            this._playView = new LinearLayout(android) { Orientation = Orientation.Horizontal, Clickable = true };
+            this._playView.SetGravity(GravityFlags.CenterVertical);
+            this._playView.SetClipChildren(false);
+            this._playView.Click += (_, _) => this._play?.Invoke();
+            this._playView.AddView(chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
+            {
+                LeftMargin = -android.Px(reach),
+                TopMargin = -android.Px(reach),
+                BottomMargin = -android.Px(reach),
+            });
+            this._text = android.Text(LuxType.BodyStrong);
+            this._text.SetTextColor(Natives.Native(Palette.Text1));
+            this._playView.AddView(this._text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { LeftMargin = android.Px(TEXT_GAP - reach) });
+            row.AddView(this._playView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+
+            this._moreView = android.IconButton(LuxIcons.More, () => this._more?.Invoke(this._moreView!));
+            row.AddView(this._moreView, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin)) { MarginEnd = -android.Px(MORE_OVERHANG) });
+            this.Refresh();
+            return row;
+        }
+
+        #endregion
+
+        #region Private methods
+
+        /// <summary>
+        /// Shows the actions, once built
+        /// </summary>
+        private void Refresh()
+        {
+            if (this._playView is null)
+                return;
+
+            this._text!.Text = this._playText;
+            this._playView.Visibility = this._play is null ? ViewStates.Invisible : ViewStates.Visible;
+            this._moreView!.Visibility = this._more is null ? ViewStates.Gone : ViewStates.Visible;
+        }
+
+        #endregion
+    }
+
+    #endregion
+}

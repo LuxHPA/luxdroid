@@ -229,7 +229,7 @@ public sealed class LibraryPages
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenAlbumsAsync(string title, string kind)
     {
-        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, title, this.Paged(kind, ServerJsonContext.Default.PageAlbum, this._navigator.Row)));
+        return TabsPage.Shown.TabNavigation.PushAsync(new ListPage(this._services, title, this.Paged(kind, ServerJsonContext.Default.PageAlbum, this._navigator.Row), albums: true));
     }
 
     /// <summary>
@@ -244,7 +244,7 @@ public sealed class LibraryPages
         {
             Page<Album> page = await this._client.BrowseAsync(playerId, "favorite-albums", null, offset, count, ServerJsonContext.Default.PageAlbum, token);
             return new MediaPage(page.Items.Select(this._navigator.Row).ToList(), page.Total);
-        }));
+        }, albums: true));
     }
 
     /// <summary>
@@ -290,7 +290,7 @@ public sealed class LibraryPages
             SemanticProperties.SetDescription(create, this._texts["player.newPlaylist"]);
         }
         page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,
-            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null);
+            index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums");
         return TabsPage.Shown.TabNavigation.PushAsync(page);
     }
 

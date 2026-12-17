@@ -5,6 +5,8 @@ using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Player;
 using LuxDroid.Server;
+using LuxHPA.Design.Icons;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages;
 
@@ -48,9 +50,9 @@ public sealed class HomePage : AppPage, IReloadable
     private readonly ILogger<HomePage> _logger;
 
     /// <summary>
-    /// The shelves, one under the other
+    /// The shelves, one under the other; the last one rests above the fade at the bottom of the page
     /// </summary>
-    private readonly VerticalStackLayout _shelves = new VerticalStackLayout { Padding = new Thickness(0, 0, 0, 16) };
+    private readonly VerticalStackLayout _shelves = new VerticalStackLayout { Padding = new Thickness(0, 0, 0, LuxSpace.Space16) };
 
     /// <summary>
     /// The loading thread, the empty state or the failure, and Riprova, while no shelf shows
@@ -193,11 +195,12 @@ public sealed class HomePage : AppPage, IReloadable
         {
             try
             {
+                Shelf shelf = shelves[index];
                 List<MediaItem> items = await readings[index];
                 if (token.IsCancellationRequested)
                     return;
 
-                this._views[index].Show(shelves[index], items);
+                this._views[index].Show(shelf.Title, () => _ = shelf.SeeAll(), items.Select(Card).ToList());
                 this._views[index].IsVisible = items.Count > 0;
             }
             catch (Exception error)
@@ -222,6 +225,19 @@ public sealed class HomePage : AppPage, IReloadable
     }
 
     /// <summary>
+    /// The card of an item of a shelf: a tap does what a tap on its row does, a long press opens the «…» menu of the
+    /// row
+    /// </summary>
+    /// <param name="item">The item</param>
+    /// <returns>The card</returns>
+    private static CardContent Card(MediaItem item)
+    {
+        return new CardContent(
+            item.Title, item.Subtitle, item.ImageKey, item.Icon ?? LuxIcons.TrackPlaceholder, () => item.Open?.Invoke(),
+            item.Actions.Count > 0 ? anchor => RowMenu.Show(anchor, item.Actions) : null);
+    }
+
+    /// <summary>
     /// Puts a view for each of <paramref name="shelves"/>, hidden until its items come, when they are other shelves
     /// than those shown; the same shelves keep their views and their items
     /// </summary>
@@ -236,7 +252,7 @@ public sealed class HomePage : AppPage, IReloadable
         this._titles.Clear();
         foreach (Shelf shelf in shelves)
         {
-            ShelfView view = new ShelfView(this._images, shelf, this._texts["home.seeAll"]) { IsVisible = false };
+            ShelfView view = new ShelfView(this._images, this._texts["home.seeAll"]) { IsVisible = false };
             this._views.Add(view);
             this._titles.Add(shelf.Title);
             this._shelves.Add(view);

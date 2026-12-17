@@ -137,6 +137,7 @@ public sealed class MusicNavigator
         {
             ImageKey = artist.ImageKey,
             Icon = LuxIcons.Artist,
+            Person = true,
             Opens = true,
             Open = () => this.OpenArtistAsync(artist.Ref, this.Header(artist)),
             Actions = this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService),
@@ -170,9 +171,8 @@ public sealed class MusicNavigator
     /// </summary>
     /// <param name="track">The track</param>
     /// <param name="play">What a tap does; null plays the track alone</param>
-    /// <param name="title">The title shown; null shows the title of the track</param>
     /// <returns>The row</returns>
-    public MediaItem Row(Track track, Func<Task>? play = null, string? title = null)
+    public MediaItem Row(Track track, Func<Task>? play = null)
     {
         List<RowAction> actions = this._commands.PlayActions(track.Ref, track.StartsRadio, !track.FromService);
 
@@ -180,7 +180,7 @@ public sealed class MusicNavigator
             this._texts["music.goToAlbum"],
             () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), 1));
         actions.Add(new RowAction(this._texts["music.goToArtist"], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), 1));
-        return new MediaItem(title ?? track.Title, string.Join(" · ", new string?[] { track.Artist, track.Album }.Where(part => !string.IsNullOrEmpty(part))))
+        return new MediaItem(track.Title, string.Join(" · ", new string?[] { track.Artist, track.Album }.Where(part => !string.IsNullOrEmpty(part))))
         {
             ImageKey = track.ImageKey,
             Trailing = track.Duration.HasValue ? Formats.TrackTime(track.Duration.Value) : null,
@@ -272,7 +272,7 @@ public sealed class MusicNavigator
             ArtistDetail detail = await this._client.LibraryAsync("artists", artistRef, offset, count, ServerJsonContext.Default.ArtistDetail, token);
             Artist artist = detail.Artist;
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(artist));
-        }, header: header));
+        }, header: header, albums: true));
     }
 
     /// <summary>
@@ -301,9 +301,13 @@ public sealed class MusicNavigator
                 int from = offset + index;
                 if (discs.Heads(track.Disc))
                     rows.Add(new MediaItem(this._texts["player.disc", track.Disc!.Value]) { Heading = true });
-                rows.Add(this.Row(
-                    track, () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow, from),
-                    track.Number.HasValue ? $"{track.Number.Value}. {track.Title}" : track.Title) with { Subtitle = track.Artist != album.Artist ? track.Artist : null, ImageKey = null, Icon = null });
+                rows.Add(this.Row(track, () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow, from)) with
+                {
+                    Subtitle = track.Artist != album.Artist ? track.Artist : null,
+                    ImageKey = null,
+                    Icon = null,
+                    Number = track.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
+                });
             }
 
             return new MediaPage(rows, detail.Tracks.Total, this.Header(album));
@@ -322,7 +326,7 @@ public sealed class MusicNavigator
         {
             GenreDetail detail = await this._client.LibraryAsync("genres", genreRef, offset, count, ServerJsonContext.Default.GenreDetail, token);
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(detail.Genre));
-        }, header: header));
+        }, header: header, albums: true));
     }
 
     /// <summary>
@@ -366,7 +370,7 @@ public sealed class MusicNavigator
     private DetailHeader Header(Artist artist)
     {
         return new DetailHeader(artist.Name, null, artist.ImageKey, LuxIcons.Artist, this._texts["player.actions.play_now"],
-            () => this._commands.PlayAsync(artist.Ref, ItemAction.PlayNow), this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService));
+            () => this._commands.PlayAsync(artist.Ref, ItemAction.PlayNow), this._commands.PlayActions(artist.Ref, artist.StartsRadio, !artist.FromService), Person: true);
     }
 
     /// <summary>
