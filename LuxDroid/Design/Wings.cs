@@ -68,12 +68,12 @@ internal sealed class WingsView : ViewGroup
     /// <summary>
     /// The thickness of a ribbon along the left side
     /// </summary>
-    private const double SIDE_THICKNESS = 11;
+    private const double SIDE_THICKNESS = 6;
 
     /// <summary>
     /// The thickness of a ribbon along its straight run
     /// </summary>
-    private const double RUN_THICKNESS = 9;
+    private const double RUN_THICKNESS = 5;
 
     /// <summary>
     /// The pull of the outer corner of a ribbon, down from the edge, at the left
@@ -143,7 +143,7 @@ internal sealed class WingsView : ViewGroup
     /// <summary>
     /// The opacity of the veil at the left, fading to <see cref="VEIL_END"/> at the chip
     /// </summary>
-    private const float VEIL_START = 0.22f;
+    private const float VEIL_START = 0.10f;
 
     /// <summary>
     /// The opacity of the veil at the chip
@@ -527,8 +527,8 @@ internal sealed class WingsView : ViewGroup
 }
 
 /// <summary>
-/// The wings of the player in a page of MAUI: see <see cref="WingsView"/>. They take the height of their state, 156 dp
-/// or up to 128 dp beside the cover, as the room of the column lets them, and 84 dp without a track, and reach past their right to the edge of the screen.
+/// The wings of the player in a page of MAUI: see <see cref="WingsView"/>. They are 90 dp tall under the cover, 84 dp
+/// beside it and without a track, and reach past their right to the edge of the screen.
 /// </summary>
 public sealed class Wings : NativeView
 {
@@ -537,15 +537,10 @@ public sealed class Wings : NativeView
     /// <summary>
     /// The height of the wings under the cover
     /// </summary>
-    private const double HEIGHT = 156;
+    private const double HEIGHT = 90;
 
     /// <summary>
-    /// The height of the wings beside the cover
-    /// </summary>
-    private const double COMPACT_HEIGHT = 128;
-
-    /// <summary>
-    /// The height of the wings without a track
+    /// The height of the wings beside the cover and without a track
     /// </summary>
     private const double LOWEST_HEIGHT = 84;
 
@@ -567,11 +562,6 @@ public sealed class Wings : NativeView
     /// The wings are beside the cover
     /// </summary>
     private bool _compact;
-
-    /// <summary>
-    /// The height the wings beside the cover can take, in dp
-    /// </summary>
-    private double _room = COMPACT_HEIGHT;
 
     /// <summary>
     /// The room past the right of the wings up to the edge of the screen, in dp
@@ -644,7 +634,7 @@ public sealed class Wings : NativeView
     /// </summary>
     private void Fit()
     {
-        this.HeightRequest = this._track.State == FootState.NoTrack ? LOWEST_HEIGHT : this._compact ? Math.Clamp(this._room, LOWEST_HEIGHT, COMPACT_HEIGHT) : HEIGHT;
+        this.HeightRequest = this._track.State == FootState.NoTrack || this._compact ? LOWEST_HEIGHT : HEIGHT;
     }
 
     #endregion
@@ -659,20 +649,6 @@ public sealed class Wings : NativeView
         set
         {
             this._compact = value;
-            this.Fit();
-        }
-    }
-
-    /// <summary>
-    /// The height the wings beside the cover can take, in dp, between 84 and 128
-    /// </summary>
-    public double Room
-    {
-        set
-        {
-            if (value == this._room)
-                return;
-            this._room = value;
             this.Fit();
         }
     }

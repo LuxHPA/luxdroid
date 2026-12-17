@@ -318,9 +318,6 @@ public sealed class PlayerLayout : Grid
         };
         if (!serverless)
             WindowEdges.Follow(this, this.Fit);
-        // Beside the cover the wings give up height down to their lowest, so that the volume stays in view
-        this._column.SizeChanged += (_, _) => this.FitWings();
-        this._scroll.SizeChanged += (_, _) => this.FitWings();
     }
 
     #endregion
@@ -558,17 +555,6 @@ public sealed class PlayerLayout : Grid
         }
         if (this._wide == true && this.Height > 0)
             this._face.ColumnDefinitions[0].Width = Math.Max(0, this.Height - this._face.Padding.VerticalThickness);
-    }
-
-    /// <summary>
-    /// Beside the cover, gives the wings the height the column leaves them, so that the volume stays in view
-    /// </summary>
-    private void FitWings()
-    {
-        Wings? wings = this._parts.Wings;
-
-        if (this._wide == true && wings is not null && this._scroll.Height > 0 && this._column.Height > 0)
-            wings.Room = wings.HeightRequest + this._scroll.Height - this._column.Height;
     }
 
     /// <summary>
