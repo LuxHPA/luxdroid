@@ -245,8 +245,6 @@ public sealed class ListPage : AppPage, IReloadable
         this._formats = services.GetRequiredService<Formats>();
         this._status = new ListStatus(this._texts["common.retry"], this.Reload);
         this._list = this.BuildList(move, albums);
-        // A grid takes the whole width, the rows stand in the column of lists
-        this.Contents.Wide = albums;
         if (search)
         {
             this._search = new SearchField(this._texts["player.search"], this.Reload) { Text = text ?? string.Empty };
