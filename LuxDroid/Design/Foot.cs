@@ -2,6 +2,7 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
+using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
 
@@ -49,11 +50,6 @@ internal sealed class FootView : ViewGroup
     /// How far inside the end of the content the chip ends
     /// </summary>
     private const double CHIP_INSET = LuxSpace.Space36;
-
-    /// <summary>
-    /// The distance of the light from the chip
-    /// </summary>
-    private const double LIGHT_GAP = 2;
 
     /// <summary>
     /// The size of the title and of the artist
@@ -308,7 +304,7 @@ internal sealed class FootView : ViewGroup
         }
 
         if (this._shown.State == FootState.Playing && !this._shown.Reconnecting)
-            LuxPaint.DrawLight(canvas, context, this._light, chipLeft + context.Px(this._measures.FootChip + LIGHT_GAP), this.Width, axis);
+            LuxPaint.DrawLight(canvas, context, this._light, chipLeft + context.Px(this._measures.FootChip + WingsGeometry.LightGap), this.Width, axis);
     }
 
     #endregion

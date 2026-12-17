@@ -276,7 +276,7 @@ internal sealed class WingsView : ViewGroup
             WingsGeometry wings = new WingsGeometry(this._content, this.Height / density, LuxChips.Hero, TAIL);
             float tallest = (float)(wings.TallestHalf * density);
             float gap = (float)(WingsGeometry.BarGap * density);
-            Func<float, float> room = x => (float)(wings.TallestHalfAt(x / density) * density);
+            Func<double, double> room = x => wings.TallestHalfAt(x / density) * density;
 
             // The left channel above, the right one below; the waveform falls into the funnel with the ribbons
             LuxPaint.DrawBars(canvas, context, this._paint, [envelope.Left], envelope.Step, start, end, axis, gap, tallest, played, true, false, room);
