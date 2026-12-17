@@ -1,7 +1,9 @@
 using Android.Content;
 using Android.Content.PM;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
+using LuxDroid.Localization;
 using LuxDroid.Platform;
 using LuxDroid.Settings;
 using LuxHPA.Output;
@@ -211,8 +213,11 @@ public sealed class LuxDroidHost
     /// <param name="store">The settings of the app</param>
     /// <param name="player">The player</param>
     /// <param name="test">The play test</param>
+    /// <param name="texts">The texts of the app</param>
     /// <param name="logger">Where the host logs</param>
-    public LuxDroidHost(OutputCallbacks callbacks, AppSettingsStore store, LuxDroidPlayer player, PlayTest test, ILogger<LuxDroidHost> logger)
+    public LuxDroidHost(
+        OutputCallbacks callbacks, AppSettingsStore store, LuxDroidPlayer player, PlayTest test, IStringLocalizer<AppTexts> texts,
+        ILogger<LuxDroidHost> logger)
     {
         this._store = store;
         this._player = player;
@@ -223,7 +228,7 @@ public sealed class LuxDroidHost
         this._builtInDac = store.BuiltInDac.Options;
         this._startOnAttach = store.Behavior.StartOnAttach;
         this.OutputList = new PhoneOutputList(store, logger);
-        this._runner = new PlayerRunner(this._context, player, test, logger);
+        this._runner = new PlayerRunner(this._context, player, test, texts, logger);
         this._states = new PlayerStateReader(store, this.OutputList, this._runner, player);
         this._runner.Changed += this.Publish;
         this._runner.Failed += message => this.Message?.Invoke(message);
@@ -745,12 +750,12 @@ public sealed class LuxDroidHost
             && (next is null || next.Output.Id != current.Output.Id || next.Driver.Id != current.Driver.Id)
             && this._player.Playback == RemotePlayback.Playing)
         {
-            this._logger.LogInformation("the automatic output leaves {Output}: LMS pauses", current.Output.Name);
+            this._logger.LogInformation("the automatic output leaves {Output}: LMS pauses", current.Output.Id);
             this._player.PressPause();
         }
         if (current is not null && current.Driver.AndroidDevice is not null && (next is null || !next.SameAs(current)))
         {
-            this._logger.LogInformation("media moved to {Output}: the player follows it", media?.Name ?? "no output");
+            this._logger.LogInformation("media moved to {Output}: the player follows it", media?.Id ?? "no output");
             VolumeKeys.LowerMusic(this._context, this._logger);
             this._runner.Stop();
             if (next is not null && !this.StoppedByUser)
@@ -760,7 +765,7 @@ public sealed class LuxDroidHost
         // player starts again with them, so that LuxDSP sees the formats of the DAC
         else if (current is not null && current.Driver.AndroidDevice is null && next is not null && !next.SameAs(current))
         {
-            this._logger.LogInformation("the driver of {Output} changed: the player starts again with it", next.Output.Name);
+            this._logger.LogInformation("the driver of {Output} changed: the player starts again with it", next.Output.Id);
             this._runner.Stop();
             if (!this.StoppedByUser)
                 this._runner.Start(next);

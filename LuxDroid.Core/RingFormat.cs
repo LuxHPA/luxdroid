@@ -64,7 +64,7 @@ internal sealed record RingFormat(SampleKind Kind, uint Format, uint Rate)
         foreach (PcmFormat carrier in SampleFormats.Carriers((int)file.BitsPerSample, taken.Contains))
             candidates.Add(new RingFormat(SampleKind.Pcm, (uint)carrier, file.SampleRate));
         if (driver.Backend == Backend.AndroidBuiltInDac && candidates.Count == 0 && taken.Count > 0)
-            throw new PlayTestException($"{driver.Name} opens as {taken[0].Name()}, which does not carry {file.Format()}");
+            throw new PlayTestException($"{driver.Id} opens as {taken[0].Name()}, which does not carry {file.Format()}");
         return candidates;
     }
 

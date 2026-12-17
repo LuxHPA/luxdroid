@@ -187,7 +187,7 @@ public class UsbFileTests
     /// <returns>The driver</returns>
     private static AndroidDriverInfo Driver(Backend backend)
     {
-        return new AndroidDriverInfo(backend.ToString(), backend.ToString(), backend, null, false, []);
+        return new AndroidDriverInfo(backend.ToString(), backend, null, false, []);
     }
 
     /// <summary>

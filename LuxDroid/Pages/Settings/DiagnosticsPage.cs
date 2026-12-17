@@ -329,7 +329,7 @@ public sealed class DiagnosticsPage : AppPage
         this._chosen = this._host.OutputList.ChosenOutput();
         if (this._chosen.HasValue)
         {
-            this._chosenOutput.Text = this._texts["common.pair", this._chosen.Value.Output.Name, this._chosen.Value.Driver.Name];
+            this._chosenOutput.Text = this._texts["common.pair", this._texts.Device(this._chosen.Value.Output), this._texts.Driver(this._chosen.Value.Driver)];
         }
         else
         {

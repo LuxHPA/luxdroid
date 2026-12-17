@@ -266,7 +266,7 @@ public sealed class SettingsPage : AppPage
             ListedOutput automatic = this._host.OutputList.Listed(null, null);
             string label = this._texts["output.automatic"];
             this._output.Value = automatic.Output is not null && automatic.Driver is not null
-                ? this._texts["common.pair", label, this._texts["common.pair", OutputPage.Name(this._texts, automatic.Output), automatic.Driver.Name]]
+                ? this._texts["common.pair", label, this._texts["common.pair", this._texts.Output(automatic.Output), this._texts.Driver(automatic.Driver)]]
                 : label;
             return automatic;
         }
@@ -274,7 +274,7 @@ public sealed class SettingsPage : AppPage
         chosen = this._host.OutputList.Outputs().FirstOrDefault(item => item.Id == this._settings.Output.OutputId);
         driver = chosen?.Drivers.FirstOrDefault(item => item.Id == this._settings.Output.DriverId);
         this._output.Value = chosen is not null && driver is not null
-            ? this._texts["common.pair", OutputPage.Name(this._texts, chosen), driver.Name]
+            ? this._texts["common.pair", this._texts.Output(chosen), this._texts.Driver(driver)]
             : this._texts["settings.outputGone"];
         return new ListedOutput(chosen, driver);
     }

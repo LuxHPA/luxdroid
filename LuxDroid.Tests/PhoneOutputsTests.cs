@@ -25,7 +25,7 @@ public class PhoneOutputsTests
         Assert.Same(dac, arranged.Media);
         Assert.Equal(2, arranged.Outputs.Count);
         Assert.Equal(PhoneOutputs.ANDROID_OUTPUT, arranged.Outputs[0].Id);
-        Assert.Equal("usb:dac", arranged.Outputs[0].Name);
+        Assert.Equal("usb:dac", arranged.Outputs[0].Device.Kind);
         Assert.Equal(["aaudio"], arranged.Outputs[0].Drivers.Select(driver => driver.Id));
         Assert.Equal("usb:dac", arranged.Outputs[1].Id);
         Assert.Equal(["usb"], arranged.Outputs[1].Drivers.Select(driver => driver.Id));
@@ -73,7 +73,7 @@ public class PhoneOutputsTests
     /// <returns>The output</returns>
     private static AndroidOutputInfo Output(string id, params AndroidDriverInfo[] drivers)
     {
-        return new AndroidOutputInfo(id, id, false, drivers);
+        return new AndroidOutputInfo(id, new OutputDevice(id, null, null, null, null), false, drivers);
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public class PhoneOutputsTests
     /// <returns>The driver</returns>
     private static AndroidDriverInfo Driver(string id, int? device)
     {
-        return new AndroidDriverInfo(id, id, device is null ? Backend.AndroidUsb : Backend.AndroidAudioTrack, device, false, []);
+        return new AndroidDriverInfo(id, device is null ? Backend.AndroidUsb : Backend.AndroidAudioTrack, device, false, []);
     }
 
     #endregion

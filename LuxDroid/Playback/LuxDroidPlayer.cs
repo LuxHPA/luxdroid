@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
+using LuxDroid.Localization;
 using LuxDroid.Platform;
 using LuxDroid.Server;
 using LuxHPA.Output;
@@ -75,6 +77,11 @@ public sealed class LuxDroidPlayer
     private readonly LuxDspClient _client;
 
     /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    /// <summary>
     /// Where the player logs its starts and stops
     /// </summary>
     private readonly ILogger<LuxDroidPlayer> _logger;
@@ -135,14 +142,17 @@ public sealed class LuxDroidPlayer
     /// </summary>
     /// <param name="log">The log of the app, which takes the lines of the player</param>
     /// <param name="client">The API of LuxDSP, which gives the session of the connections of the player</param>
+    /// <param name="texts">The texts of the app, which name the driver to LuxDSP</param>
     /// <param name="logger">Where the player logs its starts and stops</param>
     /// <param name="volumeLogger">Where the volume logs its changes</param>
-    public LuxDroidPlayer(DiagnosticLog log, LuxDspClient client, ILogger<LuxDroidPlayer> logger, ILogger<PlayerVolume> volumeLogger)
+    public LuxDroidPlayer(
+        DiagnosticLog log, LuxDspClient client, IStringLocalizer<AppTexts> texts, ILogger<LuxDroidPlayer> logger, ILogger<PlayerVolume> volumeLogger)
     {
         string? identity = Preferences.Default.Get<string?>(IDENTITY_KEY, null, IDENTITY_PREFERENCES);
 
         this._log = log;
         this._client = client;
+        this._texts = texts;
         this._logger = logger;
         this._volumeLogger = volumeLogger;
         if (identity is null)
@@ -199,10 +209,10 @@ public sealed class LuxDroidPlayer
                 }
                 catch (OutputException error)
                 {
-                    this._logger.LogWarning("USB DAC {Output} not read: {Error}", setup.Output.Name, error.Message);
+                    this._logger.LogWarning("USB DAC {Output} not read: {Error}", setup.Output.Id, error.Message);
                     return null;
                 }
-            }, setup.HardwareVolume, setup.Output.Name, this._logger);
+            }, setup.HardwareVolume, setup.Output.Id, this._logger);
             steps = new VolumeSteps(setup.VolumeSteps, setup.VolumeMin, setup.VolumeMax, plan.Scale);
             if (plan.Owner == VolumeOwner.Steps)
                 this._logger.LogInformation(
@@ -358,7 +368,7 @@ public sealed class LuxDroidPlayer
 
         config.Android.Driver = setup.Driver.Backend;
         config.Android.OutputId = setup.Output.Id;
-        config.Android.Name = $"LuxDroid · {setup.Driver.Name}";
+        config.Android.Name = $"LuxDroid · {this._texts.Driver(setup.Driver)}";
         config.Android.MaxRate = setup.MaxRate;
         plan.Configure(config, setup.Dsd, setup.DsdDelayMs);
         // The player and the app log at debug until LuxDSP sets the level of the player
@@ -368,7 +378,7 @@ public sealed class LuxDroidPlayer
         config.LogLevelChanged = this._log.SetLevel;
         this._logger.LogInformation(
             "player {Id} ({Name}) on {Output} with {Driver}, LuxDSP {Address}, audio buffer {Bytes} bytes", this.PlayerId,
-            setup.Name, setup.Output.Name, setup.Driver.Name, config.Middleware, setup.OutputBufferBytes);
+            setup.Name, setup.Output.Id, setup.Driver.Id, config.Middleware, setup.OutputBufferBytes);
         return config;
     }
 

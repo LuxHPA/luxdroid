@@ -1,6 +1,8 @@
 using Android.Content;
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Core;
+using LuxDroid.Localization;
 using LuxDroid.Platform;
 using LuxHPA.Player;
 using RejectCode = LuxHPA.Protocol.Messages.RejectCode;
@@ -41,6 +43,11 @@ internal sealed class PlayerRunner
     private readonly Lock _exclusion = new Lock();
 
     /// <summary>
+    /// The texts of the app
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts;
+
+    /// <summary>
     /// The player is starting or runs, until it stopped; under <see cref="_exclusion"/>
     /// </summary>
     private bool _playerHeld;
@@ -60,10 +67,12 @@ internal sealed class PlayerRunner
     /// <param name="context">The context of the application</param>
     /// <param name="player">The player</param>
     /// <param name="test">The play test</param>
+    /// <param name="texts">The texts of the app, which name the output the player plays on</param>
     /// <param name="logger">Where the failures of the commands are logged</param>
-    public PlayerRunner(Context context, LuxDroidPlayer player, PlayTest test, ILogger logger)
+    public PlayerRunner(Context context, LuxDroidPlayer player, PlayTest test, IStringLocalizer<AppTexts> texts, ILogger logger)
     {
         this._context = context;
+        this._texts = texts;
         this._player = player;
         this._test = test;
         this._logger = logger;
@@ -139,7 +148,7 @@ internal sealed class PlayerRunner
                 if (device is not null && !VolumeKeys.LowerMusic(this._context, this._logger))
                     throw new PlayerException("the music volume of Android does not go to its minimum");
                 this._player.Start(setup);
-                started = new RunningPlayer(setup.Name, $"{setup.Output.Name} · {setup.Driver.Name}", device, this._player.Volume!);
+                started = new RunningPlayer(setup.Name, $"{this._texts.Device(setup.Output)} · {this._texts.Driver(setup.Driver)}", device, this._player.Volume!);
                 MainThread.BeginInvokeOnMainThread(() => PlaybackService.PlayerStarted(started));
                 return null;
             }

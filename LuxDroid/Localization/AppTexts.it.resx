@@ -176,11 +176,51 @@
   <data name="output.automatic" xml:space="preserve"><value>Automatico</value></data>
   <data name="output.driver" xml:space="preserve"><value>Driver</value></data>
   <data name="output.driverNeedsAccess" xml:space="preserve"><value>{0} (serve l'accesso)</value></data>
+  <data name="output.drivers.aaudio-exclusive" xml:space="preserve"><value>AAudio esclusivo (MMAP)</value></data>
+  <data name="output.drivers.aaudio-shared" xml:space="preserve"><value>AAudio condiviso</value></data>
+  <data name="output.drivers.audiotrack" xml:space="preserve"><value>AudioTrack</value></data>
+  <data name="output.drivers.audiotrack-bitperfect" xml:space="preserve"><value>AudioTrack bit-perfect (Android)</value></data>
+  <data name="output.drivers.builtin-dac" xml:space="preserve"><value>DAC integrato: AudioTrack nativo (API privata)</value></data>
+  <data name="output.drivers.direct-hw-av-sync" xml:space="preserve"><value>Diretto: sincronia A/V hardware</value></data>
+  <data name="output.drivers.direct-opensles" xml:space="preserve"><value>Diretto: track offload OpenSL ES</value></data>
+  <data name="output.drivers.direct-track-offload" xml:space="preserve"><value>Diretto: track offload</value></data>
+  <data name="output.drivers.opensles" xml:space="preserve"><value>OpenSL ES</value></data>
+  <data name="output.drivers.usb" xml:space="preserve"><value>Driver USB LuxDroid</value></data>
   <data name="output.dsd" xml:space="preserve"><value>DSD (solo driver USB LuxDroid)</value></data>
   <data name="output.dsdDelay" xml:space="preserve"><value>Ritardo al passaggio PCM/DSD</value></data>
   <data name="output.dsdDop" xml:space="preserve"><value>DoP</value></data>
   <data name="output.dsdNative" xml:space="preserve"><value>Nativo</value></data>
   <data name="output.idleSeconds" xml:space="preserve"><value>Secondi di inattività prima di chiudere l'uscita (0: mai)</value></data>
+  <data name="output.kinds.alertSpeaker" xml:space="preserve"><value>Altoparlante per gli avvisi</value></data>
+  <data name="output.kinds.analogDock" xml:space="preserve"><value>Dock analogico</value></data>
+  <data name="output.kinds.analogLine" xml:space="preserve"><value>Uscita di linea analogica</value></data>
+  <data name="output.kinds.audioBus" xml:space="preserve"><value>Bus audio</value></data>
+  <data name="output.kinds.auxLine" xml:space="preserve"><value>Uscita di linea aux</value></data>
+  <data name="output.kinds.bleAudio" xml:space="preserve"><value>Bluetooth LE Audio</value></data>
+  <data name="output.kinds.bleBroadcast" xml:space="preserve"><value>Broadcast Bluetooth LE Audio</value></data>
+  <data name="output.kinds.bleCentral" xml:space="preserve"><value>Bluetooth LE Audio central</value></data>
+  <data name="output.kinds.bleCentralBroadcast" xml:space="preserve"><value>Broadcast Bluetooth LE Audio central</value></data>
+  <data name="output.kinds.bleHearingAid" xml:space="preserve"><value>Apparecchio acustico Bluetooth LE Audio</value></data>
+  <data name="output.kinds.bleSpeaker" xml:space="preserve"><value>Altoparlante Bluetooth LE Audio</value></data>
+  <data name="output.kinds.bluetoothA2dp" xml:space="preserve"><value>Bluetooth (A2DP)</value></data>
+  <data name="output.kinds.builtInDac" xml:space="preserve"><value>Telefono, DAC Hi-Fi integrato</value></data>
+  <data name="output.kinds.digitalLine" xml:space="preserve"><value>Uscita di linea digitale</value></data>
+  <data name="output.kinds.dock" xml:space="preserve"><value>Dock</value></data>
+  <data name="output.kinds.fmTransmitter" xml:space="preserve"><value>Trasmettitore FM</value></data>
+  <data name="output.kinds.hdmi" xml:space="preserve"><value>HDMI</value></data>
+  <data name="output.kinds.hdmiArc" xml:space="preserve"><value>HDMI ARC</value></data>
+  <data name="output.kinds.hdmiEarc" xml:space="preserve"><value>HDMI eARC</value></data>
+  <data name="output.kinds.hearingAid" xml:space="preserve"><value>Apparecchio acustico</value></data>
+  <data name="output.kinds.networkAudio" xml:space="preserve"><value>Audio di rete (IP)</value></data>
+  <data name="output.kinds.other" xml:space="preserve"><value>Dispositivo Android di tipo {0}</value></data>
+  <data name="output.kinds.remoteSubmix" xml:space="preserve"><value>Submix remoto</value></data>
+  <data name="output.kinds.speaker" xml:space="preserve"><value>Altoparlante</value></data>
+  <data name="output.kinds.speakerGroup" xml:space="preserve"><value>Gruppo di altoparlanti multicanale</value></data>
+  <data name="output.kinds.usbAccessory" xml:space="preserve"><value>Accessorio USB</value></data>
+  <data name="output.kinds.usbDac" xml:space="preserve"><value>DAC USB</value></data>
+  <data name="output.kinds.usbHeadset" xml:space="preserve"><value>Cuffie USB</value></data>
+  <data name="output.kinds.wiredHeadphones" xml:space="preserve"><value>Cuffie con filo</value></data>
+  <data name="output.kinds.wiredHeadset" xml:space="preserve"><value>Cuffie con microfono</value></data>
   <data name="output.maxRate" xml:space="preserve"><value>Sample rate massimo</value></data>
   <data name="output.modulators.sdm_vulkan" xml:space="preserve"><value>SDM Vulkan, MASH-2 (GPU)</value></data>
   <data name="output.noLimit" xml:space="preserve"><value>Nessun limite</value></data>

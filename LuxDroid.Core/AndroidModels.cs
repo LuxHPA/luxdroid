@@ -8,24 +8,38 @@ namespace LuxDroid.Core;
 /// An output of the phone as the Android drivers of the output library list it, with the drivers that play on it
 /// </summary>
 /// <param name="Id">The identity of the output, which stays across connections</param>
-/// <param name="Name">The name of the device</param>
+/// <param name="Device">The device of the output, which the app names</param>
 /// <param name="BuiltInDac">The built-in DAC of the phone plays on the output</param>
 /// <param name="Drivers">The drivers that play on the output, or will once the user grants access to its device, the
 /// most direct first</param>
-public sealed record AndroidOutputInfo(string Id, string Name, bool BuiltInDac, IReadOnlyList<AndroidDriverInfo> Drivers);
+public sealed record AndroidOutputInfo(string Id, OutputDevice Device, bool BuiltInDac, IReadOnlyList<AndroidDriverInfo> Drivers);
+
+/// <summary>
+/// The device of an output as the output library describes it: its kind as a code, and what tells it from the other
+/// devices of the same kind
+/// </summary>
+/// <param name="Kind">What the device is: <c>builtInDac</c> for the built-in DAC of the phone, <c>usbDac</c> for a USB
+/// DAC, the code of its Android type otherwise, as <c>speaker</c>; <c>other</c> for an Android type the library does
+/// not name</param>
+/// <param name="AndroidType">The Android type of a device of kind <c>other</c>, <c>AudioDeviceInfo.TYPE_*</c></param>
+/// <param name="Product">The product name the device reports, or the vendor and product ids of a USB DAC that reports
+/// none</param>
+/// <param name="Address">The address of the device, when another device has the same kind and product name</param>
+/// <param name="DeviceId">The Android id of the device, when another device has the same kind and product name and the
+/// device has no address</param>
+public sealed record OutputDevice(string Kind, int? AndroidType, string? Product, string? Address, int? DeviceId);
 
 /// <summary>
 /// A driver of an output
 /// </summary>
-/// <param name="Id">The identity of the driver</param>
-/// <param name="Name">The name the app shows</param>
+/// <param name="Id">The identity of the driver, which the app names</param>
 /// <param name="Backend">The backend of the output library that selects the driver</param>
 /// <param name="AndroidDevice">The Android device the driver plays on, where the music volume of Android attenuates; null
 /// for the USB driver, which sets the volume itself</param>
 /// <param name="NeedsPermission">The driver plays once the user grants access to the device</param>
 /// <param name="DsdFormats">The DSD formats of the player the driver plays, by their configuration names</param>
 public sealed record AndroidDriverInfo(
-    string Id, string Name, Backend Backend, int? AndroidDevice, bool NeedsPermission, IReadOnlyList<string> DsdFormats);
+    string Id, Backend Backend, int? AndroidDevice, bool NeedsPermission, IReadOnlyList<string> DsdFormats);
 
 /// <summary>
 /// A titled group of specifications of an output

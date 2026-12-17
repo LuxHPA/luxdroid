@@ -86,7 +86,7 @@ public class AutomaticOutputTests
     /// <returns>The output</returns>
     private static AndroidOutputInfo Output(string id, params AndroidDriverInfo[] drivers)
     {
-        return new AndroidOutputInfo(id, id, false, drivers);
+        return new AndroidOutputInfo(id, new OutputDevice(id, null, null, null, null), false, drivers);
     }
 
     /// <summary>
@@ -97,7 +97,7 @@ public class AutomaticOutputTests
     /// <returns>The driver</returns>
     private static AndroidDriverInfo Driver(Backend backend, bool needsPermission = false)
     {
-        return new AndroidDriverInfo(backend.ToString(), backend.ToString(), backend, backend == Backend.AndroidUsb ? null : 1, needsPermission, []);
+        return new AndroidDriverInfo(backend.ToString(), backend, backend == Backend.AndroidUsb ? null : 1, needsPermission, []);
     }
 
     #endregion

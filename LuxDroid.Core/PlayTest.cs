@@ -487,15 +487,15 @@ public sealed class PlayTest : IDisposable
             List<RingFormat> candidates;
             List<string> failures;
 
-            logger.LogInformation("play {File} ({Format}) on {Output} with {Driver}", this._file.Id, this._file.Format(), this._output.Name, this._driver.Name);
+            logger.LogInformation("play {File} ({Format}) on {Output} with {Driver}", this._file.Id, this._file.Format(), this._output.Id, this._driver.Id);
             openedAt = Stopwatch.GetTimestamp();
             try
             {
                 // The output library carries stereo frames
                 if (this._file.Channels != 2)
-                    throw new PlayTestException($"{this._driver.Name} plays stereo only");
+                    throw new PlayTestException($"{this._driver.Id} plays stereo only");
                 if (!usb && !builtInDac && this._file.Encoding == TestFileEncoding.Dsd)
-                    throw new PlayTestException($"DSD is not playable on {this._driver.Name}: it carries PCM only");
+                    throw new PlayTestException($"DSD is not playable on {this._driver.Id}: it carries PCM only");
                 using (Stream asset = this._owner._openAsset(this._file.Asset))
                 using (MemoryStream read = new MemoryStream())
                 {
@@ -531,7 +531,7 @@ public sealed class PlayTest : IDisposable
                     }
                 }
                 if (output is null || format is null)
-                    throw new PlayTestException($"{this._driver.Name} refused every format: {string.Join("; ", failures)}");
+                    throw new PlayTestException($"{this._driver.Id} refused every format: {string.Join("; ", failures)}");
             }
             catch (Exception error)
             {

@@ -226,6 +226,7 @@ public sealed class PhoneStatus
         get
         {
             SignalStep? transport;
+            OutputChoice? chosen;
             string format;
 
             if (this.Reconnecting)
@@ -240,7 +241,8 @@ public sealed class PhoneStatus
                 StepFormat.Pcm pcm => this._formats.Source(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
                 _ => string.Empty,
             };
-            return new SignalOutput(format.Length > 0 ? format : null, this._host.OutputList.ChosenOutput()?.Output.Name);
+            chosen = this._host.OutputList.ChosenOutput();
+            return new SignalOutput(format.Length > 0 ? format : null, chosen is null ? null : this._texts.Device(chosen.Value.Output));
         }
     }
 
@@ -380,7 +382,7 @@ public sealed class PhoneStatus
         get
         {
             OutputChoice? chosen = this._host.OutputList.ChosenOutput();
-            return chosen.HasValue ? $"{chosen.Value.Output.Name} · {chosen.Value.Driver.Name}" : this._texts["signalPath.phoneNoOutput"];
+            return chosen.HasValue ? $"{this._texts.Device(chosen.Value.Output)} · {this._texts.Driver(chosen.Value.Driver)}" : this._texts["signalPath.phoneNoOutput"];
         }
     }
 

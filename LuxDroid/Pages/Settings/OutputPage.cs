@@ -157,22 +157,6 @@ public sealed class OutputPage : SettingsFormPage
 
     #endregion
 
-    #region Public methods
-
-    /// <summary>
-    /// The name of <paramref name="output"/> as the pages show it: the output of Android with the device
-    /// where Android plays media
-    /// </summary>
-    /// <param name="texts">The texts of the app</param>
-    /// <param name="output">The output</param>
-    /// <returns>The name</returns>
-    public static string Name(IStringLocalizer<AppTexts> texts, AndroidOutputInfo output)
-    {
-        return output.Id == OutputSettings.ANDROID_OUTPUT ? texts["output.android", output.Name] : output.Name;
-    }
-
-    #endregion
-
     #region Protected methods
 
     /// <inheritdoc />
@@ -269,14 +253,14 @@ public sealed class OutputPage : SettingsFormPage
     {
         List<Choice<string?>> outputs = new List<Choice<string?>>(this._outputs.Count + 1) { new Choice<string?>(null, this.Texts["output.automatic"]) };
         foreach (AndroidOutputInfo item in this._outputs)
-            outputs.Add(new Choice<string?>(item.Id, Name(this.Texts, item)));
+            outputs.Add(new Choice<string?>(item.Id, this.Texts.Output(item)));
         ListedOutput listed = this.Listed;
         AndroidOutputInfo? chosen = listed.Output;
         AndroidDriverInfo? driver = listed.Driver;
         this._output.Fill(outputs, this._outputId);
         this._automatic.IsVisible = this._outputId is null && chosen is not null && driver is not null;
         if (this._automatic.IsVisible)
-            this._automatic.Text = this.Texts["common.pair", Name(this.Texts, chosen!), driver!.Name];
+            this._automatic.Text = this.Texts["common.pair", this.Texts.Output(chosen!), this.Texts.Driver(driver!)];
         PlayerState state = this._host.State.State;
         this._output.IsEnabled = this._firstRun || (state != PlayerState.Starting && state != PlayerState.NotReaching && state != PlayerState.Playing
             && state != PlayerState.Paused && state != PlayerState.Idle);
@@ -297,7 +281,7 @@ public sealed class OutputPage : SettingsFormPage
         if (this._outputId is not null && chosen is not null)
         {
             foreach (AndroidDriverInfo item in chosen.Drivers)
-                drivers.Add(new Choice<string?>(item.Id, item.NeedsPermission ? this.Texts["output.driverNeedsAccess", item.Name] : item.Name));
+                drivers.Add(new Choice<string?>(item.Id, item.NeedsPermission ? this.Texts["output.driverNeedsAccess", this.Texts.Driver(item)] : this.Texts.Driver(item)));
         }
         this._driver.IsVisible = drivers.Count > 0;
         this._driver.Fill(drivers, driver?.Id);

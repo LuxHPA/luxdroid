@@ -245,7 +245,7 @@ public sealed class PhoneOutputList
         }
         catch (OutputException error)
         {
-            this._logger.LogWarning("output {Output} with {Driver} not chosen: {Error}", output?.Name ?? "none", driver?.Name ?? "none", error.Message);
+            this._logger.LogWarning("output {Output} with {Driver} not chosen: {Error}", output?.Id ?? "none", driver?.Id ?? "none", error.Message);
         }
     }
 
