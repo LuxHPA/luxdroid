@@ -50,7 +50,8 @@ public static class Sheet
     /// </summary>
     /// <param name="content">What the sheet shows</param>
     /// <param name="peek">The share of the height between the bars of the system the sheet opens at, dragging up to
-    /// its tallest; null opens it as tall as its content, up to its tallest</param>
+    /// its tallest, which a landscape phone, short as it is, opens at at once; null opens it as tall as its content, up
+    /// to its tallest</param>
     /// <param name="closed">Runs once the sheet closed</param>
     /// <returns>Closes the sheet</returns>
     public static Action Show(View content, double? peek, Action closed)
@@ -115,7 +116,7 @@ public static class Sheet
         dialog.Behavior.MaxHeight = tallest;
         if (peek.HasValue)
         {
-            dialog.Behavior.PeekHeight = (int)(height * peek.Value);
+            dialog.Behavior.PeekHeight = metrics.Class == WindowClass.PhoneLandscape ? tallest : (int)(height * peek.Value);
         }
         else
         {
