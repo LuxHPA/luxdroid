@@ -27,6 +27,14 @@ public sealed record SignalPathChip(string Text, bool Danger = false, bool Pulse
 public sealed record SignalPathFact(string Label, string Value);
 
 /// <summary>
+/// The route of the path, as «FLAC 96 kHz 24 bit → PCM 96 kHz 24 bit»: the format at the source in <c>text.2</c> and
+/// the one at the player in <c>accent</c>, as on the signal line of the player
+/// </summary>
+/// <param name="From">The format at the source</param>
+/// <param name="To">The format at the player</param>
+public sealed record SignalRoute(string From, string To);
+
+/// <summary>
 /// A row of the path: a step, or the heading of the chain of SoX with the steps it runs
 /// </summary>
 /// <param name="Key">What keeps the details of the row open across updates</param>
@@ -180,7 +188,7 @@ public sealed class SignalChain : NativeView
     /// <summary>
     /// The route shown; null for none
     /// </summary>
-    private string? _routeShown;
+    private SignalRoute? _routeShown;
 
     /// <summary>
     /// The stages shown
@@ -205,7 +213,7 @@ public sealed class SignalChain : NativeView
     /// <param name="route">The route from the source to the player; null for none</param>
     /// <param name="stages">The stages</param>
     /// <returns>Whether the stages were built again</returns>
-    public bool Show(string state, StatusTone tone, string? clipping, string? route, IReadOnlyList<SignalPathRow> stages)
+    public bool Show(string state, StatusTone tone, string? clipping, SignalRoute? route, IReadOnlyList<SignalPathRow> stages)
     {
         bool built = this.ShapeOf(stages) != this._shape;
 
@@ -243,6 +251,8 @@ public sealed class SignalChain : NativeView
         int dot = android.Px(LuxShape.NodeSmallSide);
 
         this._column = new WideLayout(android, Orientation.Vertical);
+        // The path ends on a line of text, without the height of a row the other sheets end on: it keeps that room
+        this._column.SetPadding(0, 0, 0, android.Px(LuxSpace.Space24));
         status.SetGravity(GravityFlags.CenterVertical);
         this._dot = new StatusDot.DotView(android);
         status.AddView(this._dot, new LinearLayout.LayoutParams(dot, dot) { MarginEnd = android.Px(LuxSpace.Space8) });
@@ -332,8 +342,13 @@ public sealed class SignalChain : NativeView
         this._dot!.Tone = this._toneShown;
         this._clippingText!.Text = this._clippingShown;
         this._clipping!.Visibility = this._clippingShown is null ? ViewStates.Gone : ViewStates.Visible;
-        this._route!.Text = this._routeShown;
-        this._route.Visibility = string.IsNullOrEmpty(this._routeShown) ? ViewStates.Gone : ViewStates.Visible;
+        this._route!.Visibility = this._routeShown is null ? ViewStates.Gone : ViewStates.Visible;
+        if (this._routeShown is not null)
+        {
+            Android.Text.SpannableString route = new Android.Text.SpannableString($"{this._routeShown.From} → {this._routeShown.To}");
+            route.SetSpan(new Android.Text.Style.ForegroundColorSpan(Natives.Native(Palette.Accent)), route.Length() - this._routeShown.To.Length, route.Length(), Android.Text.SpanTypes.ExclusiveExclusive);
+            this._route.TextFormatted = route;
+        }
     }
 
     /// <summary>

@@ -16,9 +16,9 @@ namespace LuxDroid.Pages.Player;
 /// the phone shows it in place of the volume step of LuxDSP.
 /// </summary>
 /// <param name="Clipping">A step clips</param>
-/// <param name="Route">The format at the source and at the player</param>
+/// <param name="Route">The format at the source and at the player; null without a source or a transport step</param>
 /// <param name="Items">The rows of the path</param>
-public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<SignalPathRow> Items)
+public sealed record SignalPathView(bool Clipping, SignalRoute? Route, IReadOnlyList<SignalPathRow> Items)
 {
     #region Public methods
 
@@ -94,7 +94,7 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
         {
             List<SignalPathRow?> rows = this.Rows(path, androidVolume);
             List<SignalPathRow> items = this.Items(path, rows);
-            string route = this.Route(path);
+            SignalRoute? route = this.Route(path);
 
             return new SignalPathView(Clipping(path.Live), route, items);
         }
@@ -214,8 +214,8 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
         /// The format at the source and at the player, as «FLAC 96 kHz 24 bit → PCM 96 kHz 24 bit»
         /// </summary>
         /// <param name="path">The path</param>
-        /// <returns>The route; empty without a source or a transport step</returns>
-        private string Route(SignalPathPresence path)
+        /// <returns>The route; null without a source or a transport step</returns>
+        private SignalRoute? Route(SignalPathPresence path)
         {
             SignalStep? source = null;
             SignalStep? transport = null;
@@ -230,13 +230,13 @@ public sealed record SignalPathView(bool Clipping, string Route, IReadOnlyList<S
                     transport = step;
             }
             if (source is null || transport is null)
-                return string.Empty;
+                return null;
 
             from = this.FormatParts(source.Output, false);
             to = this.FormatParts(transport.Output, false);
             from.Insert(0, Text(source.Params["container"], string.Empty).ToUpperInvariant());
             to.Insert(0, Carried(transport.Output));
-            return $"{string.Join(' ', from)} → {string.Join(' ', to)}";
+            return new SignalRoute(string.Join(' ', from), string.Join(' ', to));
         }
 
         /// <summary>
