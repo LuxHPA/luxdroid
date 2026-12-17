@@ -592,7 +592,7 @@ public sealed class ListPage : AppPage, IReloadable
 
                 foreach (AlbumFormat album in read)
                 {
-                    string format = this._formats.Album(album.Codec, album.SampleRate, album.BitDepth, album.MixedFormats, false);
+                    string format = album.MixedFormats ? string.Empty : this._formats.Album(album.Codec, album.SampleRate, album.BitDepth, false, false);
                     for (int index = 0; index < this._items.Count; index++)
                     {
                         if (this._items[index].FormatRef == album.Ref)

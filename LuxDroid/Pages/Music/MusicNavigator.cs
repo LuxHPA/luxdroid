@@ -157,14 +157,15 @@ public sealed class MusicNavigator
         actions.Add(this.GoToArtistAction(album));
         if (!album.FromService)
             actions.Add(this._commands.AlbumInfoAction(album));
-        string format = this._formats.Album(album.Codec, album.SampleRate, album.BitDepth, album.MixedFormats, false);
+        // A row shows one format: an album of mixed formats shows none, and its details tell them
+        string format = album.MixedFormats ? string.Empty : this._formats.Album(album.Codec, album.SampleRate, album.BitDepth, false, false);
 
         return new MediaItem(album.Title, album.Artist)
         {
             ImageKey = album.ImageKey,
             Icon = LuxIcons.Album,
             Trailing = string.IsNullOrEmpty(format) ? null : format,
-            FormatRef = string.IsNullOrEmpty(format) && !album.FromService && this._server.Info?.AlbumFormats == true ? album.Ref : null,
+            FormatRef = string.IsNullOrEmpty(format) && !album.MixedFormats && !album.FromService && this._server.Info?.AlbumFormats == true ? album.Ref : null,
             Opens = true,
             Open = () => this.OpenAlbumAsync(album.Ref, this.Header(album)),
             Actions = actions,
