@@ -199,7 +199,6 @@ public sealed class ActionSheet : NativeView
         head.AddView(cover, new LinearLayout.LayoutParams(android.Px(COVER), android.Px(COVER)) { MarginEnd = android.Px(HEAD_GAP) });
         texts.AddView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
         subtitle.Text = this._head.Subtitle;
-        subtitle.Marquee();
         subtitle.SetTextColor(Natives.Native(Palette.Text2));
         subtitle.Visibility = string.IsNullOrEmpty(this._head.Subtitle) ? ViewStates.Gone : ViewStates.Visible;
         texts.AddView(subtitle);
