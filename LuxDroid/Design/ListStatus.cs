@@ -24,11 +24,6 @@ public sealed class ListStatus : NativeView
     private const double THREAD_LENGTH = 150;
 
     /// <summary>
-    /// The side of the chip
-    /// </summary>
-    private const double CHIP_SIDE = 40;
-
-    /// <summary>
     /// The distance from the body of the chip to the text
     /// </summary>
     private const double TITLE_GAP = 32;
@@ -147,7 +142,7 @@ public sealed class ListStatus : NativeView
         WideLayout empty = new WideLayout(android, Orientation.Vertical);
         LinearLayout mark = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         Android.Views.View line = new Android.Views.View(android);
-        double reach = ChipView.Reach(CHIP_SIDE);
+        double reach = ChipView.Reach(LuxChips.State);
 
         this._thread = new LoadingThreadView(android, Palette.Accent, Palette.Rule, glow: true);
         status.AddView(this._thread, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.Top));
@@ -155,7 +150,7 @@ public sealed class ListStatus : NativeView
         mark.SetGravity(GravityFlags.CenterVertical);
         line.SetBackgroundColor(Natives.Native(Palette.Line));
         mark.AddView(line, new LinearLayout.LayoutParams(android.Px(THREAD_LENGTH), android.Px(LuxShape.StrokeHair)));
-        this._chip = new ChipView(android, CHIP_SIDE, ChipState.Idle) { Outline = Palette.Text2 };
+        this._chip = new ChipView(android, LuxChips.State, ChipState.Idle) { Outline = Palette.Text2 };
         mark.AddView(this._chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = android.Px(LuxSpace.Space4 - reach) });
         empty.AddView(mark);
 
