@@ -248,9 +248,11 @@ public sealed class KeyValue : NativeView
     {
         Context android = context.Context!;
         WideLayout row = new WideLayout(android);
-        TextView key = new TextView(android) { Text = this._key };
+        // A key of constants, as PROPERTY_OUTPUT_SAMPLE_RATE, breaks after an underscore rather than within a word
+        TextView key = new TextView(android) { Text = this._key.Replace("_", "_\u200B") };
 
         row.SetMinimumHeight(android.Px(LuxSizes.RowData));
+        row.SetPadding(0, android.Px(LuxSpace.Space8), 0, android.Px(LuxSpace.Space8));
         Typography.Apply(key, LuxType.Body);
         key.SetTextColor(Natives.Native(Palette.Text2));
         row.AddView(key, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginEnd = android.Px(LuxSpace.Space16) });

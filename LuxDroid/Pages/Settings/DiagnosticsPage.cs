@@ -382,7 +382,7 @@ public sealed class DiagnosticsPage : AppPage
         {
             this._specs.Add(new GroupHeader(section.Title));
             foreach (SpecItem item in section.Items)
-                this._specs.Add(new KeyValue(item.Key, item.Value));
+                this._specs.Add(new KeyValue(item.Key, item.Value) { Mono = true });
         }
     }
 
@@ -427,7 +427,7 @@ public sealed class DiagnosticsPage : AppPage
             {
                 this._verification.Add(new TextBlock(this._formats.Verification(test.Verification.Certainty)));
                 foreach (SpecItem fact in test.Verification.Facts)
-                    this._verification.Add(new KeyValue(fact.Key, fact.Value));
+                    this._verification.Add(new KeyValue(fact.Key, fact.Value) { Mono = true });
                 foreach (string reason in test.Verification.Reasons)
                     this._verification.Add(new TextBlock("· " + reason, secondary: true));
             }
