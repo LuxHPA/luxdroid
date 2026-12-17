@@ -129,7 +129,13 @@ public sealed class PageContent : Grid
     /// <param name="list">The list that scrolls the body</param>
     public void Follow(ItemsView list)
     {
-        list.Scrolled += (_, scrolled) => this.Scrolled(scrolled.VerticalOffset);
+        // The offset of MAUI adds up the moves of the list and misses its jumps, as those of the letter index: the one of
+        // Android follows both
+        list.Scrolled += (_, _) =>
+        {
+            AndroidX.RecyclerView.Widget.RecyclerView rows = (AndroidX.RecyclerView.Widget.RecyclerView)list.Handler!.PlatformView!;
+            this.Scrolled(rows.ComputeVerticalScrollOffset() / rows.Context!.Density());
+        };
     }
 
     /// <summary>
