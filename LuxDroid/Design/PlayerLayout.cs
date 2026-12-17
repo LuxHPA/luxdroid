@@ -59,7 +59,8 @@ public enum PlayerCause
 /// <c>chevron-down</c>, the album in <c>type.label</c>, the heart and «…»; the cover as large a square as the rest
 /// leaves; the title in <c>display-md</c> with the artist; the wings; the line of the signal path; the transport; the
 /// volume; the queue and LuxDSP. Wide, the cover stands at the left as tall as the room and the rest is a column at its
-/// right, with the queue and LuxDSP in the row of the transport, which scrolls when it is taller than the room. At home
+/// right from its top, with the queue and LuxDSP in the row of the transport and the volume in a row of its own, which
+/// scrolls when it is taller than the room. The volume always takes the whole width of the column. At home
 /// without a server, inside the frame: the tag with the state of the player, the cover, and why the music tabs cannot
 /// work in place of the title. The player opens from the foot: its wings rise closed from the axis of the foot
 /// and open, while the rest fades in.
@@ -148,11 +149,6 @@ public sealed class PlayerLayout : Grid
     /// </summary>
     private const double WIDE_TRANSPORT_ABOVE = LuxSpace.Space16;
 
-    /// <summary>
-    /// The distance of the volume from the transport, in their row beside the cover
-    /// </summary>
-    private const double WIDE_VOLUME_GAP = LuxSpace.Space28;
-
     #endregion
 
     #region Class fields
@@ -221,11 +217,6 @@ public sealed class PlayerLayout : Grid
     /// The row of the transport
     /// </summary>
     private readonly FlexLayout _transport = new FlexLayout { HeightRequest = LuxSizes.TouchMin, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center };
-
-    /// <summary>
-    /// The transport with the volume at its right, beside the cover
-    /// </summary>
-    private readonly Grid _controls = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)], ColumnSpacing = WIDE_VOLUME_GAP };
 
     /// <summary>
     /// The row of the queue and LuxDSP, upright
@@ -308,6 +299,9 @@ public sealed class PlayerLayout : Grid
         };
         if (!serverless)
             WindowEdges.Follow(this, this.Fit);
+        // Beside the cover the wings give up height down to their lowest, so that the volume stays in view
+        this._column.SizeChanged += (_, _) => this.FitWings();
+        this._scroll.SizeChanged += (_, _) => this.FitWings();
     }
 
     #endregion
@@ -422,7 +416,6 @@ public sealed class PlayerLayout : Grid
         this._face.RowDefinitions.Clear();
         this._face.ColumnDefinitions.Clear();
         this._column.Clear();
-        this._controls.Clear();
         this._transport.Clear();
         this._actions.Clear();
         this._scroll.Content = null;
@@ -442,13 +435,13 @@ public sealed class PlayerLayout : Grid
         this._album.HorizontalTextAlignment = wide ? TextAlignment.Start : TextAlignment.Center;
         this._album.Margin = new Thickness(wide ? LuxSizes.TouchMin : LuxSizes.TouchMin * 2, 0, LuxSizes.TouchMin * 2, 0);
 
-        // Beside the cover the transport takes the room of its buttons and the volume the rest of their row
-        this._transport.JustifyContent = wide ? Microsoft.Maui.Layouts.FlexJustify.Start : Microsoft.Maui.Layouts.FlexJustify.SpaceBetween;
+        this._transport.JustifyContent = Microsoft.Maui.Layouts.FlexJustify.SpaceBetween;
         this._transport.Margin = this._transport.Margin with
         {
             Top = (wide ? WIDE_TRANSPORT_ABOVE : TRANSPORT_ABOVE) - (LuxSizes.TouchMin - LuxType.Mono.LineHeight) / 2 - (LuxSizes.TouchMin - LuxSizes.Icon) / 2,
         };
-        parts.Volume?.Margin = parts.Volume.Margin with { Top = wide ? this._transport.Margin.Top : VOLUME_ABOVE - (LuxSizes.TouchMin - LuxSizes.Icon) };
+        // Beside the cover the volume follows the transport, both as tall as the touch area
+        parts.Volume?.Margin = parts.Volume.Margin with { Top = wide ? 0 : VOLUME_ABOVE - (LuxSizes.TouchMin - LuxSizes.Icon) };
         this._actions.Margin = new Thickness(0, ACTIONS_ABOVE - (LuxSizes.TouchMin - LuxSizes.Icon), 0, 0);
 
         // The top row, or the tag at home, heads the column beside the cover and the page above it
@@ -460,27 +453,18 @@ public sealed class PlayerLayout : Grid
             if (parts.Wings is not null)
                 this._column.Add(parts.Wings);
             this._column.Add(parts.Signal);
-            if (wide)
-            {
-                this._controls.Add(this._transport, 0);
-                if (parts.Volume is not null)
-                    this._controls.Add(parts.Volume, 1);
-                this._column.Add(this._controls);
-            }
-            else
-            {
-                this._column.Add(this._transport);
-                if (parts.Volume is not null)
-                    this._column.Add(parts.Volume);
+            this._column.Add(this._transport);
+            if (parts.Volume is not null)
+                this._column.Add(parts.Volume);
+            if (!wide)
                 this._column.Add(this._actions);
-            }
         }
 
         if (wide)
         {
             this._face.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)];
             this._face.ColumnSpacing = WIDE_GAP;
-            this._column.VerticalOptions = LayoutOptions.Center;
+            this._column.VerticalOptions = LayoutOptions.Start;
             this._scroll.Content = this._column;
             this._face.Add(this._cover, 0, 0);
             this._face.Add(this._scroll, 1, 0);
@@ -515,6 +499,17 @@ public sealed class PlayerLayout : Grid
         }
         if (this._wide == true && this.Height > 0)
             this._face.ColumnDefinitions[0].Width = Math.Max(0, this.Height - this._face.Padding.VerticalThickness);
+    }
+
+    /// <summary>
+    /// Beside the cover, gives the wings the height the column leaves them, so that the volume stays in view
+    /// </summary>
+    private void FitWings()
+    {
+        Wings? wings = this._parts.Wings;
+
+        if (this._wide == true && wings is not null && this._scroll.Height > 0 && this._column.Height > 0)
+            wings.Room = wings.HeightRequest + this._scroll.Height - this._column.Height;
     }
 
     /// <summary>

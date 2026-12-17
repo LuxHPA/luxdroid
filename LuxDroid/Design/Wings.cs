@@ -548,7 +548,7 @@ internal sealed class WingsView : ViewGroup
 
 /// <summary>
 /// The wings of the player in a page of MAUI: see <see cref="WingsView"/>. They take the height of their state, 156 dp
-/// or 128 dp beside the cover and 84 dp without a track, and reach past their right to the edge of the screen.
+/// or up to 128 dp beside the cover, as the room of the column lets them, and 84 dp without a track, and reach past their right to the edge of the screen.
 /// </summary>
 public sealed class Wings : NativeView
 {
@@ -587,6 +587,11 @@ public sealed class Wings : NativeView
     /// The wings are beside the cover
     /// </summary>
     private bool _compact;
+
+    /// <summary>
+    /// The height the wings beside the cover can take, in dp
+    /// </summary>
+    private double _room = COMPACT_HEIGHT;
 
     /// <summary>
     /// The room past the right of the wings up to the edge of the screen, in dp
@@ -659,7 +664,7 @@ public sealed class Wings : NativeView
     /// </summary>
     private void Fit()
     {
-        this.HeightRequest = this._track.State == FootState.NoTrack ? LOWEST_HEIGHT : this._compact ? COMPACT_HEIGHT : HEIGHT;
+        this.HeightRequest = this._track.State == FootState.NoTrack ? LOWEST_HEIGHT : this._compact ? Math.Clamp(this._room, LOWEST_HEIGHT, COMPACT_HEIGHT) : HEIGHT;
     }
 
     #endregion
@@ -674,6 +679,20 @@ public sealed class Wings : NativeView
         set
         {
             this._compact = value;
+            this.Fit();
+        }
+    }
+
+    /// <summary>
+    /// The height the wings beside the cover can take, in dp, between 84 and 128
+    /// </summary>
+    public double Room
+    {
+        set
+        {
+            if (value == this._room)
+                return;
+            this._room = value;
             this.Fit();
         }
     }
