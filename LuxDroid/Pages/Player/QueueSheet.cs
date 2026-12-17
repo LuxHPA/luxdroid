@@ -359,7 +359,7 @@ public sealed class QueueSheet : Grid
                 {
                     this._close();
                     return this._navigator.GoToArtistAsync(entry);
-                }, Icon: LuxIcons.GoToArtist),
+                }, Icon: LuxIcons.GoToArtist, Detail: entry.Line2),
             },
             Remove = editable ? () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.RemoveFromQueue(at))) : null,
         };

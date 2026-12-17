@@ -87,3 +87,43 @@ public static class Typography
 
     #endregion
 }
+
+/// <summary>
+/// A run of text in its own typeface, and size when it has one
+/// </summary>
+/// <param name="typeface">The typeface</param>
+/// <param name="size">The size of the text in pixels; 0 keeps the size of the text around it</param>
+internal sealed class TypeSpan(Android.Graphics.Typeface typeface, float size = 0) : Android.Text.Style.MetricAffectingSpan
+{
+    #region Public methods
+
+    /// <inheritdoc />
+    public override void UpdateMeasureState(Android.Text.TextPaint textPaint)
+    {
+        this.Apply(textPaint);
+    }
+
+    /// <inheritdoc />
+    public override void UpdateDrawState(Android.Text.TextPaint? tp)
+    {
+        if (tp is not null)
+            this.Apply(tp);
+    }
+
+    #endregion
+
+    #region Private methods
+
+    /// <summary>
+    /// Gives the paint the typeface and the size
+    /// </summary>
+    /// <param name="paint">The paint of the run</param>
+    private void Apply(Android.Text.TextPaint paint)
+    {
+        paint.SetTypeface(typeface);
+        if (size > 0)
+            paint.TextSize = size;
+    }
+
+    #endregion
+}

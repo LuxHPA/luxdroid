@@ -10,6 +10,13 @@ using Microsoft.Extensions.Localization;
 namespace LuxDroid.Design;
 
 /// <summary>
+/// The data of an item shown with its image, as the year, the tracks, the duration and the format of an album
+/// </summary>
+/// <param name="Facts">The data, as the year, the tracks and the duration of an album</param>
+/// <param name="Format">The format of an album; null for none</param>
+public sealed record DetailFacts(IReadOnlyList<string> Facts, string? Format);
+
+/// <summary>
 /// The heading of a detail, as an album, an artist, a genre or a playlist: the cover at the left, 148 dp on the phone
 /// and 220 on the tablet, with the data of the item in a column beside it, on its base line, in <c>type.label</c> and
 /// the format in <c>type.mono</c> <c>accent</c>; the tapered title in <c>type.display-md</c>, the subtitle in

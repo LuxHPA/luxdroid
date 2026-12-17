@@ -1,10 +1,13 @@
 using Android.Content;
 using Android.Graphics;
+using Android.Text;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Core.Widget;
+using LuxDroid.Server;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
+using Microsoft.Extensions.Logging;
 using Paint = Android.Graphics.Paint;
 
 namespace LuxDroid.Design;
@@ -14,11 +17,11 @@ namespace LuxDroid.Design;
 /// </summary>
 /// <param name="Text">What it says</param>
 /// <param name="Run">What it does</param>
-/// <param name="Group">The group: a new group starts 12 dp below the one before</param>
 /// <param name="Checked">For an entry with a checkbox, whether it is checked</param>
-/// <param name="Icon">The icon at the end; the first entry with <see cref="LuxIcons.Play"/> is the main action</param>
+/// <param name="Icon">The icon before the label; the first entry with <see cref="LuxIcons.Play"/> is the main action</param>
 /// <param name="Danger">The entry destroys something: its text and its node are in <c>error</c></param>
-public sealed record RowAction(string Text, Func<Task> Run, int Group = 0, bool? Checked = null, LuxIcon? Icon = null, bool Danger = false);
+/// <param name="Detail">The datum at the end of the entry, as the name of the artist it goes to; null for none</param>
+public sealed record RowAction(string Text, Func<Task> Run, bool? Checked = null, LuxIcon? Icon = null, bool Danger = false, string? Detail = null);
 
 /// <summary>
 /// The head of an action sheet: the item the actions act on
@@ -28,16 +31,21 @@ public sealed record RowAction(string Text, Func<Task> Run, int Group = 0, bool?
 /// <param name="ImageKey">The key of its image; null for none</param>
 /// <param name="Icon">The icon of the placeholder of its cover</param>
 /// <param name="Person">The image is of a person, a squircle</param>
-public sealed record ActionHead(string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, bool Person = false);
+/// <param name="Facts">
+/// Reads the data that follow the subtitle, as the tracks and the format of an album, while the sheet is open; null
+/// for an item without them
+/// </param>
+public sealed record ActionHead(string Title, string? Subtitle, string? ImageKey, LuxIcon Icon, bool Person = false,
+    Func<CancellationToken, Task<DetailFacts>>? Facts = null);
 
 /// <summary>
-/// The action sheet of an item, in place of a menu: the head with the cover of 56 dp, the tapered title and the line
-/// under it; from the cover a ribbon of 3 dp comes down and feeds each entry with a node of 11. The first entry, when it
-/// plays the item now, is the main action: a row of 66 dp with the action chip of 42 on the ribbon, its label in
-/// <c>type.title</c> and the thread of light under it. The other entries are rows of 50 dp: the node, the label, the icon
-/// at the end, or the checkbox of an entry that is checked or not; a destructive entry has its text and its node in
-/// <c>error</c>. Groups stand 12 dp apart. A tap closes the sheet and then runs the entry; the sheet scrolls when it is
-/// taller than its room.
+/// The action sheet of an item, in place of a menu: the head with the cover of 64 dp, the tapered title and the line
+/// under it, which the data of the item complete once read, the format in <c>type.mono</c>; from the cover a ribbon of
+/// 3 dp comes down and feeds each entry with a node of 11. The first entry, when it plays the item now, is the main
+/// action: a row of 66 dp with the action chip of 42 on the ribbon, its label in <c>type.title</c> and the thread of
+/// light under it. The other entries are rows of 50 dp, one after the other: the node, the icon, the label, then the
+/// datum or the checkbox at the end; a destructive entry has its text and its node in <c>error</c>. A tap closes the
+/// sheet and then runs the entry; the sheet scrolls when it is taller than its room.
 /// </summary>
 public sealed class ActionSheet : NativeView
 {
@@ -46,7 +54,7 @@ public sealed class ActionSheet : NativeView
     /// <summary>
     /// The side of the cover of the head
     /// </summary>
-    private const double COVER = 56;
+    private const double COVER = 64;
 
     /// <summary>
     /// The room between the cover and the texts of the head
@@ -59,9 +67,14 @@ public sealed class ActionSheet : NativeView
     private const double LIST_TOP = 6;
 
     /// <summary>
-    /// Where the label of an entry starts
+    /// Where the icon of an entry and the label of the main action start
     /// </summary>
     private const double LABEL_START = 64;
+
+    /// <summary>
+    /// The room between the icon and the label of an entry
+    /// </summary>
+    private const double ICON_GAP = 16;
 
     /// <summary>
     /// The height of the row of the main action
@@ -122,6 +135,11 @@ public sealed class ActionSheet : NativeView
     /// </summary>
     private bool _closing;
 
+    /// <summary>
+    /// Stops the reading of the data of the item once the sheet closed
+    /// </summary>
+    private readonly CancellationTokenSource _reading = new CancellationTokenSource();
+
     #endregion
 
     #region Constructor
@@ -156,7 +174,7 @@ public sealed class ActionSheet : NativeView
         if (actions.Count == 0)
             return;
         sheet = new ActionSheet(covers, head, actions);
-        sheet._close = Sheet.Show(sheet, null, () => { });
+        sheet._close = Sheet.Show(sheet, null, sheet._reading.Cancel);
     }
 
     #endregion
@@ -173,22 +191,22 @@ public sealed class ActionSheet : NativeView
         LinearLayout texts = new LinearLayout(android) { Orientation = Orientation.Vertical };
         CoverView cover = new CoverView(android, this._covers, COVER) { Person = this._head.Person };
         TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Text = this._head.Title };
+        TextView subtitle = android.Text(LuxType.Secondary);
         int start = 0;
 
         head.SetGravity(GravityFlags.CenterVertical);
         cover.Show(this._head.ImageKey, this._head.Icon);
         head.AddView(cover, new LinearLayout.LayoutParams(android.Px(COVER), android.Px(COVER)) { MarginEnd = android.Px(HEAD_GAP) });
         texts.AddView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
-        if (!string.IsNullOrEmpty(this._head.Subtitle))
-        {
-            TextView subtitle = android.Text(LuxType.Secondary);
-            subtitle.Text = this._head.Subtitle;
-            subtitle.SetTextColor(Natives.Native(Palette.Text2));
-            texts.AddView(subtitle);
-        }
+        subtitle.Text = this._head.Subtitle;
+        subtitle.SetTextColor(Natives.Native(Palette.Text2));
+        subtitle.Visibility = string.IsNullOrEmpty(this._head.Subtitle) ? ViewStates.Gone : ViewStates.Visible;
+        texts.AddView(subtitle);
         head.AddView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         list.AddView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { BottomMargin = android.Px(LIST_TOP) });
         list.Cover = cover;
+        if (this._head.Facts is not null)
+            _ = this.ShowFactsAsync(subtitle, this._head.Facts);
 
         if (this._actions[0].Icon == LuxIcons.Play)
         {
@@ -200,12 +218,8 @@ public sealed class ActionSheet : NativeView
         {
             RowAction action = this._actions[index];
             Android.Views.View row = this.Row(android, action);
-            bool newGroup = index > 0 && action.Group != this._actions[index - 1].Group;
 
-            list.AddView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, android.Px(LuxSizes.RowAction))
-            {
-                TopMargin = newGroup ? android.Px(LuxSpace.Space12) : 0,
-            });
+            list.AddView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, android.Px(LuxSizes.RowAction)));
             list.Nodes.Add((row, action.Danger));
         }
         scroll.AddView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
@@ -252,7 +266,7 @@ public sealed class ActionSheet : NativeView
     }
 
     /// <summary>
-    /// The row of an entry: the label, then the icon or the checkbox at the end
+    /// The row of an entry: the icon, the label, then the datum or the checkbox at the end
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <param name="action">The entry</param>
@@ -260,10 +274,15 @@ public sealed class ActionSheet : NativeView
     private LinearLayout Row(Context context, RowAction action)
     {
         WideLayout row = new WideLayout(context) { Clickable = true, Focusable = true };
+        ImageView icon = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
         TextView label = context.Text(LuxType.Body);
         ThemeColor color = action.Danger ? Palette.Error : Palette.Text1;
 
         row.SetPaddingRelative(context.Px(LABEL_START), 0, 0, 0);
+        // An entry without an icon keeps its room, so that every label starts at the same place
+        if (action.Icon is not null)
+            icon.Show(action.Icon, action.Danger ? Palette.Error : Palette.Text2);
+        row.AddView(icon, new LinearLayout.LayoutParams(context.Px(LuxSizes.Icon), context.Px(LuxSizes.Icon)) { MarginEnd = context.Px(ICON_GAP) });
         label.Text = action.Text;
         label.SetTextColor(Natives.Native(color));
         row.AddView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
@@ -273,15 +292,57 @@ public sealed class ActionSheet : NativeView
             row.AddView(check, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)));
             row.ContentDescription = action.Text;
         }
-        else if (action.Icon is not null)
+        else if (!string.IsNullOrEmpty(action.Detail))
         {
-            ImageView icon = new ImageView(context) { ImportantForAccessibility = ImportantForAccessibility.No };
-            icon.Show(action.Icon, action.Danger ? Palette.Error : Palette.Text2);
-            row.AddView(icon, new LinearLayout.LayoutParams(context.Px(LuxSizes.Icon), context.Px(LuxSizes.Icon)));
+            TextView detail = context.Text(LuxType.Secondary);
+            detail.Text = action.Detail;
+            detail.SetTextColor(Natives.Native(Palette.Text2));
+            row.AddView(detail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = context.Px(ICON_GAP) });
         }
         LuxStates.Row(row);
         row.Click += (_, _) => this.Run(action);
         return row;
+    }
+
+    /// <summary>
+    /// Reads the data of the item and adds them to the line under the title, the format in <c>type.mono</c>; the
+    /// reading stops when the sheet closes, and a failure leaves the line as it is
+    /// </summary>
+    /// <param name="line">The line under the title</param>
+    /// <param name="read">Reads the data</param>
+    /// <returns>A task that completes once the line shows the data</returns>
+    private async Task ShowFactsAsync(TextView line, Func<CancellationToken, Task<DetailFacts>> read)
+    {
+        DetailFacts facts;
+        SpannableStringBuilder text;
+        Context context = line.Context!;
+
+        try
+        {
+            facts = await read(this._reading.Token);
+        }
+        catch (Exception error)
+        {
+            if (this._reading.IsCancellationRequested && error is OperationCanceledException)
+                return;
+            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                throw;
+
+            IPlatformApplication.Current!.Services.GetRequiredService<ILogger<ActionSheet>>().LogWarning(error, "The data of the head could not be read");
+            return;
+        }
+        if (this._reading.IsCancellationRequested)
+            return;
+
+        text = new SpannableStringBuilder(string.Join(" · ", facts.Facts.Prepend(this._head.Subtitle).Where(part => !string.IsNullOrEmpty(part))));
+        if (facts.Format is not null)
+        {
+            if (text.Length() > 0)
+                text.Append(" · ");
+            text.Append(facts.Format, new TypeSpan(LuxFonts.Get(LuxType.Mono.Family, LuxType.Mono.Weight), context.Px(LuxType.Mono.Size)), SpanTypes.ExclusiveExclusive);
+        }
+        line.TextFormatted = text;
+        line.Visibility = text.Length() > 0 ? ViewStates.Visible : ViewStates.Gone;
     }
 
     /// <summary>

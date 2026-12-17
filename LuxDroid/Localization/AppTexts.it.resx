@@ -162,6 +162,7 @@
   <data name="music.playFailed.AddToQueue" xml:space="preserve"><value>Impossibile aggiungere alla coda</value></data>
   <data name="music.playFailed.PlayNext" xml:space="preserve"><value>Impossibile aggiungere come successivo</value></data>
   <data name="music.playFailed.PlayNow" xml:space="preserve"><value>Impossibile riprodurre</value></data>
+  <data name="music.playFailed.PlayShuffled" xml:space="preserve"><value>Impossibile riprodurre in ordine casuale</value></data>
   <data name="music.playFailed.StartRadio" xml:space="preserve"><value>Impossibile avviare la radio</value></data>
   <data name="music.sort" xml:space="preserve"><value>Ordina</value></data>
   <data name="music.sort.album" xml:space="preserve"><value>Album</value></data>
@@ -189,6 +190,7 @@
   <data name="output.warmUp" xml:space="preserve"><value>Riscaldamento del DAC</value></data>
   <data name="player.actions.add_to_queue" xml:space="preserve"><value>Aggiungi alla coda</value></data>
   <data name="player.actions.play_next" xml:space="preserve"><value>Riproduci dopo</value></data>
+  <data name="player.actions.play_shuffled" xml:space="preserve"><value>Riproduzione casuale</value></data>
   <data name="player.actions.play_now" xml:space="preserve"><value>Riproduci ora</value></data>
   <data name="player.actions.start_radio" xml:space="preserve"><value>Avvia la radio</value></data>
   <data name="player.addToPlaylist" xml:space="preserve"><value>Aggiungi a playlist</value></data>

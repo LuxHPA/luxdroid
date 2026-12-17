@@ -162,6 +162,7 @@
   <data name="music.playFailed.AddToQueue" xml:space="preserve"><value>Could not add to the queue</value></data>
   <data name="music.playFailed.PlayNext" xml:space="preserve"><value>Could not add as next</value></data>
   <data name="music.playFailed.PlayNow" xml:space="preserve"><value>Could not play</value></data>
+  <data name="music.playFailed.PlayShuffled" xml:space="preserve"><value>Could not play shuffled</value></data>
   <data name="music.playFailed.StartRadio" xml:space="preserve"><value>Could not start the radio</value></data>
   <data name="music.sort" xml:space="preserve"><value>Sort</value></data>
   <data name="music.sort.album" xml:space="preserve"><value>Album</value></data>
@@ -189,6 +190,7 @@
   <data name="output.warmUp" xml:space="preserve"><value>DAC warm-up</value></data>
   <data name="player.actions.add_to_queue" xml:space="preserve"><value>Add to queue</value></data>
   <data name="player.actions.play_next" xml:space="preserve"><value>Play next</value></data>
+  <data name="player.actions.play_shuffled" xml:space="preserve"><value>Shuffle</value></data>
   <data name="player.actions.play_now" xml:space="preserve"><value>Play now</value></data>
   <data name="player.actions.start_radio" xml:space="preserve"><value>Start radio</value></data>
   <data name="player.addToPlaylist" xml:space="preserve"><value>Add to playlist</value></data>

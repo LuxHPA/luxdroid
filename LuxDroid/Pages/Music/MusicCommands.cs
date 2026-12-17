@@ -108,22 +108,27 @@ public sealed class MusicCommands
     }
 
     /// <summary>
-    /// The actions that play an item: Play now, Play next, Add to queue and, where it offers it, Start
-    /// radio; Add to playlist for an item of the library whose music server edits the playlists
+    /// The actions that play an item: Play now, Shuffle where the music server plays the item shuffled, Play next, Add
+    /// to queue and, where it offers it, Start radio; Add to playlist for an item of the library whose music server
+    /// edits the playlists
     /// </summary>
     /// <param name="itemRef">The item</param>
     /// <param name="startsRadio">The item starts a radio</param>
     /// <param name="addsToPlaylist">The item is a track, an album, an artist or a playlist of the library</param>
+    /// <param name="shuffles">The item is an artist, an album, a genre or a playlist of the library</param>
     /// <returns>The actions</returns>
-    public List<RowAction> PlayActions(string itemRef, bool startsRadio, bool addsToPlaylist = false)
+    public List<RowAction> PlayActions(string itemRef, bool startsRadio, bool addsToPlaylist = false, bool shuffles = false)
     {
         ControlInfo? info = this._server.Info;
         List<RowAction> actions = new List<RowAction>
         {
             new RowAction(this._texts["player.actions.play_now"], () => this.PlayAsync(itemRef, ItemAction.PlayNow), Icon: LuxIcons.Play),
-            new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext), Icon: LuxIcons.PlayNext),
-            new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue),
         };
+
+        if (shuffles && info?.ShufflePlay == true)
+            actions.Add(new RowAction(this._texts["player.actions.play_shuffled"], () => this.PlayAsync(itemRef, ItemAction.PlayShuffled), Icon: LuxIcons.Shuffle));
+        actions.Add(new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext), Icon: LuxIcons.PlayNext));
+        actions.Add(new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue));
 
         if (startsRadio)
             actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this.PlayAsync(itemRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio));
@@ -161,7 +166,7 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => TabsPage.Shown.ReloadFront());
-        }, 2, Icon: LuxIcons.Edit));
+        }, Icon: LuxIcons.Edit));
         actions.Add(new RowAction(this._texts["player.deletePlaylist"], async () =>
         {
             bool confirmed = await ConfirmDialog.AskAsync(
@@ -172,7 +177,7 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Delete(), deleted);
-        }, 2, Icon: LuxIcons.Delete, Danger: true));
+        }, Icon: LuxIcons.Delete, Danger: true));
     }
 
     /// <summary>
@@ -221,7 +226,7 @@ public sealed class MusicCommands
     public RowAction AlbumInfoAction(Album album)
     {
         return new RowAction(this._texts["music.info"], () => this.RunAsync("player.browseFailed", async () =>
-            AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), 2, Icon: LuxIcons.Info);
+            AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), Icon: LuxIcons.Info);
     }
 
     #endregion

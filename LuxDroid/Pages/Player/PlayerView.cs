@@ -378,7 +378,7 @@ public sealed class PlayerView : ContentView
         if (track is not null)
         {
             actions.Add(new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track), Icon: LuxIcons.GoToAlbum));
-            actions.Add(new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: LuxIcons.GoToArtist));
+            actions.Add(new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: LuxIcons.GoToArtist, Detail: track.Line2));
             if (track.StartsRadio && track.Ref is not null)
             {
                 string trackRef = track.Ref;
@@ -388,7 +388,7 @@ public sealed class PlayerView : ContentView
         if (radio == RadioState.On || radio == RadioState.Off)
         {
             bool on = radio == RadioState.On;
-            actions.Add(new RowAction(this._texts["player.radio"], () => this._server.SendAsync(new PlayerCommand.SetRadio(!on)), 1, on));
+            actions.Add(new RowAction(this._texts["player.radio"], () => this._server.SendAsync(new PlayerCommand.SetRadio(!on)), on));
         }
         ActionSheet.Show(this._images, track is null
             ? new ActionHead(current?.Player.Name ?? string.Empty, null, null, LuxIcons.Players)

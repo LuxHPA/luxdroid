@@ -208,7 +208,7 @@ public sealed class TaperTitleView : Android.Views.View
             int weight = (int)Math.Round(TaperWeights.Weight(index, letters.Count) / WEIGHT_STEP) * WEIGHT_STEP;
 
             text.Append(letters[index]);
-            text.SetSpan(new WeightSpan(LuxFonts.Get(LuxFontFamily.Sans, weight)), start, text.Length(), SpanTypes.ExclusiveExclusive);
+            text.SetSpan(new TypeSpan(LuxFonts.Get(LuxFontFamily.Sans, weight)), start, text.Length(), SpanTypes.ExclusiveExclusive);
         }
         return text;
     }
@@ -276,33 +276,6 @@ public sealed class TaperTitleView : Android.Views.View
             this._color = value;
             this.Invalidate();
         }
-    }
-
-    #endregion
-
-    #region Nested classes
-
-    /// <summary>
-    /// The typeface of one letter, with its own weight
-    /// </summary>
-    /// <param name="typeface">The typeface</param>
-    private sealed class WeightSpan(Typeface typeface) : MetricAffectingSpan
-    {
-        #region Public methods
-
-        /// <inheritdoc />
-        public override void UpdateMeasureState(TextPaint textPaint)
-        {
-            textPaint.SetTypeface(typeface);
-        }
-
-        /// <inheritdoc />
-        public override void UpdateDrawState(TextPaint? tp)
-        {
-            tp?.SetTypeface(typeface);
-        }
-
-        #endregion
     }
 
     #endregion

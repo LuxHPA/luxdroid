@@ -89,12 +89,18 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     public Func<Task>? Remove { get; init; }
 
     /// <summary>
+    /// Reads the data shown after the subtitle in the head of its action sheet, as the tracks and the format of an
+    /// album; null for an item without them
+    /// </summary>
+    public Func<CancellationToken, Task<DetailFacts>>? ActionFacts { get; init; }
+
+    /// <summary>
     /// Opens the action sheet of the item, under its cover, title and subtitle
     /// </summary>
     /// <param name="covers">Where the cover comes from</param>
     public void ShowActions(ICoverSource covers)
     {
-        ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon ?? LuxIcons.TrackPlaceholder, this.Person), this.Actions);
+        ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon ?? LuxIcons.TrackPlaceholder, this.Person, this.ActionFacts), this.Actions);
     }
 }
 
@@ -136,18 +142,17 @@ public sealed record DetailHeader(
     public Func<CancellationToken, Task<DetailFacts>>? Facts { get; init; }
 
     /// <summary>
+    /// Reads the data shown after the subtitle in the head of its action sheet, as the tracks and the format of an
+    /// album; null for an item without them
+    /// </summary>
+    public Func<CancellationToken, Task<DetailFacts>>? ActionFacts { get; init; }
+
+    /// <summary>
     /// Opens the action sheet of the item, under its image, title and subtitle
     /// </summary>
     /// <param name="covers">Where the image comes from</param>
     public void ShowActions(ICoverSource covers)
     {
-        ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon, this.Person), this.Actions);
+        ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon, this.Person, this.ActionFacts), this.Actions);
     }
 }
-
-/// <summary>
-/// The data of the item of a detail, shown beside its image
-/// </summary>
-/// <param name="Facts">The data, as the year, the tracks and the duration of an album</param>
-/// <param name="Format">The format of an album; null for none</param>
-public sealed record DetailFacts(IReadOnlyList<string> Facts, string? Format);
