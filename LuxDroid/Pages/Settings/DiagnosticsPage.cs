@@ -8,6 +8,7 @@ using LuxDroid.Settings;
 using LuxHPA.Output;
 using System.Text;
 using LuxDroid.Design;
+using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -145,6 +146,11 @@ public sealed class DiagnosticsPage : AppPage
     /// </summary>
     private bool _showing;
 
+    /// <summary>
+    /// The count of the readings of the specifications: a reading shows its rows while it is the last one
+    /// </summary>
+    private int _specsRead;
+
     #endregion
 
     #region Constructor
@@ -241,8 +247,8 @@ public sealed class DiagnosticsPage : AppPage
         base.OnShown();
         this._host.OutputsChanged += this.OnOutputChanged;
         this._settings.Changed += this.OnOutputChanged;
-        this.ShowOutput();
         this._refreshing = new CancellationTokenSource();
+        this.ShowOutput();
         _ = this.RefreshAsync(this._refreshing.Token);
     }
 
@@ -315,8 +321,8 @@ public sealed class DiagnosticsPage : AppPage
     }
 
     /// <summary>
-    /// Shows the output and the driver of the settings, with the specifications of the output as the library
-    /// reads them now
+    /// Shows the output and the driver of the settings, then the specifications of the output as the library reads
+    /// them now
     /// </summary>
     private void ShowOutput()
     {
@@ -330,26 +336,54 @@ public sealed class DiagnosticsPage : AppPage
             this._chosenOutput.Text = this._texts["diagnostics.noOutputChosen"];
         }
 
-        this._specs.Clear();
-        if (this._chosen.HasValue)
-        {
-            try
-            {
-                foreach (SpecSection section in AndroidLibrary.Specs(this._chosen.Value.Output.Id))
-                {
-                    this._specs.Add(new GroupHeader(section.Title));
-                    foreach (SpecItem item in section.Items)
-                        this._specs.Add(new KeyValue(item.Key, item.Value));
-                }
-            }
-            catch (OutputException error)
-            {
-                // The output left with its device since the list was read: it shows again with the next list
-                this._logger.LogDebug("specifications of {Output} not read: {Error}", this._chosen.Value.Output.Id, error.Message);
-                this._specs.Clear();
-            }
-        }
+        // A change that arrives once the page has closed waits for the page to show again
+        if (this._refreshing is not null)
+            _ = this.ShowSpecsAsync(this._chosen?.Output.Id, this._refreshing.Token);
         this.ShowTest();
+    }
+
+    /// <summary>
+    /// Shows the specifications of the output <paramref name="outputId"/>, read off the main thread, once the page has
+    /// entered: their rows laid out while the page enters would take the frames of its motion
+    /// </summary>
+    /// <param name="outputId">The identity of the output, null without an output</param>
+    /// <param name="token">Cancelled when the page closes</param>
+    /// <returns>A task that completes once the rows are shown</returns>
+    private async Task ShowSpecsAsync(string? outputId, CancellationToken token)
+    {
+        int reading = ++this._specsRead;
+        Task entered = Task.Delay(LuxMotion.Page.Duration, token);
+        IReadOnlyList<SpecSection> sections = Array.Empty<SpecSection>();
+
+        try
+        {
+            if (outputId is not null)
+                sections = await Task.Run(() => AndroidLibrary.Specs(outputId));
+        }
+        catch (OutputException error)
+        {
+            // The output left with its device since the list was read: it shows again with the next list
+            this._logger.LogDebug("specifications of {Output} not read: {Error}", outputId, error.Message);
+        }
+        try
+        {
+            await entered;
+        }
+        catch (OperationCanceledException)
+        {
+            // The page closed
+            return;
+        }
+        if (reading != this._specsRead)
+            return;
+
+        this._specs.Clear();
+        foreach (SpecSection section in sections)
+        {
+            this._specs.Add(new GroupHeader(section.Title));
+            foreach (SpecItem item in section.Items)
+                this._specs.Add(new KeyValue(item.Key, item.Value));
+        }
     }
 
     /// <summary>
