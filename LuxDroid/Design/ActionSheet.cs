@@ -285,7 +285,10 @@ public sealed class ActionSheet : NativeView
         row.AddView(icon, new LinearLayout.LayoutParams(context.Px(LuxSizes.Icon), context.Px(LuxSizes.Icon)) { MarginEnd = context.Px(ICON_GAP) });
         label.Text = action.Text;
         label.SetTextColor(Natives.Native(color));
-        row.AddView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        // A datum at the end takes the room the label leaves, and a long one ends with an ellipsis
+        row.AddView(label, string.IsNullOrEmpty(action.Detail) || action.Checked is not null
+            ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1)
+            : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
         if (action.Checked is bool on)
         {
             Checkbox.CheckboxView check = new Checkbox.CheckboxView(context) { Checked = on, Clickable = false, Focusable = false };
@@ -297,7 +300,10 @@ public sealed class ActionSheet : NativeView
             TextView detail = context.Text(LuxType.Secondary);
             detail.Text = action.Detail;
             detail.SetTextColor(Natives.Native(Palette.Text2));
-            row.AddView(detail, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = context.Px(ICON_GAP) });
+            detail.SetMaxLines(1);
+            detail.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+            detail.Gravity = GravityFlags.End;
+            row.AddView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginStart = context.Px(ICON_GAP) });
         }
         LuxStates.Row(row);
         row.Click += (_, _) => this.Run(action);
