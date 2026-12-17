@@ -178,6 +178,11 @@ public sealed class SheetTitle : NativeView
     private readonly string _title;
 
     /// <summary>
+    /// The most lines the title takes
+    /// </summary>
+    private int _lines = 1;
+
+    /// <summary>
     /// The summary; null for none
     /// </summary>
     private string? _summary;
@@ -209,7 +214,7 @@ public sealed class SheetTitle : NativeView
     {
         Android.Content.Context android = context.Context!;
         WideLayout row = new WideLayout(android);
-        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Text = this._title };
+        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Text = this._title, Lines = this._lines };
 
         row.SetGravity(GravityFlags.Bottom);
         row.SetPadding(0, 0, 0, android.Px(LuxSpace.Space12));
@@ -224,6 +229,14 @@ public sealed class SheetTitle : NativeView
     #endregion
 
     #region Properties
+
+    /// <summary>
+    /// The most lines the title takes, at its largest step: 1 unless given
+    /// </summary>
+    public int Lines
+    {
+        init { this._lines = value; }
+    }
 
     /// <summary>
     /// The summary after the title; null for none

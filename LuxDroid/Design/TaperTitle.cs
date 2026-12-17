@@ -64,9 +64,9 @@ public sealed class TaperTitleView : Android.Views.View
     private (int Width, LuxTypeStyle Largest)? _laidOut;
 
     /// <summary>
-    /// The title goes on a second line where one is not enough
+    /// The most lines the title takes
     /// </summary>
-    private bool _twoLines;
+    private int _lines = 1;
 
     /// <summary>
     /// The colour of the title
@@ -139,16 +139,16 @@ public sealed class TaperTitleView : Android.Views.View
         if (this._laidOut == (available, this._largest))
             return this._step;
 
-        if (this._twoLines)
+        if (this._lines > 1)
         {
-            // Two lines keep the largest step; the taper runs across both as one text
+            // More lines keep the largest step; the taper runs across them as one text
             this._step = this._largest;
             this._paint.TextSize = this.Sp(this._largest.Size);
             this._paint.LetterSpacing = (float)this._largest.TrackingEm;
             width = (int)Math.Ceiling(Android.Text.Layout.GetDesiredWidth(text, this._paint));
             this._line = StaticLayout.Builder.Obtain(text, 0, text.Length(), this._paint, Math.Max(1, Math.Min(width, available)))!
                 .SetIncludePad(false)!
-                .SetMaxLines(2)!
+                .SetMaxLines(this._lines)!
                 .SetEllipsize(TextUtils.TruncateAt.End)!
                 .SetLineSpacing(this.Sp(this._largest.LineHeight) - this._paint.FontSpacing, 1)!
                 .Build();
@@ -253,14 +253,14 @@ public sealed class TaperTitleView : Android.Views.View
     }
 
     /// <summary>
-    /// Whether the title goes on a second line where one is not enough, at its largest step: only the title of an error
-    /// at full page does
+    /// The most lines the title takes where one is not enough, at its largest step, cut past them: 1 unless given; the
+    /// title of an error at full page takes 2, the title of an album in its information as many as it needs
     /// </summary>
-    public bool TwoLines
+    public int Lines
     {
         set
         {
-            this._twoLines = value;
+            this._lines = value;
             this._laidOut = null;
             this.RequestLayout();
         }
@@ -299,9 +299,9 @@ public sealed class TaperTitle : NativeView
     private LuxTypeStyle _largest = LuxType.DisplaySm;
 
     /// <summary>
-    /// The title goes on a second line where one is not enough
+    /// The most lines the title takes
     /// </summary>
-    private bool _twoLines;
+    private int _lines = 1;
 
     /// <summary>
     /// The colour of the title
@@ -320,7 +320,7 @@ public sealed class TaperTitle : NativeView
     /// <inheritdoc />
     protected internal override Android.Views.View Build(IMauiContext context)
     {
-        this._view = new TaperTitleView(context.Context!, this._largest) { Text = this._text, TwoLines = this._twoLines, Color = this._color };
+        this._view = new TaperTitleView(context.Context!, this._largest) { Text = this._text, Lines = this._lines, Color = this._color };
         return this._view;
     }
 
@@ -362,12 +362,12 @@ public sealed class TaperTitle : NativeView
     }
 
     /// <summary>
-    /// Whether the title goes on a second line where one is not enough, at its largest step: only the title of an error
-    /// at full page does
+    /// The most lines the title takes where one is not enough, at its largest step, cut past them: 1 unless given; the
+    /// title of an error at full page takes 2
     /// </summary>
-    public bool TwoLines
+    public int Lines
     {
-        init { this._twoLines = value; }
+        init { this._lines = value; }
     }
 
     /// <summary>

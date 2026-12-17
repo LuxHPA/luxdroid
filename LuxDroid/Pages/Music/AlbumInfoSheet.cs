@@ -26,7 +26,8 @@ public sealed class AlbumInfoSheet : ScrollView
     {
         VerticalStackLayout body = new VerticalStackLayout();
 
-        body.Add(new SheetTitle(title));
+        // The information is where the whole title reads
+        body.Add(new SheetTitle(title) { Lines = int.MaxValue });
         foreach (AlbumFact row in rows)
             body.Add(new KeyValue(row.Label, row.Value) { Mono = row.Mono });
         this.Content = body;

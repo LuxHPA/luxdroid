@@ -260,7 +260,7 @@ public sealed class PlayerLayout : Grid
 
         this._parts = parts;
         this._serverless = serverless;
-        this._title = new TaperTitle { Largest = serverless ? LuxType.DisplaySm : LuxType.DisplayMd, TwoLines = serverless };
+        this._title = new TaperTitle { Largest = serverless ? LuxType.DisplaySm : LuxType.DisplayMd, Lines = serverless ? 2 : 1 };
         this._album.Themed(Label.TextColorProperty, Palette.Text2);
         this._artist.Themed(Label.TextColorProperty, Palette.Text2);
         this._message.Themed(Label.TextColorProperty, Palette.Text1);
