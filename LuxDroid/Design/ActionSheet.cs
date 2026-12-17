@@ -43,7 +43,7 @@ public sealed record ActionHead(string Title, string? Subtitle, string? ImageKey
 /// under it, which the data of the item complete once read, the format in <c>type.mono</c>; from the cover a ribbon of
 /// 3 dp comes down and feeds each entry with a node of 11. The first entry, when it plays the item now, is the main
 /// action: a row of 66 dp with the action chip of 42 on the ribbon, its label in <c>type.title</c> and the thread of
-/// light under it. The other entries are rows of 50 dp, one after the other: the node, the icon, the label, then the
+/// light under it, which runs to the edge of the sheet. The other entries are rows of 50 dp, one after the other: the node, the icon, the label, then the
 /// datum or the checkbox at the end; a destructive entry has its text and its node in <c>error</c>. A tap closes the
 /// sheet and then runs the entry; the sheet scrolls when it is taller than its room.
 /// </summary>
@@ -175,6 +175,15 @@ public sealed class ActionSheet : NativeView
             return;
         sheet = new ActionSheet(covers, head, actions);
         sheet._close = Sheet.Show(sheet, null, sheet._reading.Cancel);
+        // The light of the main action runs to the edge of the sheet: the entries reach over its side at the end, and
+        // keep their room inside the side with their own padding
+        if (sheet.Handler?.PlatformView is ViewGroup entries && entries.Parent is ViewGroup face
+            && entries.LayoutParameters is ViewGroup.MarginLayoutParams place)
+        {
+            place.MarginEnd = -face.PaddingEnd;
+            entries.GetChildAt(0)!.SetPaddingRelative(0, 0, face.PaddingEnd, 0);
+            face.SetClipToPadding(false);
+        }
     }
 
     #endregion
