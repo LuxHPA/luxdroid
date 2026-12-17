@@ -24,7 +24,7 @@ public static class WindowEdges
     {
         Android.Views.View? decor = view?.RootView ?? Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window?.DecorView;
         WindowInsetsCompat? insets = decor is null ? null : ViewCompat.GetRootWindowInsets(decor);
-        double density = DeviceDisplay.Current.MainDisplayInfo.Density;
+        double density = decor?.Context?.Density() ?? 0;
         AndroidX.Core.Graphics.Insets? bars = insets?.GetInsets(WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout());
         AndroidX.Core.Graphics.Insets? keyboard = insets?.GetInsets(WindowInsetsCompat.Type.Ime());
 

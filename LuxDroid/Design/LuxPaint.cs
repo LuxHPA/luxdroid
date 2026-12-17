@@ -87,7 +87,7 @@ public static class LuxPaint
     public static void DrawBars(Canvas canvas, Android.Content.Context context, Paint paint, IReadOnlyList<byte[]> channels, double step, float from, float to,
         float axis, float gap, float tallest, double played, bool above, bool below, Func<double, double>? room = null)
     {
-        float density = context.Resources!.DisplayMetrics!.Density;
+        float density = context.Density();
         float width = (float)(WaveformGeometry.BarWidth * density);
         WaveformTrack track = WaveformTrack.Place(channels, step, played, from, to, tallest, density, room);
 

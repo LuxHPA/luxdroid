@@ -229,14 +229,14 @@ internal sealed class WingsView : ViewGroup
         loadingHeight = this._loading.MeasuredHeight;
         this._loading.Layout(context.Px(WingsGeometry.TrackStart), axis - loadingHeight / 2, context.Px(WingsGeometry.TrackStart) + this._loading.MeasuredWidth, axis + loadingHeight / 2 + loadingHeight % 2);
 
-        this.Outline(context, height / context.Resources!.DisplayMetrics!.Density);
+        this.Outline(context, height / context.Density());
     }
 
     /// <inheritdoc />
     protected override void OnDraw(Canvas canvas)
     {
         Context context = this.Context!;
-        float density = context.Resources!.DisplayMetrics!.Density;
+        float density = context.Density();
         float axis = this.Height / 2f;
         float mouth = (float)(this.Mouth * density);
         float start = (float)(WingsGeometry.TrackStart * density);
@@ -317,7 +317,7 @@ internal sealed class WingsView : ViewGroup
     /// <param name="height">The height of the wings, in dp</param>
     private void Outline(Context context, double height)
     {
-        float density = context.Resources!.DisplayMetrics!.Density;
+        float density = context.Density();
         WingsGeometry wings = new WingsGeometry(this._content, height, LuxChips.Hero, TAIL);
         double axis = wings.Axis;
         double mouth = wings.Mouth;

@@ -208,7 +208,7 @@ internal sealed class LFrameView : ViewGroup
     protected override void OnLayout(bool changed, int left, int top, int right, int bottom)
     {
         Context context = this.Context!;
-        float density = context.Resources!.DisplayMetrics!.Density;
+        float density = context.Density();
         double width = (right - left) / density;
         double height = (bottom - top) / density;
         WindowClass window = WindowClasses.ForApp(width, height);

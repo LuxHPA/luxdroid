@@ -42,6 +42,17 @@ public static class Natives
     }
 
     /// <summary>
+    /// The pixels of a dp as MAUI lays its views out: the density of the start of the app, which MAUI keeps also when
+    /// the density of the screen changes while the app runs, so that the frame and the pages keep the same scale
+    /// </summary>
+    /// <param name="context">The context of Android</param>
+    /// <returns>The pixels of a dp</returns>
+    public static float Density(this Android.Content.Context context)
+    {
+        return Microsoft.Maui.Platform.ContextExtensions.GetDisplayDensity(context);
+    }
+
+    /// <summary>
     /// The colour of Android of the theme in use
     /// </summary>
     /// <param name="color">The colour in the two themes</param>

@@ -59,7 +59,7 @@ public sealed class WindowMetrics
     public void Refresh()
     {
         Android.Views.View? decor = Microsoft.Maui.ApplicationModel.Platform.CurrentActivity?.Window?.DecorView;
-        double density = DeviceDisplay.Current.MainDisplayInfo.Density;
+        double density = decor?.Context?.Density() ?? 0;
 
         if (decor is null || decor.Width == 0 || density <= 0)
             return;

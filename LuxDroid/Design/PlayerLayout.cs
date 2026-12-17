@@ -584,7 +584,7 @@ public sealed class PlayerLayout : Grid
     private void Rise(WingsView wings, List<VisualElement> fading)
     {
         Android.Views.View root = wings.RootView!;
-        float density = wings.Resources!.DisplayMetrics!.Density;
+        float density = wings.Context!.Density();
         WindowCover? edges = WindowEdges.Read(wings);
         int[] at = new int[2];
         int[] rootAt = new int[2];
@@ -643,7 +643,7 @@ public sealed class PlayerLayout : Grid
         {
             using Android.Util.DisplayMetrics metrics = Android.App.Application.Context.Resources!.DisplayMetrics!;
 
-            return Math.Min(metrics.WidthPixels, metrics.HeightPixels) / metrics.Density - 2 * SIDE;
+            return Math.Min(metrics.WidthPixels, metrics.HeightPixels) / Android.App.Application.Context.Density() - 2 * SIDE;
         }
     }
 
