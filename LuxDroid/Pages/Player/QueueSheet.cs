@@ -122,6 +122,11 @@ public sealed class QueueSheet : Grid
     private CancellationTokenSource _reading = new CancellationTokenSource();
 
     /// <summary>
+    /// The offset of the next page being read; null for none
+    /// </summary>
+    private int? _readingOffset;
+
+    /// <summary>
     /// Closes the sheet, as Go to album and Go to artist leave it for the music tabs
     /// </summary>
     private Action _close = () => { };
@@ -278,7 +283,8 @@ public sealed class QueueSheet : Grid
     }
 
     /// <summary>
-    /// Reads the page from <paramref name="offset"/>; the first page replaces the rows
+    /// Reads the page from <paramref name="offset"/>; the first page replaces the rows, and a next page is read once and
+    /// added while it is still the next one
     /// </summary>
     /// <param name="offset">The index of the first item of the page</param>
     private async Task LoadAsync(int offset)
@@ -296,6 +302,14 @@ public sealed class QueueSheet : Grid
             this._reading.Cancel();
             this._reading = new CancellationTokenSource();
         }
+        else if (offset == this._readingOffset)
+        {
+            return;
+        }
+        else
+        {
+            this._readingOffset = offset;
+        }
         token = this._reading.Token;
 
         try
@@ -304,7 +318,7 @@ public sealed class QueueSheet : Grid
             int? current;
             bool editable;
 
-            if (token.IsCancellationRequested)
+            if (token.IsCancellationRequested || (offset != 0 && page.Offset != this._items.Count))
                 return;
             if (offset == 0)
                 this._items.Clear();
@@ -324,6 +338,11 @@ public sealed class QueueSheet : Grid
             if (!serverError || token.IsCancellationRequested)
                 throw;
             Snackbars.Failure(this._texts, this._texts["player.queueFailed"], error, this._logger);
+        }
+        finally
+        {
+            if (offset == this._readingOffset)
+                this._readingOffset = null;
         }
     }
 
