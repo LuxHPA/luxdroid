@@ -523,7 +523,8 @@ public sealed class PlayerLayout : Grid
         this._cover.IsVisible = !this._dead;
         parts.Wings?.IsVisible = this._dead;
         parts.Remedy?.IsVisible = this._dead;
-        this._heading.Margin = new Thickness(0, this._dead ? DEAD_TITLE_ABOVE : 0, 0, 0);
+        // Beside the cover the cause follows the wings as close as the title of the player does
+        this._heading.Margin = new Thickness(0, this._dead ? this._wide == true ? WIDE_WINGS_ABOVE : DEAD_TITLE_ABOVE : 0, 0, 0);
         this._title.Largest = this._dead ? LuxType.DisplayMd : LuxType.DisplaySm;
         if (this._wide == true)
         {
