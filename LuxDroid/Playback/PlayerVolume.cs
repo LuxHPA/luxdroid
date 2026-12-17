@@ -54,6 +54,11 @@ public sealed class PlayerVolume
     private readonly VolumeOwner _owner;
 
     /// <summary>
+    /// The DAC sets the level with its own control
+    /// </summary>
+    private readonly bool _hardware;
+
+    /// <summary>
     /// Where the changes of the volume are logged
     /// </summary>
     private readonly ILogger _logger;
@@ -81,19 +86,21 @@ public sealed class PlayerVolume
 
     /// <summary>
     /// The volume of the player that is about to start, which the player takes as its first: at the lowest step when
-    /// the
-    /// <paramref name="owner"/> is the player, at full scale otherwise. With <paramref name="align"/> the steps align
+    /// the player sets the level of the <paramref name="plan"/>, at full scale otherwise. With <paramref name="align"/> the steps align
     /// to the volume of the music server, which takes the lowest step at once.
     /// </summary>
     /// <param name="steps">The steps of the volume keys</param>
-    /// <param name="owner">Who sets the level</param>
+    /// <param name="plan">How the player sets its volume, and who sets the level</param>
     /// <param name="align">Whether the steps align to the volume of the music server</param>
     /// <param name="logger">Where the changes of the volume are logged</param>
-    public PlayerVolume(VolumeSteps steps, VolumeOwner owner, bool align, ILogger logger)
+    public PlayerVolume(VolumeSteps steps, VolumePlan plan, bool align, ILogger logger)
     {
+        VolumeOwner owner = plan.Owner;
+
         this._steps = steps;
         this._align = align;
         this._owner = owner;
+        this._hardware = plan.Mode == VolumeMode.Hardware;
         this._logger = logger;
         this.Embedder = new EmbedderVolume(this.MusicServerAsked);
         if (owner == VolumeOwner.Steps)
@@ -396,6 +403,11 @@ public sealed class PlayerVolume
     /// Whether the volume is fixed at full scale
     /// </summary>
     public bool Fixed => this._owner == VolumeOwner.Fixed;
+
+    /// <summary>
+    /// Whether the DAC sets the level with its own control, rather than the player on the samples
+    /// </summary>
+    public bool Hardware => this._hardware;
 
     /// <summary>
     /// The step the player sets; null while Android attenuates with its music volume

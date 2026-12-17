@@ -209,7 +209,7 @@ public sealed class LuxDroidPlayer
                     "volume keys: {Count} steps from volume {Min} to {Max}, on the device scale from {Bottom:F2} dB to {Top:F2} dB",
                     steps.Count, steps.MinVolume, steps.MaxVolume, steps.BottomDb, steps.TopDb);
             this._logger.LogInformation("volume aligned to LMS: {Aligned}", setup.AlignVolume ? "yes" : "no");
-            volume = new PlayerVolume(steps, plan.Owner, setup.AlignVolume, this._volumeLogger);
+            volume = new PlayerVolume(steps, plan, setup.AlignVolume, this._volumeLogger);
             config = this.Configure(setup, plan, volume);
             started = this.Launch(config);
 

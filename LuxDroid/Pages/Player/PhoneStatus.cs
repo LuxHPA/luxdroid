@@ -248,23 +248,23 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The control of the volume of the phone while an output is open, as the step of the phone in the signal path
-    /// tells it: «Fixed», «Android» on a driver of Android, whose music volume attenuates, otherwise «Hardware» or
-    /// «Software»; null while no output is open
+    /// The control of the volume of the phone while its player runs, also with the output closed: «Fixed», «Android»
+    /// on a driver of Android, whose music volume attenuates, otherwise «Hardware» or «Software»; null while the player
+    /// does not run
     /// </summary>
     public string? VolumeControl
     {
         get
         {
-            OpenedOutput? opened = this._player.Output;
+            Playback.PlayerVolume? volume = this._player.Volume;
 
-            if (opened is null)
+            if (volume is null)
                 return null;
-            if (this._player.Volume?.Fixed == true)
+            if (volume.Fixed)
                 return this._texts["signalPath.volume.fixed"];
             if (this.AndroidVolume)
                 return this._texts["signalPath.volume.android"];
-            return this._texts[opened.HardwareVolume ? "signalPath.volume.hardware" : "signalPath.volume.software"];
+            return this._texts[volume.Hardware ? "signalPath.volume.hardware" : "signalPath.volume.software"];
         }
     }
 
