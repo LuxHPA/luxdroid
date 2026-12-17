@@ -481,6 +481,7 @@ public sealed class ListPage : AppPage, IReloadable
             this._status.Message = this._items.Count == 0 ? this._texts["player.browseFailed"].Value : null;
             this._status.Cause = Snackbars.Cause(this._texts, error);
             this._status.Retry = this._items.Count == 0;
+            this.Header.ActionsShown = this._items.Count > 0;
             Snackbars.Failure(
                 this._texts, this._texts["player.browseFailed"], error, this._logger,
                 new SnackbarAction(this._texts["common.retry"], () =>
@@ -524,6 +525,7 @@ public sealed class ListPage : AppPage, IReloadable
         this._paging.IsVisible = !fresh;
         this._status.Message = null;
         this._status.Retry = false;
+        this.Header.ActionsShown = true;
         return letters;
     }
 

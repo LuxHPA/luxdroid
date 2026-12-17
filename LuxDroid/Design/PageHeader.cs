@@ -185,6 +185,14 @@ public sealed class PageHeader : Grid
     }
 
     /// <summary>
+    /// Whether the actions show; a list that failed hides them
+    /// </summary>
+    public bool ActionsShown
+    {
+        set { this._actions.IsVisible = value; }
+    }
+
+    /// <summary>
     /// The field shows in the place of the title; false shows the title, with the field hidden
     /// </summary>
     public bool FieldShown

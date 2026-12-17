@@ -8,11 +8,11 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The state of a list or of a page while it has nothing to show. Loading: the loading thread across the top. Empty:
-/// the empty state, a thread of <c>line</c> that reaches an idle chip from which no light leaves, and the tapered title
-/// under it.
+/// the empty state, a thread of <c>line</c> that reaches an idle chip outlined in <c>text.2</c> from which no light
+/// leaves, and the tapered title under it.
 /// Failed: the same with a dead chip, the message, the cause when there is one, and «Riprova»; a failure the user
-/// resolves outside the app tells it in <c>type.body</c>, without a button. The empty state stands at the left, in the
-/// middle of the height it is given.
+/// resolves outside the app tells it in <c>type.body</c>, without a button. The empty state stands at the left, a little
+/// above the middle of the height it is given.
 /// </summary>
 public sealed class ListStatus : NativeView
 {
@@ -32,6 +32,11 @@ public sealed class ListStatus : NativeView
     /// The distance from the body of the chip to the text
     /// </summary>
     private const double TITLE_GAP = 32;
+
+    /// <summary>
+    /// The room under the empty state, which lifts it above the middle of its height
+    /// </summary>
+    private const double BOTTOM_ROOM = 34;
 
     #endregion
 
@@ -150,7 +155,7 @@ public sealed class ListStatus : NativeView
         mark.SetGravity(GravityFlags.CenterVertical);
         line.SetBackgroundColor(Natives.Native(Palette.Line));
         mark.AddView(line, new LinearLayout.LayoutParams(android.Px(THREAD_LENGTH), android.Px(LuxShape.StrokeHair)));
-        this._chip = new ChipView(android, CHIP_SIDE, ChipState.Idle);
+        this._chip = new ChipView(android, CHIP_SIDE, ChipState.Idle) { Outline = Palette.Text2 };
         mark.AddView(this._chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = android.Px(LuxSpace.Space4 - reach) });
         empty.AddView(mark);
 
@@ -178,7 +183,10 @@ public sealed class ListStatus : NativeView
             empty.AddView(this._retryView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(LuxSpace.Space24), MarginStart = -android.Px(Button.RING_ROOM) });
         }
 
-        status.AddView(empty, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.CenterVertical));
+        status.AddView(empty, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.CenterVertical)
+        {
+            BottomMargin = android.Px(BOTTOM_ROOM),
+        });
         this._empty = empty;
         this.Show();
         return status;
