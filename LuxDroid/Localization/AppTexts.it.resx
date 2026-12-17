@@ -190,7 +190,7 @@
   <data name="output.dsdDelay" xml:space="preserve"><value>Ritardo al passaggio PCM/DSD</value></data>
   <data name="output.dsdDop" xml:space="preserve"><value>DoP</value></data>
   <data name="output.dsdNative" xml:space="preserve"><value>Nativo</value></data>
-  <data name="output.idleSeconds" xml:space="preserve"><value>Secondi di inattività prima di chiudere l'uscita (0: mai)</value></data>
+  <data name="output.idleSeconds" xml:space="preserve"><value>Secondi di inattività prima di chiudere l'uscita</value></data>
   <data name="output.kinds.alertSpeaker" xml:space="preserve"><value>Altoparlante per gli avvisi</value></data>
   <data name="output.kinds.analogDock" xml:space="preserve"><value>Dock analogico</value></data>
   <data name="output.kinds.analogLine" xml:space="preserve"><value>Uscita di linea analogica</value></data>
