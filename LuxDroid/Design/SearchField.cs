@@ -4,6 +4,8 @@ using Android.Views.InputMethods;
 using Android.Widget;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
+using LuxDroid.Localization;
+using Microsoft.Extensions.Localization;
 
 namespace LuxDroid.Design;
 
@@ -86,7 +88,7 @@ public sealed class SearchField : NativeView
         FieldLine line = new FieldLine(android);
         ImageView magnifier = new ImageView(android);
         EditText input = new EditText(android) { Hint = this._hint, ImeOptions = ImeAction.Search };
-        Android.Widget.ImageButton clear = android.IconButton(LuxIcons.Clear, () => input.Text = string.Empty);
+        Android.Widget.ImageButton clear = android.IconButton(LuxIcons.Clear, IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>()["common.clear"], () => input.Text = string.Empty);
         int touch = android.Px(LuxSizes.TouchMin);
 
         magnifier.Show(LuxIcons.Search, Palette.Text2);

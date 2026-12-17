@@ -4,6 +4,8 @@ using Android.Widget;
 using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
+using LuxDroid.Localization;
+using Microsoft.Extensions.Localization;
 
 namespace LuxDroid.Design;
 
@@ -282,7 +284,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
             this._playView.AddView(this._text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { LeftMargin = android.Px(TEXT_GAP - reach) });
             row.AddView(this._playView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
-            this._moreView = android.IconButton(LuxIcons.More, () => this._more?.Invoke());
+            this._moreView = android.IconButton(LuxIcons.More, IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>()["player.more"], () => this._more?.Invoke());
             row.AddView(this._moreView, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin)) { MarginEnd = -android.Px(MORE_OVERHANG) });
             this.Refresh();
             return row;

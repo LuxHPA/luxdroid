@@ -30,6 +30,7 @@
   <data name="car.shuffleOn" xml:space="preserve"><value>Casuale attivo</value></data>
   <data name="common.back" xml:space="preserve"><value>Indietro</value></data>
   <data name="common.cancel" xml:space="preserve"><value>Annulla</value></data>
+  <data name="common.clear" xml:space="preserve"><value>Cancella</value></data>
   <data name="common.continue" xml:space="preserve"><value>Continua</value></data>
   <data name="common.invalid" xml:space="preserve"><value>Controlla i campi evidenziati</value></data>
   <data name="common.megabytes" xml:space="preserve"><value>{0} MB</value></data>
@@ -197,6 +198,7 @@
   <data name="player.clearQueueText.one" xml:space="preserve"><value>Il brano esce dalla coda di {1}.</value></data>
   <data name="player.clearQueueText.other" xml:space="preserve"><value>Tutti i {0} brani escono dalla coda di {1}.</value></data>
   <data name="player.clearQueueTitle" xml:space="preserve"><value>Svuotare la coda?</value></data>
+  <data name="player.close" xml:space="preserve"><value>Chiudi il player</value></data>
   <data name="player.commandFailed" xml:space="preserve"><value>Comando non eseguito</value></data>
   <data name="player.createPlaylist" xml:space="preserve"><value>Crea</value></data>
   <data name="player.deletePlaylist" xml:space="preserve"><value>Elimina</value></data>
@@ -212,15 +214,23 @@
   <data name="player.library.tracks" xml:space="preserve"><value>Brani</value></data>
   <data name="player.listEmpty" xml:space="preserve"><value>Nessun elemento</value></data>
   <data name="player.minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="player.more" xml:space="preserve"><value>Altre opzioni</value></data>
+  <data name="player.mute" xml:space="preserve"><value>Silenzia</value></data>
   <data name="player.name" xml:space="preserve"><value>Nome</value></data>
   <data name="player.newPlaylist" xml:space="preserve"><value>Nuova playlist</value></data>
+  <data name="player.next" xml:space="preserve"><value>Successivo</value></data>
+  <data name="player.pause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="player.play" xml:space="preserve"><value>Riproduci</value></data>
   <data name="player.playlistFailed" xml:space="preserve"><value>Playlist non modificata</value></data>
+  <data name="player.position" xml:space="preserve"><value>Posizione</value></data>
+  <data name="player.previous" xml:space="preserve"><value>Precedente</value></data>
   <data name="player.queueEmpty" xml:space="preserve"><value>La coda è vuota</value></data>
   <data name="player.queueFailed" xml:space="preserve"><value>Coda non letta</value></data>
   <data name="player.queueSaved" xml:space="preserve"><value>Coda salvata come «{0}»</value></data>
   <data name="player.queueSummary" xml:space="preserve"><value>{0} · {1} rimanenti</value></data>
   <data name="player.queueTitle" xml:space="preserve"><value>Coda</value></data>
   <data name="player.radio" xml:space="preserve"><value>Radio automatica</value></data>
+  <data name="player.remove" xml:space="preserve"><value>Rimuovi</value></data>
   <data name="player.renamePlaylist" xml:space="preserve"><value>Rinomina</value></data>
   <data name="player.renamePlaylistTitle" xml:space="preserve"><value>Rinomina la playlist</value></data>
   <data name="player.roots.favorites" xml:space="preserve"><value>Preferiti</value></data>
@@ -236,7 +246,10 @@
   <data name="player.startFailed" xml:space="preserve"><value>Player non avviato: {0}</value></data>
   <data name="player.tracks.one" xml:space="preserve"><value>{0} brano</value></data>
   <data name="player.tracks.other" xml:space="preserve"><value>{0} brani</value></data>
+  <data name="player.unmute" xml:space="preserve"><value>Riattiva l'audio</value></data>
+  <data name="player.volumeDown" xml:space="preserve"><value>Abbassa il volume</value></data>
   <data name="player.volumeFailed" xml:space="preserve"><value>Volume non cambiato</value></data>
+  <data name="player.volumeUp" xml:space="preserve"><value>Alza il volume</value></data>
   <data name="server.connecting" xml:space="preserve"><value>Connessione a LuxDSP…</value></data>
   <data name="server.noControl" xml:space="preserve"><value>Nessun server musicale collegato</value></data>
   <data name="server.phoneMissing" xml:space="preserve"><value>Il telefono non compare su {0}</value></data>

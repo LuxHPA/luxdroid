@@ -196,12 +196,11 @@ public sealed class ListPage : AppPage, IReloadable
         if (sort is not null && sort.Offered.Count > 1)
         {
             IconButton? order = null;
-            order = new IconButton(LuxIcons.Sort, () =>
+            order = new IconButton(LuxIcons.Sort, this._texts["music.sort"], () =>
             {
                 if (order!.Handler?.PlatformView is Android.Views.View control)
                     this.ShowSorts(control);
             });
-            SemanticProperties.SetDescription(order, this._texts["music.sort"]);
             this.Header.AddAction(order);
         }
         if (action is not null)

@@ -5,7 +5,7 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// An icon button without text and without a background: the icon in <c>text.2</c>, or in <c>accent</c> while the
-/// button is selected, with the common states of <see cref="LuxStates"/>
+/// button is selected, with the common states of <see cref="LuxStates"/>; its name is what assistive technologies read
 /// </summary>
 public sealed class IconButton : ImageButton
 {
@@ -29,10 +29,12 @@ public sealed class IconButton : ImageButton
     /// Creates the button, as large as the touch area: the icon 22, the states drawn on 40
     /// </summary>
     /// <param name="icon">The icon</param>
+    /// <param name="name">The name, for assistive technologies</param>
     /// <param name="tapped">What a tap does</param>
-    public IconButton(LuxIcon icon, Action tapped)
+    public IconButton(LuxIcon icon, string name, Action tapped)
     {
         this.Icon = icon;
+        this.Name = name;
         this.WidthRequest = LuxSizes.TouchMin;
         this.HeightRequest = LuxSizes.TouchMin;
         this.Padding = new Thickness((LuxSizes.TouchMin - LuxSizes.Icon) / 2);
@@ -78,6 +80,14 @@ public sealed class IconButton : ImageButton
             this._icon = value;
             this.Source = Icons.Source(value);
         }
+    }
+
+    /// <summary>
+    /// The name, for assistive technologies, such as the state a toggle takes
+    /// </summary>
+    public string Name
+    {
+        set { SemanticProperties.SetDescription(this, value); }
     }
 
     /// <summary>

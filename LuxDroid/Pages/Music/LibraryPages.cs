@@ -286,10 +286,7 @@ public sealed class LibraryPages
 
         // The button reads the page again once the playlist is created
         if (kind == "playlists" && this._server.Info is not null)
-        {
-            create = new IconButton(LuxIcons.Add, () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
-            SemanticProperties.SetDescription(create, this._texts["player.newPlaylist"]);
-        }
+            create = new IconButton(LuxIcons.Add, this._texts["player.newPlaylist"], () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
         page = new ListPage(this._services, this._texts[title], this.Paged(kind, type, row, sort), sort: sort, action: create,
             index: indexed ? token => this._client.IndexAsync(kind, sort.Current, token) : null, albums: kind == "albums",
             master: kind is "artists" or "albums" or "genres" or "playlists");

@@ -3,6 +3,8 @@ using Android.Graphics;
 using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
+using LuxDroid.Localization;
+using Microsoft.Extensions.Localization;
 using Paint = Android.Graphics.Paint;
 
 namespace LuxDroid.Design;
@@ -137,7 +139,7 @@ public sealed class ChipView : Android.Views.View
     /// Shows on the chip of the foot or of the player the state of the track: lit while it plays, outlined in
     /// <c>text.1</c> otherwise, in <c>line</c> without a track and in <c>warning</c> while LuxDSP is coming back, dashed
     /// while LuxDSP is out of reach. A chip that plays or pauses shows pause while the track plays and play otherwise,
-    /// and takes taps; any other is empty.
+    /// is named after what a tap does and takes taps; any other is empty.
     /// </summary>
     /// <param name="state">The state of the track</param>
     /// <param name="reconnecting">LuxDSP is coming back</param>
@@ -152,6 +154,8 @@ public sealed class ChipView : Android.Views.View
         };
         this._outline = state == FootState.NoTrack ? Palette.Line : reconnecting ? Palette.Warning : Palette.Text1;
         this._icon = !toggles ? null : state == FootState.Playing ? LuxIcons.Pause : LuxIcons.Play;
+        this.ContentDescription = !toggles ? null
+            : IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>()[state == FootState.Playing ? "player.pause" : "player.play"].Value;
         this.Clickable = toggles;
         this.Focusable = toggles;
         this.Invalidate();

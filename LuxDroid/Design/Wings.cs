@@ -3,6 +3,8 @@ using Android.Graphics;
 using Android.Views;
 using Android.Widget;
 using LuxHPA.Design.Tokens;
+using LuxDroid.Localization;
+using Microsoft.Extensions.Localization;
 using Paint = Android.Graphics.Paint;
 using Path = Android.Graphics.Path;
 
@@ -296,7 +298,14 @@ internal sealed class WingsView : ViewGroup
         this.AddView(this._loading);
 
         thumb.SetSize(0, 0);
-        this._scrubber = new SeekBar(context) { Background = null, ProgressDrawable = null, SplitTrack = false, ThumbOffset = 0 };
+        this._scrubber = new SeekBar(context)
+        {
+            Background = null,
+            ProgressDrawable = null,
+            SplitTrack = false,
+            ThumbOffset = 0,
+            ContentDescription = IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>()["player.position"],
+        };
         this._scrubber.SetThumb(thumb);
         this._scrubber.ProgressChanged += (_, change) =>
         {

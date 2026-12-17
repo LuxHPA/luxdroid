@@ -1,5 +1,7 @@
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
+using LuxDroid.Localization;
+using Microsoft.Extensions.Localization;
 
 namespace LuxDroid.Design;
 
@@ -25,6 +27,11 @@ public abstract class VolumeRow : Grid
     #endregion
 
     #region Class fields
+
+    /// <summary>
+    /// The texts of the app, for the names of the controls
+    /// </summary>
+    private readonly IStringLocalizer<AppTexts> _texts = IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>();
 
     /// <summary>
     /// The mute
@@ -55,9 +62,10 @@ public abstract class VolumeRow : Grid
     /// </summary>
     protected VolumeRow()
     {
-        this._mute = new IconButton(LuxIcons.Volume, this.ToggleMute);
-        this._stepDown = new IconButton(LuxIcons.Decrease, () => this.Step(-1));
-        this._stepUp = new IconButton(LuxIcons.Increase, () => this.Step(1));
+        this._mute = new IconButton(LuxIcons.Volume, this._texts["player.mute"], this.ToggleMute);
+        this._stepDown = new IconButton(LuxIcons.Decrease, this._texts["player.volumeDown"], () => this.Step(-1));
+        this._stepUp = new IconButton(LuxIcons.Increase, this._texts["player.volumeUp"], () => this.Step(1));
+        SemanticProperties.SetDescription(this.Bar, this._texts["settings.volume"]);
         this._level.Themed(Label.TextColorProperty, Palette.Text2);
         this.Margin = new Thickness(-MUTE_OVERHANG, 0, 0, 0);
         this.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star),
@@ -107,11 +115,15 @@ public abstract class VolumeRow : Grid
     protected Slider Bar { get; } = new Slider();
 
     /// <summary>
-    /// Whether the volume is muted
+    /// Whether the volume is muted: the mute then takes the mute away
     /// </summary>
     protected bool Muted
     {
-        set { this._mute.Icon = value ? LuxIcons.Muted : LuxIcons.Volume; }
+        set
+        {
+            this._mute.Icon = value ? LuxIcons.Muted : LuxIcons.Volume;
+            this._mute.Name = this._texts[value ? "player.unmute" : "player.mute"];
+        }
     }
 
     /// <summary>

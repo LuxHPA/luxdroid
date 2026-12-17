@@ -168,18 +168,18 @@ public sealed class PlayerView : ContentView
             this._wings.Seeked += position => this.Send(new PlayerCommand.Seek(position));
         }
         this._signal = new SignalLine(() => SignalPathSheet.Show(services), tag: this._serverless);
-        this._shuffle = new IconButton(LuxIcons.Shuffle, () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true)));
-        this._previous = new IconButton(LuxIcons.Previous, () => this.Send(new PlayerCommand.Previous())) { Main = true };
-        this._next = new IconButton(LuxIcons.Next, () => this.Send(new PlayerCommand.Next())) { Main = true };
-        this._repeat = new IconButton(LuxIcons.Repeat, () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat switch
+        this._shuffle = new IconButton(LuxIcons.Shuffle, this._texts["car.shuffleOff"], () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true)));
+        this._previous = new IconButton(LuxIcons.Previous, this._texts["player.previous"], () => this.Send(new PlayerCommand.Previous())) { Main = true };
+        this._next = new IconButton(LuxIcons.Next, this._texts["player.next"], () => this.Send(new PlayerCommand.Next())) { Main = true };
+        this._repeat = new IconButton(LuxIcons.Repeat, this._texts["car.repeatOff"], () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat switch
         {
             RepeatMode.Off => RepeatMode.All,
             RepeatMode.All => RepeatMode.One,
             _ => RepeatMode.Off,
         })));
-        this._favorite = new IconButton(LuxIcons.Favorite, () => this.Send(
+        this._favorite = new IconButton(LuxIcons.Favorite, this._texts["car.favorite"], () => this.Send(
             this._server.Current?.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite()));
-        this._more = new IconButton(LuxIcons.More, this.ShowMenu);
+        this._more = new IconButton(LuxIcons.More, this._texts["player.more"], this.ShowMenu);
         this._volumeRow = new PlayerVolumeRow(
             services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, this._commands, services.GetRequiredService<Formats>(),
             services.GetRequiredService<ILogger<PhoneVolume>>());
@@ -188,12 +188,12 @@ public sealed class PlayerView : ContentView
             ? new PlayerParts(this._cover, this._signal)
             : new PlayerParts(
                 this._cover, this._signal, this._wings,
-                Close: new IconButton(LuxIcons.ClosePlayer, close!),
+                Close: new IconButton(LuxIcons.ClosePlayer, this._texts["player.close"], close!),
                 Favorite: this._favorite,
                 More: this._more,
                 Transport: [this._shuffle, this._previous, this._next, this._repeat],
                 Volume: this._volumeRow,
-                Actions: [new IconButton(LuxIcons.Queue, () => QueueSheet.Show(services)), Settings.LuxDspAdminPage.Button(this._texts)]),
+                Actions: [new IconButton(LuxIcons.Queue, this._texts["player.queueTitle"], () => QueueSheet.Show(services)), Settings.LuxDspAdminPage.Button(this._texts)]),
             this._serverless);
         // Without a server, the cause that asks for the sign-in opens it, and the one that asks for the local network
         // asks for it, or opens the settings of Android once Android no longer asks
@@ -316,7 +316,14 @@ public sealed class PlayerView : ContentView
         repeat = current?.Player.Repeat;
         this._repeat.Icon = repeat == RepeatMode.One ? LuxIcons.RepeatOne : LuxIcons.Repeat;
         this._repeat.Selected = repeat != RepeatMode.Off;
+        this._repeat.Name = this._texts[repeat switch
+        {
+            RepeatMode.All => "car.repeatAll",
+            RepeatMode.One => "car.repeatOne",
+            _ => "car.repeatOff",
+        }];
         this._shuffle.Selected = current?.Player.Shuffle == true;
+        this._shuffle.Name = this._texts[current?.Player.Shuffle == true ? "car.shuffleOn" : "car.shuffleOff"];
         this._favorite.IsVisible = this._server.Info is not null && track?.Favorite is not null;
         this._favorite.Icon = track?.Favorite == true ? LuxIcons.FavoriteSelected : LuxIcons.Favorite;
         this._favorite.Selected = track?.Favorite == true;

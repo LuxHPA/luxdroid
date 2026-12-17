@@ -73,12 +73,13 @@ public static class Natives
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <param name="icon">The icon</param>
+    /// <param name="name">The name, for assistive technologies</param>
     /// <param name="tapped">What a tap does</param>
     /// <returns>The button</returns>
-    public static Android.Widget.ImageButton IconButton(this Android.Content.Context context, LuxIcon icon, Action tapped)
+    public static Android.Widget.ImageButton IconButton(this Android.Content.Context context, LuxIcon icon, string name, Action tapped)
     {
         int padding = context.Px((LuxSizes.TouchMin - LuxSizes.Icon) / 2);
-        Android.Widget.ImageButton button = new Android.Widget.ImageButton(context) { Background = null };
+        Android.Widget.ImageButton button = new Android.Widget.ImageButton(context) { Background = null, ContentDescription = name };
 
         button.Show(icon, Palette.Text2);
         button.SetPadding(padding, padding, padding, padding);

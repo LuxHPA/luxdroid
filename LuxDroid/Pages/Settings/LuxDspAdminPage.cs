@@ -183,10 +183,7 @@ public sealed partial class LuxDspAdminPage : AppPage
     /// <returns>The button</returns>
     public static IconButton Button(IStringLocalizer<AppTexts> texts)
     {
-        IconButton button = new IconButton(LuxIcons.Dsp, () => _ = TabsPage.Shown.ShowDspAsync());
-
-        SemanticProperties.SetDescription(button, texts["source.luxdsp"]);
-        return button;
+        return new IconButton(LuxIcons.Dsp, texts["source.luxdsp"], () => _ = TabsPage.Shown.ShowDspAsync());
     }
 
     #endregion

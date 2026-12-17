@@ -4,6 +4,8 @@ using Android.Views;
 using Android.Widget;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
+using LuxDroid.Localization;
+using Microsoft.Extensions.Localization;
 using Paint = Android.Graphics.Paint;
 
 namespace LuxDroid.Design;
@@ -165,6 +167,7 @@ public sealed class MediaRowView : FrameLayout
         : base(context)
     {
         LinearLayout texts = new LinearLayout(context) { Orientation = Orientation.Vertical };
+        IStringLocalizer<AppTexts> names = IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>();
         int gap = context.Px(GAP);
         double markReach = ChipView.Reach(LuxChips.Mark);
 
@@ -214,9 +217,9 @@ public sealed class MediaRowView : FrameLayout
         this._chevron.Show(LuxIcons.OpensPage, Palette.Text2);
         this._row.AddView(this._chevron, new LinearLayout.LayoutParams(context.Px(LuxSizes.IconSmall), context.Px(LuxSizes.IconSmall)) { MarginStart = gap });
 
-        this._remove = context.IconButton(LuxIcons.Delete, () => this._removed?.Invoke());
+        this._remove = context.IconButton(LuxIcons.Delete, names["player.remove"], () => this._removed?.Invoke());
         this._row.AddView(this._remove, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)));
-        this._more = context.IconButton(LuxIcons.More, () => this._moreTapped?.Invoke());
+        this._more = context.IconButton(LuxIcons.More, names["player.more"], () => this._moreTapped?.Invoke());
         this._row.AddView(this._more, new LinearLayout.LayoutParams(context.Px(LuxSizes.TouchMin), context.Px(LuxSizes.TouchMin)) { MarginEnd = -context.Px(MORE_OVERHANG) });
 
         this._heading = context.Text(LuxType.Label);
