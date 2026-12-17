@@ -141,11 +141,6 @@ public sealed class ListPage : AppPage, IReloadable
     /// </summary>
     private bool _earlier;
 
-    /// <summary>
-    /// The order of the rows before a drag: the drag moves one of them
-    /// </summary>
-    private List<MediaItem> _before = new List<MediaItem>();
-
     #endregion
 
     #region Constructor
@@ -264,7 +259,6 @@ public sealed class ListPage : AppPage, IReloadable
             ItemsSource = this._items,
             ItemTemplate = albums ? new DataTemplate(() => new AlbumCell(this._images)) : new DataTemplate(() => new MediaRow(this._images)),
             RemainingItemsThreshold = 20,
-            CanReorderItems = move is not null,
         };
 
         if (albums)
@@ -282,15 +276,11 @@ public sealed class ListPage : AppPage, IReloadable
         };
         if (move is not null)
         {
-            list.ReorderCompleted += async (_, _) =>
+            _ = new RowDrag<MediaItem>(list, this._items, async (from, to) =>
             {
-                int from = Reorder.Moved(this._before, this._items);
-                if (from < 0)
-                    return;
-
-                await move(from, this._items.IndexOf(this._before[from]));
+                await move(from, to);
                 this.Reload();
-            };
+            });
         }
         this.Contents.Follow(list);
         list.Scrolled += (_, scrolled) =>
@@ -445,7 +435,6 @@ public sealed class ListPage : AppPage, IReloadable
             this._status.Message = this._texts["player.listEmpty"].Value;
         else
             this._status.Message = this._texts["player.searchEmpty"].Value;
-        this._before = new List<MediaItem>(this._items);
         // The rows of a letter start at the top of the list, which cannot scroll up to ask for those before
         if (fresh && this._first > 0)
             _ = this.LoadEarlierAsync();
@@ -474,7 +463,6 @@ public sealed class ListPage : AppPage, IReloadable
             for (int index = 0; index < page.Items.Count; index++)
                 this._items.Insert(index, this.Choosable(page.Items[index]));
             this._first = from;
-            this._before = new List<MediaItem>(this._items);
             this._earlier = false;
         }
         catch (Exception error)
