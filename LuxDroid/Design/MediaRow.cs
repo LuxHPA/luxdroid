@@ -18,7 +18,7 @@ namespace LuxDroid.Design;
 /// right, the title in <c>type.body</c>, then the same end. The row that plays has its title heavier and a thread of
 /// light under it, from the text to the end; a track row shows the mark chip in place of its number. A row already
 /// played has its title in <c>type.body</c> and <c>text.2</c>. Given the time played, the row that plays shows it
-/// before its duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the row is on the screen.
+/// before its duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the window of the row shows.
 /// The chosen row of a master, whose page stands in the detail, has the thread of light alone. A heading shows only
 /// its label, 16 dp under the row before and 4 dp over the next. Texts stay on one line, cut at the end.
 /// </summary>
@@ -197,7 +197,7 @@ public sealed class MediaRowView : FrameLayout
         LuxPaint.Glowing(this);
         this._tick = new Java.Lang.Runnable(() =>
         {
-            if (this._elapsed is null)
+            if (this._elapsed is null || this.WindowVisibility != ViewStates.Visible)
                 return;
             this.ShowDatum();
             this.PostDelayed(this._tick!, ELAPSED_TICK);
@@ -363,11 +363,13 @@ public sealed class MediaRowView : FrameLayout
     #region Protected methods
 
     /// <inheritdoc />
-    protected override void OnAttachedToWindow()
+    protected override void OnWindowVisibilityChanged(ViewStates visibility)
     {
-        base.OnAttachedToWindow();
-        if (this._elapsed is not null)
-            this.PostDelayed(this._tick, ELAPSED_TICK);
+        base.OnWindowVisibilityChanged(visibility);
+        // The time played moves on while the window shows, from the attachment of the row on
+        this.RemoveCallbacks(this._tick);
+        if (visibility == ViewStates.Visible && this._elapsed is not null)
+            this.Post(this._tick);
     }
 
     /// <inheritdoc />
