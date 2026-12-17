@@ -45,140 +45,9 @@ internal sealed class WingsView : ViewGroup
     #region Constants
 
     /// <summary>
-    /// The distance of the ribbons from the top and the bottom of the view
-    /// </summary>
-    private const double EDGE = 6;
-
-    /// <summary>
-    /// The length of the funnel, where the ribbons bend from their straight run into the chip
-    /// </summary>
-    private const double FUNNEL = 86;
-
-    /// <summary>
-    /// How far the ribbons of the left side reach towards the axis: they end this far above it, or at
-    /// <see cref="SIDE_LOWEST"/> from the edge in low wings
-    /// </summary>
-    private const double SIDE_ABOVE_AXIS = 30;
-
-    /// <summary>
-    /// The shortest left side of a ribbon, from the edge
-    /// </summary>
-    private const double SIDE_LOWEST = 26;
-
-    /// <summary>
-    /// The thickness of a ribbon along the left side
-    /// </summary>
-    private const double SIDE_THICKNESS = 6;
-
-    /// <summary>
-    /// The thickness of a ribbon along its straight run
-    /// </summary>
-    private const double RUN_THICKNESS = 5;
-
-    /// <summary>
-    /// The pull of the outer corner of a ribbon, down from the edge, at the left
-    /// </summary>
-    private const double OUTER_CORNER_DROP = 14;
-
-    /// <summary>
-    /// The pull of the outer corner of a ribbon, along the edge
-    /// </summary>
-    private const double OUTER_CORNER_PULL = 12;
-
-    /// <summary>
-    /// Where the outer corner of a ribbon ends and its straight run starts
-    /// </summary>
-    private const double OUTER_CORNER_END = 34;
-
-    /// <summary>
-    /// The pull of the outer edge of a ribbon into the funnel, from where the funnel starts
-    /// </summary>
-    private const double OUTER_FUNNEL_PULL = 44;
-
-    /// <summary>
-    /// The pull of the outer edge of a ribbon at the chip, back from it
-    /// </summary>
-    private const double OUTER_MOUTH_PULL = 40;
-
-    /// <summary>
-    /// The pull of the inner edge of a ribbon at the chip, back from it
-    /// </summary>
-    private const double INNER_MOUTH_PULL = 44;
-
-    /// <summary>
-    /// The pull of the inner edge of a ribbon into the funnel, from where the funnel starts
-    /// </summary>
-    private const double INNER_FUNNEL_PULL = 36;
-
-    /// <summary>
-    /// Where the inner edge of a ribbon leaves its straight run, before the funnel
-    /// </summary>
-    private const double INNER_FUNNEL_START = 4;
-
-    /// <summary>
-    /// Where the inner corner of a ribbon ends and its straight run starts
-    /// </summary>
-    private const double INNER_CORNER_END = 38;
-
-    /// <summary>
-    /// The pull of the inner corner of a ribbon, along the run
-    /// </summary>
-    private const double INNER_CORNER_PULL = 20;
-
-    /// <summary>
-    /// Where the outer edge of a ribbon meets the chip, above the axis
-    /// </summary>
-    private const double MOUTH_OUTER = 5;
-
-    /// <summary>
-    /// Where the inner edge of a ribbon meets the chip, above the axis
-    /// </summary>
-    private const double MOUTH_INNER = 3.4;
-
-    /// <summary>
-    /// Where a veil ends above the axis
-    /// </summary>
-    private const double VEIL_GAP = 2;
-
-    /// <summary>
-    /// The opacity of the veil at the left, fading to <see cref="VEIL_END"/> at the chip
-    /// </summary>
-    private const float VEIL_START = 0.10f;
-
-    /// <summary>
-    /// The opacity of the veil at the chip
-    /// </summary>
-    private const float VEIL_END = 0.03f;
-
-    /// <summary>
-    /// The opacity of the ribbons without a track
-    /// </summary>
-    private const float IDLE_RIBBON = 0.32f;
-
-    /// <summary>
-    /// The opacity of the ribbons with LuxDSP out of reach
-    /// </summary>
-    private const float DEAD_RIBBON = 0.55f;
-
-    /// <summary>
-    /// Where the track starts inside the veils
-    /// </summary>
-    private const double TRACK_START = 18;
-
-    /// <summary>
-    /// How far before the chip the track ends
-    /// </summary>
-    private const double TRACK_END = 10;
-
-    /// <summary>
     /// How far inside the end of the content the chip ends
     /// </summary>
     private const double TAIL = 46;
-
-    /// <summary>
-    /// The distance of the light from the chip
-    /// </summary>
-    private const double LIGHT_GAP = 2;
 
     #endregion
 
@@ -351,14 +220,14 @@ internal sealed class WingsView : ViewGroup
         this._chip.Measure(MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly));
         this._chip.Layout(chipCentre - chipBox / 2, axis - chipBox / 2, chipCentre + chipBox / 2, axis + chipBox / 2);
 
-        this._scrubber.SetPadding(context.Px(TRACK_START), 0, context.Px(TRACK_END), 0);
+        this._scrubber.SetPadding(context.Px(WingsGeometry.TrackStart), 0, context.Px(WingsGeometry.TrackEnd), 0);
         this._scrubber.Measure(MeasureSpec.MakeMeasureSpec(mouth, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(height, MeasureSpecMode.Exactly));
         this._scrubber.Layout(0, 0, mouth, height);
 
-        this._loading.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, mouth - context.Px(TRACK_START + TRACK_END)), MeasureSpecMode.Exactly),
+        this._loading.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, mouth - context.Px(WingsGeometry.TrackStart + WingsGeometry.TrackEnd)), MeasureSpecMode.Exactly),
             MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
         loadingHeight = this._loading.MeasuredHeight;
-        this._loading.Layout(context.Px(TRACK_START), axis - loadingHeight / 2, context.Px(TRACK_START) + this._loading.MeasuredWidth, axis + loadingHeight / 2 + loadingHeight % 2);
+        this._loading.Layout(context.Px(WingsGeometry.TrackStart), axis - loadingHeight / 2, context.Px(WingsGeometry.TrackStart) + this._loading.MeasuredWidth, axis + loadingHeight / 2 + loadingHeight % 2);
 
         this.Outline(context, height / context.Resources!.DisplayMetrics!.Density);
     }
@@ -370,14 +239,14 @@ internal sealed class WingsView : ViewGroup
         float density = context.Resources!.DisplayMetrics!.Density;
         float axis = this.Height / 2f;
         float mouth = (float)(this.Mouth * density);
-        float start = (float)(TRACK_START * density);
-        float end = mouth - (float)(TRACK_END * density);
+        float start = (float)(WingsGeometry.TrackStart * density);
+        float end = mouth - (float)(WingsGeometry.TrackEnd * density);
         bool live = this._track.State is FootState.Playing or FootState.Paused;
         bool timed = live && this._track.Length > 0;
         double played = !live ? 0 : timed ? this._scrubber.Progress / (double)this._scrubber.Max : 1;
         float cursor = start + (float)((end - start) * played);
 
-        this._ribbonPaint.Alpha = (int)(255 * this._track.State switch { FootState.NoTrack => IDLE_RIBBON, FootState.Unreachable => DEAD_RIBBON, _ => 1f });
+        this._ribbonPaint.Alpha = (int)(255 * this._track.State switch { FootState.NoTrack => WingsGeometry.IdleRibbon, FootState.Unreachable => WingsGeometry.DeadRibbon, _ => 1f });
         this._paint.SetStyle(Paint.Style.Fill);
         this._paint.SetShader(this._veilShader);
         this._line.SetShader(null);
@@ -432,7 +301,7 @@ internal sealed class WingsView : ViewGroup
         if (this._track.State == FootState.Playing && !this._track.Reconnecting)
         {
             this._line.StrokeWidth = context.Px(LuxShape.StrokeLight);
-            LuxPaint.DrawLight(canvas, context, this._line, mouth + (float)((LuxChips.Hero + LIGHT_GAP) * density), this.Width, axis);
+            LuxPaint.DrawLight(canvas, context, this._line, mouth + (float)((LuxChips.Hero + WingsGeometry.LightGap) * density), this.Width, axis);
         }
     }
 
@@ -449,38 +318,39 @@ internal sealed class WingsView : ViewGroup
     private void Outline(Context context, double height)
     {
         float density = context.Resources!.DisplayMetrics!.Density;
-        double axis = height / 2;
-        double mouth = this.Mouth;
-        double funnel = mouth - FUNNEL;
-        double side = Math.Max(axis - SIDE_ABOVE_AXIS, EDGE + SIDE_LOWEST);
-        double run = EDGE + RUN_THICKNESS;
+        WingsGeometry wings = new WingsGeometry(this._content, height, LuxChips.Hero, TAIL);
+        double axis = wings.Axis;
+        double mouth = wings.Mouth;
+        double funnel = wings.FunnelStart;
+        double side = wings.SideEnd;
+        double run = WingsGeometry.Edge + WingsGeometry.RunThickness;
 
         float P(double dp) => (float)(dp * density);
         Android.Graphics.Color veil = Natives.Native(Palette.Text1);
 
         this._ribbon.Reset();
         this._ribbon.MoveTo(0, P(side));
-        this._ribbon.CubicTo(0, P(EDGE + OUTER_CORNER_DROP), P(OUTER_CORNER_PULL), P(EDGE), P(OUTER_CORNER_END), P(EDGE));
-        this._ribbon.LineTo(P(funnel), P(EDGE));
-        this._ribbon.CubicTo(P(funnel + OUTER_FUNNEL_PULL), P(EDGE), P(mouth - OUTER_MOUTH_PULL), P(axis - MOUTH_OUTER), P(mouth), P(axis - MOUTH_OUTER));
-        this._ribbon.LineTo(P(mouth), P(axis - MOUTH_INNER));
-        this._ribbon.CubicTo(P(mouth - INNER_MOUTH_PULL), P(axis - MOUTH_INNER), P(funnel + INNER_FUNNEL_PULL), P(run), P(funnel - INNER_FUNNEL_START), P(run));
-        this._ribbon.LineTo(P(INNER_CORNER_END), P(run));
-        this._ribbon.CubicTo(P(INNER_CORNER_PULL), P(run), P(SIDE_THICKNESS), P(run + RUN_THICKNESS), P(SIDE_THICKNESS), P(side));
+        this._ribbon.CubicTo(0, P(WingsGeometry.Edge + WingsGeometry.OuterCornerDrop), P(WingsGeometry.OuterCornerPull), P(WingsGeometry.Edge), P(WingsGeometry.OuterCornerEnd), P(WingsGeometry.Edge));
+        this._ribbon.LineTo(P(funnel), P(WingsGeometry.Edge));
+        this._ribbon.CubicTo(P(funnel + WingsGeometry.OuterFunnelPull), P(WingsGeometry.Edge), P(mouth - WingsGeometry.OuterMouthPull), P(axis - WingsGeometry.MouthOuter), P(mouth), P(axis - WingsGeometry.MouthOuter));
+        this._ribbon.LineTo(P(mouth), P(axis - WingsGeometry.MouthInner));
+        this._ribbon.CubicTo(P(mouth - WingsGeometry.InnerMouthPull), P(axis - WingsGeometry.MouthInner), P(funnel + WingsGeometry.InnerFunnelPull), P(run), P(funnel - WingsGeometry.InnerFunnelStart), P(run));
+        this._ribbon.LineTo(P(WingsGeometry.InnerCornerEnd), P(run));
+        this._ribbon.CubicTo(P(WingsGeometry.InnerCornerPull), P(run), P(WingsGeometry.SideThickness), P(run + WingsGeometry.RunThickness), P(WingsGeometry.SideThickness), P(side));
         this._ribbon.Close();
 
         this._veil.Reset();
-        this._veil.MoveTo(P(SIDE_THICKNESS), P(side));
-        this._veil.CubicTo(P(SIDE_THICKNESS), P(run + RUN_THICKNESS), P(INNER_CORNER_PULL), P(run), P(INNER_CORNER_END), P(run));
-        this._veil.LineTo(P(funnel - INNER_FUNNEL_START), P(run));
-        this._veil.CubicTo(P(funnel + INNER_FUNNEL_PULL), P(run), P(mouth - INNER_MOUTH_PULL), P(axis - MOUTH_INNER), P(mouth), P(axis - MOUTH_INNER));
-        this._veil.LineTo(P(mouth), P(axis - VEIL_GAP));
-        this._veil.LineTo(P(SIDE_THICKNESS), P(axis - VEIL_GAP));
+        this._veil.MoveTo(P(WingsGeometry.SideThickness), P(side));
+        this._veil.CubicTo(P(WingsGeometry.SideThickness), P(run + WingsGeometry.RunThickness), P(WingsGeometry.InnerCornerPull), P(run), P(WingsGeometry.InnerCornerEnd), P(run));
+        this._veil.LineTo(P(funnel - WingsGeometry.InnerFunnelStart), P(run));
+        this._veil.CubicTo(P(funnel + WingsGeometry.InnerFunnelPull), P(run), P(mouth - WingsGeometry.InnerMouthPull), P(axis - WingsGeometry.MouthInner), P(mouth), P(axis - WingsGeometry.MouthInner));
+        this._veil.LineTo(P(mouth), P(axis - WingsGeometry.VeilGap));
+        this._veil.LineTo(P(WingsGeometry.SideThickness), P(axis - WingsGeometry.VeilGap));
         this._veil.Close();
 
         this._ribbonPaint = LuxPaint.Ribbon(0, P(mouth), across: true);
-        this._veilShader = new LinearGradient(P(SIDE_THICKNESS), 0, P(mouth), 0,
-            Android.Graphics.Color.Argb((int)(VEIL_START * 255), veil.R, veil.G, veil.B), Android.Graphics.Color.Argb((int)(VEIL_END * 255), veil.R, veil.G, veil.B), Shader.TileMode.Clamp!);
+        this._veilShader = new LinearGradient(P(WingsGeometry.SideThickness), 0, P(mouth), 0,
+            Android.Graphics.Color.Argb((int)(WingsGeometry.VeilStart * 255), veil.R, veil.G, veil.B), Android.Graphics.Color.Argb((int)(WingsGeometry.VeilEnd * 255), veil.R, veil.G, veil.B), Shader.TileMode.Clamp!);
     }
 
     #endregion
