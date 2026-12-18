@@ -14,7 +14,7 @@ namespace LuxDroid.Pages.Player;
 
 /// <summary>
 /// The queue of the player of the phone in a sheet: its title with «N tracks · X min left», the items already played
-/// dimmed, the current item with the thread of light and its time played, a tap plays from an item, and its action sheet closes the sheet for the album or the artist. With an editable queue the rows move
+/// dimmed, the current item with the thread of light and its time played, and a tap plays from an item. With an editable queue the rows move
 /// by dragging and leave with the bin, and the bin at the top right of the title removes the items after the current one
 /// after a confirmation, disabled while there are none; the queue saves as a playlist where the music server saves it. It follows the queue while open, a page of 100 items at a time.
 /// </summary>
@@ -40,11 +40,6 @@ public sealed class QueueSheet : Grid
     /// The client of LuxDSP, which reads the pages of the queue
     /// </summary>
     private readonly LuxDspClient _client;
-
-    /// <summary>
-    /// The navigation of the music tabs, which goes to the album or the artist of a track
-    /// </summary>
-    private readonly MusicNavigator _navigator;
 
     /// <summary>
     /// What the music tabs do on the music server, which runs the commands and shows their failures
@@ -127,11 +122,6 @@ public sealed class QueueSheet : Grid
     /// </summary>
     private int? _readingOffset;
 
-    /// <summary>
-    /// Closes the sheet, as Go to album and Go to artist leave it for the music tabs
-    /// </summary>
-    private Action _close = () => { };
-
     #endregion
 
     #region Constructor
@@ -150,7 +140,6 @@ public sealed class QueueSheet : Grid
         PhoneStatus status = services.GetRequiredService<PhoneStatus>();
         this._elapsed = () => Formats.TrackTime(status.TrackPosition);
         this._client = services.GetRequiredService<LuxDspClient>();
-        this._navigator = services.GetRequiredService<MusicNavigator>();
         this._commands = services.GetRequiredService<MusicCommands>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._formats = services.GetRequiredService<Formats>();
@@ -204,7 +193,7 @@ public sealed class QueueSheet : Grid
 
         sheet._server.Changed += sheet.Follow;
         sheet.Follow();
-        sheet._close = Sheet.Show(sheet, 0.66, () =>
+        Sheet.Show(sheet, 0.66, () =>
         {
             sheet._server.Changed -= sheet.Follow;
             sheet._reading.Cancel();
@@ -347,8 +336,7 @@ public sealed class QueueSheet : Grid
     }
 
     /// <summary>
-    /// The row of an item of the queue: a tap plays from it, its action sheet closes the sheet for the album or the
-    /// artist, and the bin removes it from an editable queue
+    /// The row of an item of the queue: a tap plays from it, and the bin removes it from an editable queue
     /// </summary>
     /// <param name="entry">The item</param>
     /// <param name="at">The index of the item in the queue</param>
@@ -367,19 +355,6 @@ public sealed class QueueSheet : Grid
             Played = at < current,
             Elapsed = this._elapsed,
             Open = () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.PlayFromQueue(entry.Id))),
-            Actions = new List<RowAction>
-            {
-                new RowAction(this._texts["music.goToAlbum"], () =>
-                {
-                    this._close();
-                    return this._navigator.GoToAlbumAsync(entry);
-                }, Icon: LuxIcons.GoToAlbum),
-                new RowAction(this._texts["music.goToArtist"], () =>
-                {
-                    this._close();
-                    return this._navigator.GoToArtistAsync(entry);
-                }, Icon: LuxIcons.GoToArtist, Detail: entry.Line2),
-            },
             Remove = editable ? () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.RemoveFromQueue(at))) : null,
         };
     }

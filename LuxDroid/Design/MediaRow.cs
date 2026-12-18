@@ -14,7 +14,7 @@ namespace LuxDroid.Design;
 /// A row of a list, as wide as the list. A media row is 64 dp tall: the cover of 48 dp, the title in
 /// <c>type.body-strong</c> and the subtitle in <c>type.secondary</c>, then at the end the datum in <c>type.mono</c> and
 /// one control: «…» for a row with actions, the bin before it in an editable list, or the arrow of a row that opens a
-/// page without actions. A track row is 50 dp tall: the number in <c>type.mono</c> in a column of 20 dp aligned to the
+/// page without actions. The icon of the last control lines up with the end of the content. A track row is 50 dp tall: the number in <c>type.mono</c> in a column of 20 dp aligned to the
 /// right, the title in <c>type.body</c>, then the same end. The row that plays has its title heavier and a thread of
 /// light under it, from the text to the end; a track row shows the mark chip in place of its number. A row already
 /// played has its title in <c>type.body</c> and <c>text.2</c>. Given the time played, the row that plays shows it
@@ -298,6 +298,8 @@ public sealed class MediaRowView : FrameLayout
     public void ShowRow(string title, string? subtitle, string? datum, bool opens, bool current, bool played, bool chosen, Func<string>? elapsed)
     {
         Context context = this.Context!;
+        int reach = context.Px(PageHeader.REACH);
+        int shift = this._moreTapped is null ? reach : 0;
 
         this._heading.Visibility = ViewStates.Gone;
         this._row.Visibility = ViewStates.Visible;
@@ -317,6 +319,8 @@ public sealed class MediaRowView : FrameLayout
         this.RemoveCallbacks(this._tick);
         if (this._elapsed is not null)
             this.PostDelayed(this._tick, ELAPSED_TICK);
+        // Without «…» the bin is the end control: its icon moves to the end of its touch area, as the bin of a sheet title
+        this._remove.SetPadding(reach + shift, reach, reach - shift, reach);
         // The arrow is the end control of a row that opens a page and has no other one
         this._chevron.Visibility = opens && this._moreTapped is null && this._removed is null ? ViewStates.Visible : ViewStates.Gone;
         this._number.Visibility = current ? ViewStates.Invisible : ViewStates.Visible;
