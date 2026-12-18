@@ -91,6 +91,12 @@ internal sealed class LFrameView : ViewGroup
     /// </summary>
     private const double LOWEST_DESTINATION = 56;
 
+    /// <summary>
+    /// The smallest distance between two destinations on a short stem, and the height of their touch areas there: the
+    /// chip of the destination shown keeps a little ribbon above and below it
+    /// </summary>
+    private const double NAV_PITCH_MIN = 32;
+
     #endregion
 
     #region Class fields
@@ -252,7 +258,8 @@ internal sealed class LFrameView : ViewGroup
         // The way back keeps its place also on the first pages, so the destinations stay where they are on a push. On a
         // short stem, as in landscape, the destinations go down into the curve as far as it holds their icons, and the
         // way back goes up into the shoulder above them, no higher than where the outer edge of the shoulder passes the
-        // left side of its icon, so the icon stays whole on the ribbon; past that the destinations go lower
+        // left side of its icon, so the icon stays whole on the ribbon; past that the destinations come closer, down to
+        // NAV_PITCH_MIN, and only below it they go lower
         side = (frame.StemWidth - LuxSizes.Icon) / 2;
         low = 0;
         high = 1;
@@ -274,6 +281,13 @@ internal sealed class LFrameView : ViewGroup
         first = Math.Max(first, backAt + (LuxSizes.TouchMin + pitch) / 2);
         first = Math.Min(first, axis - LOWEST_DESTINATION - (count - 1) * pitch);
         backAt = Math.Max(Math.Min(backAt, first - (LuxSizes.TouchMin + pitch) / 2), highestBack);
+        if (first < backAt + (LuxSizes.TouchMin + pitch) / 2)
+        {
+            double last = first + (count - 1) * pitch;
+
+            pitch = Math.Max((last - backAt - LuxSizes.TouchMin / 2) / (count - 0.5), NAV_PITCH_MIN);
+            first = last - (count - 1) * pitch;
+        }
         first = Math.Max(first, backAt + (LuxSizes.TouchMin + pitch) / 2);
         Place(this._back, context, middle, backAt, LuxSizes.TouchMin, LuxSizes.TouchMin);
         for (int index = 0; index < count; index++)
