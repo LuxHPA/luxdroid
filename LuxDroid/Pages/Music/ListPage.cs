@@ -281,6 +281,29 @@ public sealed class ListPage : AppPage, IReloadable
 
     #region Public methods
 
+    /// <summary>
+    /// While LuxDSP is out of reach, shows the player of the phone in place of the list and its header, as Home does:
+    /// the dead wings, the address of LuxDSP, Riprova and the settings of the source
+    /// </summary>
+    /// <param name="services">The services of the app</param>
+    public void FollowReach(IServiceProvider services)
+    {
+        bool? reachable = null;
+        Action follow = () =>
+        {
+            bool now = this._server.Link != ServerLink.Unreachable;
+
+            if (now == reachable)
+                return;
+            reachable = now;
+            this.Header.IsVisible = now;
+            this.Body = now ? this._grid : new Player.PlayerView(services, null);
+        };
+
+        this._server.Changed += follow;
+        follow();
+    }
+
     /// <inheritdoc />
     public void Reload()
     {

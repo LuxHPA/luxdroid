@@ -96,7 +96,8 @@ public sealed class LibraryPages
     #region Public methods
 
     /// <summary>
-    /// The first page of Library: its roots, read again when the music server changes
+    /// The first page of Library: its roots, read again when the music server changes; while LuxDSP is out of reach,
+    /// the player of the phone
     /// </summary>
     /// <returns>The page</returns>
     public ListPage LibraryPage()
@@ -108,6 +109,7 @@ public sealed class LibraryPages
         }, back: false);
         object? shownInfo = this._server.Info;
 
+        page.FollowReach(this._services);
         this._server.Changed += () =>
         {
             if (ReferenceEquals(shownInfo, this._server.Info))
