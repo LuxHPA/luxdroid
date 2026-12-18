@@ -112,6 +112,11 @@ public sealed class DiagnosticsPage : AppPage
     private readonly ILogger<DiagnosticsPage> _logger;
 
     /// <summary>
+    /// The header of what the driver granted, shown only with a verification
+    /// </summary>
+    private readonly GroupHeader _verificationHeader;
+
+    /// <summary>
     /// What the driver granted
     /// </summary>
     private readonly VerticalStackLayout _verification = new VerticalStackLayout();
@@ -213,6 +218,7 @@ public sealed class DiagnosticsPage : AppPage
         this._volume.Children.Add(this._volumeLevel);
         this._volume.Children.Add(this._volumeSlider);
         this._volume.Children.Add(this._mute);
+        this._verificationHeader = new GroupHeader(texts["diagnostics.verification"]) { IsVisible = false };
 
         scroll = new ScrollView
         {
@@ -225,7 +231,7 @@ public sealed class DiagnosticsPage : AppPage
                 new ActionRow(this._play, stop),
                 new VerticalStackLayout { this._progress, this._underruns, this._testError },
                 this._volume,
-                new GroupHeader(texts["diagnostics.verification"]),
+                this._verificationHeader,
                 this._verification,
                 new GroupHeader(texts["diagnostics.specifications"]),
                 this._specs,
@@ -423,6 +429,7 @@ public sealed class DiagnosticsPage : AppPage
         {
             this._verificationShown = test.Verification;
             this._verification.Clear();
+            this._verificationHeader.IsVisible = test.Verification is not null;
             if (test.Verification is not null)
             {
                 this._verification.Add(new TextBlock(this._formats.Verification(test.Verification.Certainty)));
