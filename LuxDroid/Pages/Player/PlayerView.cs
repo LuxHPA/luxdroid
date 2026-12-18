@@ -16,7 +16,8 @@ namespace LuxDroid.Pages.Player;
 /// <summary>
 /// The player of the phone, on the layout of the player: the album, the heart and «…», which opens the action sheet, on
 /// top; the cover, the title and the artist; the wings, which play, pause and move the position; the line of the
-/// signal path, which opens it; the transport, the volume with the mute, the queue and LuxDSP. Without a server it is
+/// signal path, which opens it; the transport, the volume with the mute, the queue, the chip of the signal path, which
+/// opens it, and LuxDSP. Without a server it is
 /// Home: the state of the player, which opens the signal path, the cover and why the music tabs cannot work, in place
 /// of the title. It follows the state while it is on screen, and moves the position on while the app is visible.
 /// </summary>
@@ -110,6 +111,11 @@ public sealed class PlayerView : ContentView
     private readonly SignalLine _signal;
 
     /// <summary>
+    /// The chip of the signal path, between the queue and LuxDSP; none at home without a server
+    /// </summary>
+    private readonly SignalChip? _chip;
+
+    /// <summary>
     /// The repeat mode
     /// </summary>
     private readonly IconButton _repeat;
@@ -196,6 +202,8 @@ public sealed class PlayerView : ContentView
             this._remedy.Add(new ActionRow(retry, open));
         }
         this._signal = new SignalLine(() => SignalPathSheet.Show(services), tag: this._serverless);
+        if (!this._serverless)
+            this._chip = new SignalChip(() => SignalPathSheet.Show(services));
         this._shuffle = new IconButton(LuxIcons.Shuffle, this._texts["car.shuffleOff"], () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true)));
         this._previous = new IconButton(LuxIcons.Previous, this._texts["player.previous"], () => this.Send(new PlayerCommand.Previous())) { Main = true };
         this._next = new IconButton(LuxIcons.Next, this._texts["player.next"], () => this.Send(new PlayerCommand.Next())) { Main = true };
@@ -221,7 +229,7 @@ public sealed class PlayerView : ContentView
                 More: this._more,
                 Transport: [this._shuffle, this._previous, this._next, this._repeat],
                 Volume: this._volumeRow,
-                Actions: [new IconButton(LuxIcons.Queue, this._texts["player.queueTitle"], () => QueueSheet.Show(services)), Settings.LuxDspAdminPage.Button(this._texts)]),
+                Actions: [new IconButton(LuxIcons.Queue, this._texts["player.queueTitle"], () => QueueSheet.Show(services)), this._chip!, Settings.LuxDspAdminPage.Button(this._texts)]),
             this._serverless);
         // Without a server, the cause that asks for the sign-in opens it, and the one that asks for the local network
         // asks for it, or opens the settings of Android once Android no longer asks
@@ -320,6 +328,12 @@ public sealed class PlayerView : ContentView
         this._signal.Indicator = this._status.Indicator;
         this._signal.Output = this._status.SignalOutput;
         this._signal.Reconnecting = this._status.Reconnecting;
+        if (this._chip is not null)
+        {
+            this._chip.Indicator = this._status.Indicator;
+            this._chip.Format = this._status.SignalOutput?.Format;
+            this._chip.Reconnecting = this._status.Reconnecting;
+        }
         if (this._serverless)
         {
             problem = this._status.Problem;

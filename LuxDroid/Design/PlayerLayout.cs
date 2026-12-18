@@ -16,7 +16,7 @@ namespace LuxDroid.Design;
 /// <param name="More">«…», which opens the action sheet of the track</param>
 /// <param name="Transport">Shuffle, previous, next and repeat</param>
 /// <param name="Volume">The row of the volume</param>
-/// <param name="Actions">The queue and LuxDSP</param>
+/// <param name="Actions">The queue, the chip of the signal path and LuxDSP</param>
 /// <param name="Remedy">At home, what follows the cause while LuxDSP is out of reach: its address and the buttons that
 /// try again and open its settings</param>
 public sealed record PlayerParts(
@@ -61,12 +61,12 @@ public enum PlayerCause
 /// The layout of the player at full screen, on <c>surface.bg</c> under the bars of the system: upright, the row with
 /// <c>chevron-down</c>, the album in <c>type.label</c>, the heart and «…»; the cover as large a square as the rest
 /// leaves; the title in <c>display-md</c> with the artist; the wings; the line of the signal path; the transport; the
-/// volume; the queue and LuxDSP. Wide, the cover stands at the left as tall as the room and the rest is a column at its
-/// right from its top, with the queue and LuxDSP in the row of the transport and the volume in a row of its own, which
-/// scrolls when it is taller than the room. The volume always takes the whole width of the column. At home
-/// without a server, inside the frame: the tag with the state of the player, the cover, and why the music tabs cannot
-/// work in place of the title. The player opens from the foot: its wings rise closed from the axis of the foot
-/// and open, while the rest fades in.
+/// volume; the queue, the chip of the signal path and LuxDSP. Wide, the cover stands at the left as tall as the room
+/// and the rest is a column at its right from its top, with the queue, the chip of the signal path and LuxDSP in the
+/// row of the transport and the volume in a row of its own, which scrolls when it is taller than the room. The volume
+/// always takes the whole width of the column. At home without a server, inside the frame: the tag with the state of
+/// the player, the cover, and why the music tabs cannot work in place of the title. The player opens from the foot: its
+/// wings rise closed from the axis of the foot and open, while the rest fades in.
 /// </summary>
 public sealed class PlayerLayout : Grid
 {
@@ -89,7 +89,8 @@ public sealed class PlayerLayout : Grid
 
     /// <summary>
     /// The largest distance between the groups of the player, upright: the cover, the title with the artist, the wings
-    /// with the line of the signal path, the transport, the volume, the queue with LuxDSP
+    /// with the line of the signal path, the transport, the volume, the queue with the chip of the signal path and
+    /// LuxDSP
     /// </summary>
     private const double GROUP_GAP_MOST = LuxSpace.Space36;
 
@@ -140,7 +141,7 @@ public sealed class PlayerLayout : Grid
 
     /// <summary>
     /// The distance between the groups of the player beside the cover: the title with the artist, the wings with the
-    /// line of the signal path, the transport with the queue and LuxDSP, the volume
+    /// line of the signal path, the transport with the queue, the chip of the signal path and LuxDSP, the volume
     /// </summary>
     private const double WIDE_GROUP_GAP = LuxSpace.Space16;
 
@@ -214,7 +215,7 @@ public sealed class PlayerLayout : Grid
     private readonly FlexLayout _transport = new FlexLayout { HeightRequest = LuxSizes.TouchMin, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center };
 
     /// <summary>
-    /// The row of the queue and LuxDSP, upright
+    /// The row of the queue, the chip of the signal path and LuxDSP, upright
     /// </summary>
     private readonly FlexLayout _actions = new FlexLayout { HeightRequest = LuxSizes.TouchMin, JustifyContent = Microsoft.Maui.Layouts.FlexJustify.SpaceAround, AlignItems = Microsoft.Maui.Layouts.FlexAlignItems.Center };
 
