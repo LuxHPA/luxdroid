@@ -37,9 +37,9 @@ public static class AndroidLibrary
     }
 
     /// <summary>
-    /// The version and the build of the library
+    /// The git commit and the build of the library
     /// </summary>
-    /// <returns>The version</returns>
+    /// <returns>The description</returns>
     public static string Version()
     {
         return AndroidNative.Version();
