@@ -2,7 +2,6 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
-using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
 using Path = Android.Graphics.Path;
@@ -13,8 +12,8 @@ namespace LuxDroid.Design;
 /// <summary>
 /// The foot of the L frame, the mini player: where the stem thins into the thread, the thread runs to the chip with
 /// the progress of the track (played in <c>text.1</c>, to play in <c>line</c>), or the waveform of the track once it
-/// has one; above it the title and the artist; at its end the chip, with play or pause, and after a playing chip the
-/// light up to the right edge of the screen. Without a track the thread is a thin line to an empty chip in
+/// has one; above it the title and the artist; at its end the chip, with play or pause, at the end of the content.
+/// Without a track the thread is a thin line to an empty chip in
 /// <c>line</c>; with LuxDSP out of reach the chip is dashed in <c>error</c> and the thread shows no progress. A tap or
 /// a drag up on the track opens the player, a tap on the chip plays or pauses. It lies over the bottom of the window,
 /// from above the title down to the bottom edge.
@@ -47,11 +46,6 @@ internal sealed class FootView : ViewGroup
     /// The distance of the end of the title and of the waveform from the chip
     /// </summary>
     private const double TEXT_GAP = 12;
-
-    /// <summary>
-    /// How far inside the end of the content the chip ends
-    /// </summary>
-    private const double CHIP_INSET = LuxSpace.Space36;
 
     /// <summary>
     /// The size of the title and of the artist
@@ -123,11 +117,6 @@ internal sealed class FootView : ViewGroup
     private readonly Paint _paint = new Paint(PaintFlags.AntiAlias);
 
     /// <summary>
-    /// The paint of the light
-    /// </summary>
-    private readonly Paint _light;
-
-    /// <summary>
     /// What the foot shows
     /// </summary>
     private FootTrack _shown = new FootTrack(FootState.NoTrack);
@@ -177,8 +166,6 @@ internal sealed class FootView : ViewGroup
         this._frame = frame;
         this.SetWillNotDraw(false);
         this.SetClipChildren(false);
-        LuxPaint.Glowing(this);
-        this._light = LuxPaint.Thread(context, Palette.Accent);
 
         this._title = context.Text(LuxType.BodyStrong);
         this._title.SetTextSize(Android.Util.ComplexUnitType.Sp, TEXT_SIZE);
@@ -339,9 +326,6 @@ internal sealed class FootView : ViewGroup
             this._paint.Color = Natives.Native(Palette.Text1);
             canvas.DrawLine(start, axis, start + (float)((end - start) * progress), axis, this._paint);
         }
-
-        if (this._shown.State == FootState.Playing && !this._shown.Reconnecting)
-            LuxPaint.DrawLight(canvas, context, this._light, chipLeft + context.Px(this._measures.FootChip + WingsGeometry.LightGap), this.Width, axis);
     }
 
     #endregion
@@ -349,13 +333,13 @@ internal sealed class FootView : ViewGroup
     #region Private methods
 
     /// <summary>
-    /// The left of the body of the chip: it ends <see cref="CHIP_INSET"/> inside the end of the content
+    /// The left of the body of the chip: it ends at the end of the content
     /// </summary>
     /// <param name="width">The width of the foot, in pixels</param>
     /// <returns>The left of the chip, in pixels</returns>
     private int ChipLeft(int width)
     {
-        return width - this.Context!.Px(this._right + this._measures.ContentRight + CHIP_INSET + this._measures.FootChip);
+        return width - this.Context!.Px(this._right + this._measures.ContentRight + this._measures.FootChip);
     }
 
     /// <summary>
