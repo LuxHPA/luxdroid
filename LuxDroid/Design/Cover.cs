@@ -96,6 +96,11 @@ public sealed class CoverView : ImageView
     /// </summary>
     private bool _person;
 
+    /// <summary>
+    /// Images read but not decoded yet are decoded away from the screen thread
+    /// </summary>
+    private bool _decodesAway;
+
     #endregion
 
     #region Constructor
@@ -145,14 +150,14 @@ public sealed class CoverView : ImageView
             return;
         }
 
-        bitmap = this._source.Decoded(key, this._pixels, small);
+        bitmap = this._source.Decoded(key, this._pixels, small && !this._decodesAway);
         if (bitmap is not null)
         {
             this.ShowBitmap(bitmap);
             return;
         }
 
-        preview = small ? null : this._source.Decoded(key, this._previewPixels, true);
+        preview = small ? null : this._source.Decoded(key, this._previewPixels, !this._decodesAway);
         if (preview is null)
         {
             this._placeholder = false;
@@ -251,6 +256,15 @@ public sealed class CoverView : ImageView
             this._person = value;
             this.Shape();
         }
+    }
+
+    /// <summary>
+    /// Images read but not decoded yet are decoded away from the screen thread, for covers in a row that scrolls
+    /// sideways, where a decoding on the screen thread stops a fling
+    /// </summary>
+    public bool DecodesAway
+    {
+        set { this._decodesAway = value; }
     }
 
     #endregion

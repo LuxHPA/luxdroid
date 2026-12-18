@@ -449,7 +449,7 @@ public sealed class ShelfView : NativeView
             this.Click += (_, _) => this._content?.Tapped();
             this.LongClick += (_, _) => this._content?.LongPressed?.Invoke();
 
-            this._cover = new CoverView(context, covers, LuxSizes.ShelfCoverTablet);
+            this._cover = new CoverView(context, covers, LuxSizes.ShelfCoverTablet) { DecodesAway = true };
             this.AddView(this._cover);
             this._title = context.RowText(TITLE);
             this._subtitle = context.RowText(LuxType.Caption);
