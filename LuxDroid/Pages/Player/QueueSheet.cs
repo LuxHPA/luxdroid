@@ -15,8 +15,8 @@ namespace LuxDroid.Pages.Player;
 /// <summary>
 /// The queue of the player of the phone in a sheet: its title with «N tracks · X min left», the items already played
 /// dimmed, the current item with the thread of light and its time played, a tap plays from an item, and its action sheet closes the sheet for the album or the artist. With an editable queue the rows move
-/// by dragging and leave with the bin, and the bin at the top right of the title clears the queue after a
-/// confirmation; the queue saves as a playlist where the music server saves it. It follows the queue while open, a page of 100 items at a time.
+/// by dragging and leave with the bin, and the bin at the top right of the title removes the items after the current one
+/// after a confirmation, disabled while there are none; the queue saves as a playlist where the music server saves it. It follows the queue while open, a page of 100 items at a time.
 /// </summary>
 public sealed class QueueSheet : Grid
 {
@@ -77,7 +77,8 @@ public sealed class QueueSheet : Grid
     private readonly ObservableCollection<MediaItem> _items = new ObservableCollection<MediaItem>();
 
     /// <summary>
-    /// The title, with «N tracks · X min left» and, with an editable queue, the bin that clears it after a confirmation
+    /// The title, with «N tracks · X min left» and, with an editable queue, the bin that removes the items after the
+    /// current one after a confirmation
     /// </summary>
     private readonly SheetTitle _title;
 
@@ -110,6 +111,11 @@ public sealed class QueueSheet : Grid
     /// The items of the queue
     /// </summary>
     private int _total;
+
+    /// <summary>
+    /// The items after the current one, which clearing removes: all of them without a current item
+    /// </summary>
+    private int _upcoming;
 
     /// <summary>
     /// Cancels the reading of the pages of the rows shown, when the queue changes or the sheet closes
@@ -229,14 +235,14 @@ public sealed class QueueSheet : Grid
     }
 
     /// <summary>
-    /// Clears the queue after a confirmation
+    /// Removes the items after the current one after a confirmation
     /// </summary>
     /// <returns>A task that completes once the music server answered</returns>
     private async Task ClearAsync()
     {
         if (await ConfirmDialog.AskAsync(
                 this._texts["player.clearQueueTitle"],
-                this._texts[this._total == 1 ? "player.clearQueueText.one" : "player.clearQueueText.other", this._total, this._server.Current?.Player.Name ?? string.Empty],
+                this._texts[this._upcoming == 1 ? "player.clearQueueText.one" : "player.clearQueueText.other", this._upcoming, this._server.Current?.Player.Name ?? string.Empty],
                 this._texts["player.clear"], this._texts["common.cancel"], destructive: true))
             await this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.ClearQueue()));
     }
@@ -250,6 +256,7 @@ public sealed class QueueSheet : Grid
         string tracks;
 
         this._total = queue?.Count ?? 0;
+        this._upcoming = queue?.CurrentIndex is >= 0 ? Math.Max(0, this._total - queue.CurrentIndex.Value - 1) : this._total;
         tracks = this._formats.Tracks(this._total);
         if (queue?.RemainingSeconds is null)
         {
@@ -264,7 +271,7 @@ public sealed class QueueSheet : Grid
             this._title.Summary = this._texts["player.queueSummary", tracks, left];
         }
         this._save.IsEnabled = this._total > 0;
-        this._title.ActionEnabled = this._total > 0;
+        this._title.ActionEnabled = this._upcoming > 0;
         this._empty.Message = this._total == 0 ? this._texts["player.queueEmpty"].Value : null;
 
         if (queue?.Version != this._version || queue?.CurrentIndex != this._currentIndex)
