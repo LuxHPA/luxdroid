@@ -14,7 +14,7 @@ namespace LuxDroid.Design;
 /// The view of the L frame over the pages of an activity. The stem is the ribbon with the gradient <c>ribbon</c> at
 /// <c>stem.inset</c> from the left edge (past the bars of the system and the display cutout): its curved shoulder
 /// starts 12 under the status bar (8 on a landscape phone), the way back stands under the shoulder on inner pages
-/// (before the title of the page on a landscape phone, where the stem has no room for it), the destinations stand in
+/// (before the title of the page on a landscape phone, where the stem is short), the destinations stand in
 /// the lower half, and at the bottom the ribbon bends to the right and thins into the thread of the
 /// <see cref="FootView"/>, whose axis lies 35 above the bottom bar of the system. The window keeps its size under
 /// the keyboard, which covers the frame. Only the way back, the destinations, the track and the chip of the foot take a
