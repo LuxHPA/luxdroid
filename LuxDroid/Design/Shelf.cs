@@ -40,7 +40,8 @@ public sealed class ShelfColumn : VerticalStackLayout
 
 /// <summary>
 /// A shelf: its heading in <c>type.label</c> with the small ghost button «see all» at the right, and its media cards in
-/// a row that scrolls sideways. The shelf reaches the right edge of the window: «see all» and the last card at the end
+/// a row that scrolls sideways. A drag on the row that goes more sideways than down or up scrolls the row, also where
+/// it starts on a slant, and any other scrolls the page. The shelf reaches the right edge of the window: «see all» and the last card at the end
 /// of the row keep <c>content.right</c>, the cards run out of the window under it.
 /// </summary>
 public sealed class ShelfView : NativeView
@@ -176,6 +177,7 @@ public sealed class ShelfView : NativeView
         cards.SetLayoutManager(new LinearLayoutManager(android, LinearLayoutManager.Horizontal, false));
         cards.SetAdapter(this._adapter);
         cards.SetClipToPadding(false);
+        cards.AddOnItemTouchListener(new SidewaysDrag(ViewConfiguration.Get(android)!.ScaledTouchSlop));
         shelf.AddView(cards, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(CARDS_GAP - (LuxSizes.TouchMin - HEADING_HEIGHT) / 2) });
         // content.right and the side of the covers follow the class of the window, which a turn of the screen changes
         shelf.LayoutChange += (_, _) =>
@@ -299,6 +301,72 @@ public sealed class ShelfView : NativeView
         public override int ItemCount
         {
             get { return this._cards.Count; }
+        }
+
+        #endregion
+    }
+
+    /// <summary>
+    /// Keeps a drag on the row from the page until it goes more down or up than sideways: the page would take a drag
+    /// on a slant as soon as it goes down or up as far as the slop, before the row sees it go sideways
+    /// </summary>
+    private sealed class SidewaysDrag : RecyclerView.SimpleOnItemTouchListener
+    {
+        #region Class fields
+
+        /// <summary>
+        /// How far a touch moves before it is a drag, in pixels
+        /// </summary>
+        private readonly int _slop;
+
+        /// <summary>
+        /// Where the touch went down, in pixels
+        /// </summary>
+        private float _downX;
+
+        /// <summary>
+        /// Where the touch went down, in pixels
+        /// </summary>
+        private float _downY;
+
+        #endregion
+
+        #region Constructor
+
+        /// <summary>
+        /// Creates the keeping of a drag
+        /// </summary>
+        /// <param name="slop">How far a touch moves before it is a drag, in pixels</param>
+        public SidewaysDrag(int slop)
+        {
+            this._slop = slop;
+        }
+
+        #endregion
+
+        #region Public methods
+
+        /// <inheritdoc />
+        public override bool OnInterceptTouchEvent(RecyclerView row, MotionEvent touch)
+        {
+            float sideways;
+            float upright;
+
+            switch (touch.ActionMasked)
+            {
+                case MotionEventActions.Down:
+                    this._downX = touch.GetX();
+                    this._downY = touch.GetY();
+                    row.Parent?.RequestDisallowInterceptTouchEvent(true);
+                    break;
+                case MotionEventActions.Move when row.ScrollState != RecyclerView.ScrollStateDragging:
+                    sideways = Math.Abs(touch.GetX() - this._downX);
+                    upright = Math.Abs(touch.GetY() - this._downY);
+                    if (upright > this._slop && upright > sideways)
+                        row.Parent?.RequestDisallowInterceptTouchEvent(false);
+                    break;
+            }
+            return false;
         }
 
         #endregion
