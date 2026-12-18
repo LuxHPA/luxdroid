@@ -35,22 +35,13 @@ public sealed record WingsTrack(
 /// The wings of the player, the scrubber with the hero chip: two mirrored veils carried by ribbons that thin into the
 /// chip, with the waveform of the track inside, or the thread of the track with what played in <c>text.1</c> until a
 /// waveform exists; the cursor of the position is a line of <c>accent</c>. A tap or a horizontal drag on the veils moves
-/// the position. A track without a duration fills the veils, without cursor and without drag. While the track plays,
-/// the light leaves the chip up to the edge of the screen. Without a track the wings are at their lowest, faded, with an
-/// empty chip; with LuxDSP out of reach the chip is dashed. The view reaches the edge of the screen at its right, past
-/// the chip; it opens from the thread of the foot as the player opens.
+/// the position. A track without a duration fills the veils, without cursor and without drag. The chip ends at the end
+/// of the content. Without a track the wings are at their lowest, faded, with an empty chip; with LuxDSP out of reach
+/// the chip is dashed. The view reaches the edge of the screen at its right, past the chip, for the glow of the chip;
+/// it opens from the thread of the foot as the player opens.
 /// </summary>
 internal sealed class WingsView : ViewGroup
 {
-    #region Constants
-
-    /// <summary>
-    /// How far inside the end of the content the chip ends
-    /// </summary>
-    private const double TAIL = 46;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -75,7 +66,7 @@ internal sealed class WingsView : ViewGroup
     private readonly Paint _paint = new Paint(PaintFlags.AntiAlias);
 
     /// <summary>
-    /// The paint of the thread, of the cursor and of the light
+    /// The paint of the thread and of the cursor
     /// </summary>
     private readonly Paint _line;
 
@@ -136,7 +127,6 @@ internal sealed class WingsView : ViewGroup
 
         this.SetWillNotDraw(false);
         this.SetClipChildren(false);
-        LuxPaint.Glowing(this);
         this._line = LuxPaint.Thread(context, Palette.Text1);
 
         this._loading = new LoadingThreadView(context, Palette.Accent, Palette.Rule, glow: true) { Visibility = ViewStates.Gone };
@@ -273,7 +263,7 @@ internal sealed class WingsView : ViewGroup
         }
         if (live && this._track.Envelope is { } envelope)
         {
-            WingsGeometry wings = new WingsGeometry(this._content, this.Height / density, LuxChips.Hero, TAIL);
+            WingsGeometry wings = new WingsGeometry(this._content, this.Height / density, LuxChips.Hero, 0);
             float tallest = (float)(wings.TallestHalf * density);
             float gap = (float)(WingsGeometry.BarGap * density);
             Func<double, double> room = x => wings.TallestHalfAt(x / density) * density;
@@ -297,12 +287,6 @@ internal sealed class WingsView : ViewGroup
             canvas.DrawLine(cursor, inset, cursor, this.Height - inset, this._line);
         }
         canvas.Restore();
-
-        if (this._track.State == FootState.Playing && !this._track.Reconnecting)
-        {
-            this._line.StrokeWidth = context.Px(LuxShape.StrokeLight);
-            LuxPaint.DrawLight(canvas, context, this._line, mouth + (float)((LuxChips.Hero + WingsGeometry.LightGap) * density), this.Width, axis);
-        }
     }
 
     #endregion
@@ -318,7 +302,7 @@ internal sealed class WingsView : ViewGroup
     private void Outline(Context context, double height)
     {
         float density = context.Density();
-        WingsGeometry wings = new WingsGeometry(this._content, height, LuxChips.Hero, TAIL);
+        WingsGeometry wings = new WingsGeometry(this._content, height, LuxChips.Hero, 0);
         double axis = wings.Axis;
         double mouth = wings.Mouth;
         double funnel = wings.FunnelStart;
@@ -358,7 +342,7 @@ internal sealed class WingsView : ViewGroup
     #region Properties
 
     /// <summary>
-    /// The width of the content from the left of the view, in dp: the chip ends 46 dp inside its end
+    /// The width of the content from the left of the view, in dp: the chip ends at its end
     /// </summary>
     public double Content
     {
@@ -391,7 +375,7 @@ internal sealed class WingsView : ViewGroup
     /// <summary>
     /// Where the ribbons meet the chip, in dp from the left of the view
     /// </summary>
-    private double Mouth => this._content - TAIL - LuxChips.Hero;
+    private double Mouth => this._content - LuxChips.Hero;
 
     #endregion
 }
@@ -524,7 +508,8 @@ public sealed class Wings : NativeView
     }
 
     /// <summary>
-    /// The room past the end of the content up to the edge of the screen, in dp, which the wings take for the light
+    /// The room past the end of the content up to the edge of the screen, in dp, which the wings take for the glow of
+    /// the chip
     /// </summary>
     public double Reach
     {
