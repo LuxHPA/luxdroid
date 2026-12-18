@@ -5,6 +5,8 @@ using Android.Widget;
 using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
+using Path = Android.Graphics.Path;
+using Region = Android.Graphics.Region;
 
 namespace LuxDroid.Design;
 
@@ -32,7 +34,7 @@ internal sealed class FootView : ViewGroup
     private const double BASELINE_ABOVE_AXIS = 30;
 
     /// <summary>
-    /// The distance of the title and of the waveform from where the ribbon becomes the thread
+    /// The distance of the waveform from where the ribbon becomes the thread
     /// </summary>
     private const double TEXT_INSET = 6;
 
@@ -60,6 +62,11 @@ internal sealed class FootView : ViewGroup
     /// The distance of the artist from the title
     /// </summary>
     private const double ARTIST_GAP = 8;
+
+    /// <summary>
+    /// The share of the row the artist keeps when the title and the artist do not both fit
+    /// </summary>
+    private const double ARTIST_SHARE = 1.0 / 3;
 
     /// <summary>
     /// How far under the axis the track takes a touch
@@ -131,6 +138,16 @@ internal sealed class FootView : ViewGroup
     private LuxFrame _measures = LuxFrame.Phone;
 
     /// <summary>
+    /// The outline of the stem, in the pixels of the frame
+    /// </summary>
+    private Path _stem = new Path();
+
+    /// <summary>
+    /// The room of the bars of the system at the left, in dp
+    /// </summary>
+    private double _left;
+
+    /// <summary>
     /// Where the ribbon becomes the thread, in dp from the left edge
     /// </summary>
     private double _start;
@@ -193,14 +210,18 @@ internal sealed class FootView : ViewGroup
     #region Public methods
 
     /// <summary>
-    /// Takes the measures of the frame and where the ribbon becomes the thread
+    /// Takes the measures of the frame, the outline of the stem and where the ribbon becomes the thread
     /// </summary>
     /// <param name="measures">The measures of the frame</param>
+    /// <param name="stem">The outline of the stem, in the pixels of the frame</param>
+    /// <param name="left">The room of the bars of the system at the left, in dp</param>
     /// <param name="start">Where the ribbon becomes the thread, in dp from the left edge</param>
     /// <param name="right">The room of the bars of the system at the right, in dp</param>
-    public void Fit(LuxFrame measures, double start, double right)
+    public void Fit(LuxFrame measures, Path stem, double left, double start, double right)
     {
         this._measures = measures;
+        this._stem = stem;
+        this._left = left;
         this._start = start;
         this._right = right;
         this._chip.Side = measures.FootChip;
@@ -258,21 +279,37 @@ internal sealed class FootView : ViewGroup
         int chipLeft = this.ChipLeft(width);
         int chipBox = context.Px(this._measures.FootChip + 2 * ChipView.Reach(this._measures.FootChip));
         int chipCentre = chipLeft + context.Px(this._measures.FootChip) / 2;
-        int start = context.Px(this._start);
-        int rowLeft = context.Px(this._start + TEXT_INSET);
+        int rowRight = chipLeft - context.Px(TEXT_GAP);
+        int rowLeft = context.Px(this._left + this._measures.ContentLeft);
         int rowTop;
+        int rowWidth;
+        int artistMin;
+        int titleMax;
 
         this._chip.Measure(MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly));
         this._chip.Layout(chipCentre - chipBox / 2, axis - chipBox / 2, chipCentre + chipBox / 2, axis + chipBox / 2);
 
-        this._row.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, chipLeft - context.Px(TEXT_GAP) - rowLeft), MeasureSpecMode.Exactly),
-            MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
+        // The row starts at the content, or past the curve of the stem where the curve reaches its height, as far from
+        // the curve as the content is from the stem
+        this._row.Measure(MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified), MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
         rowTop = axis - context.Px(BASELINE_ABOVE_AXIS) - this._row.Baseline;
+        rowLeft = Math.Max(rowLeft, this.StemRight(rowTop, rowTop + this._row.MeasuredHeight)
+            + context.Px(this._measures.ContentLeft - this._measures.StemInset - this._measures.StemWidth));
+        rowWidth = Math.Max(0, rowRight - rowLeft);
+
+        // The title keeps its width, the artist takes the rest; where both do not fit, the artist keeps its share
+        artistMin = (int)Math.Min(Android.Text.Layout.GetDesiredWidth(this._artist.Text ?? string.Empty, this._artist.Paint) + this._artist.TotalPaddingLeft + this._artist.TotalPaddingRight,
+            rowWidth * ARTIST_SHARE);
+        titleMax = Math.Max(0, rowWidth - context.Px(ARTIST_GAP) - artistMin);
+        // A new most width lays the foot out again
+        if (this._title.MaxWidth != titleMax)
+            this._title.SetMaxWidth(titleMax);
+        this._row.Measure(MeasureSpec.MakeMeasureSpec(rowWidth, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
         this._row.Layout(rowLeft, rowTop, rowLeft + this._row.MeasuredWidth, rowTop + this._row.MeasuredHeight);
 
-        this._track.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, chipLeft - context.Px(THREAD_GAP) - start), MeasureSpecMode.Exactly),
+        this._track.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, chipLeft - context.Px(THREAD_GAP) - rowLeft), MeasureSpecMode.Exactly),
             MeasureSpec.MakeMeasureSpec(axis + context.Px(TOUCH_BELOW_AXIS), MeasureSpecMode.Exactly));
-        this._track.Layout(start, 0, start + this._track.MeasuredWidth, this._track.MeasuredHeight);
+        this._track.Layout(rowLeft, 0, rowLeft + this._track.MeasuredWidth, this._track.MeasuredHeight);
     }
 
     /// <inheritdoc />
@@ -319,6 +356,21 @@ internal sealed class FootView : ViewGroup
     private int ChipLeft(int width)
     {
         return width - this.Context!.Px(this._right + this._measures.ContentRight + CHIP_INSET + this._measures.FootChip);
+    }
+
+    /// <summary>
+    /// The rightmost pixel of the stem between two heights of the foot
+    /// </summary>
+    /// <param name="top">The top, in the pixels of the foot</param>
+    /// <param name="bottom">The bottom, in the pixels of the foot</param>
+    /// <returns>The right of the stem, in the pixels of the foot; 0 where the stem does not reach</returns>
+    private int StemRight(int top, int bottom)
+    {
+        using Region band = new Region(0, this.Top + top, this.Width, this.Top + bottom);
+        using Region stem = new Region();
+
+        stem.SetPath(this._stem, band);
+        return stem.IsEmpty ? 0 : stem.Bounds.Right;
     }
 
     /// <summary>

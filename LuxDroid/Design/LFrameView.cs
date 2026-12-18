@@ -254,7 +254,7 @@ internal sealed class LFrameView : ViewGroup
             Place(this._items[index], context, middle, first + index * pitch, LuxSizes.TouchMin, pitch);
         }
 
-        this._foot.Fit(frame, x0 + CURVE_REACH, this._edges.Bars.Right);
+        this._foot.Fit(frame, this._stem, this._edges.Bars.Left, x0 + CURVE_REACH, this._edges.Bars.Right);
         this._foot.Measure(MeasureSpec.MakeMeasureSpec(right - left, MeasureSpecMode.Exactly),
             MeasureSpec.MakeMeasureSpec(bottom - top - context.Px(axis - FootView.ABOVE_AXIS), MeasureSpecMode.Exactly));
         this._foot.Layout(0, context.Px(axis - FootView.ABOVE_AXIS), right - left, bottom - top);
