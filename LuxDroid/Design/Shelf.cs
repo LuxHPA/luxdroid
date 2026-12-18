@@ -394,8 +394,8 @@ public sealed class ShelfView : NativeView
     }
 
     /// <summary>
-    /// A media card: the cover, as wide as the card, then the title and the line under it. A tap and a long press do
-    /// what the card is given.
+    /// A media card: the cover, as wide as the card, then the title and the line under it, cut with «…» when they do not
+    /// fit. A tap and a long press do what the card is given.
     /// </summary>
     private sealed class MediaCardView : LinearLayout
     {
@@ -451,8 +451,8 @@ public sealed class ShelfView : NativeView
 
             this._cover = new CoverView(context, covers, LuxSizes.ShelfCoverTablet);
             this.AddView(this._cover);
-            this._title = context.Text(TITLE);
-            this._subtitle = context.Text(LuxType.Caption);
+            this._title = context.RowText(TITLE);
+            this._subtitle = context.RowText(LuxType.Caption);
             this._subtitle.SetTextColor(Natives.Native(Palette.Text2));
             this.AddView(this._title, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = context.Px(LuxSpace.Space8) });
             this.AddView(this._subtitle, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));

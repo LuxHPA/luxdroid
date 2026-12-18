@@ -10,7 +10,8 @@ namespace LuxDroid.Design;
 /// <summary>
 /// An album cell of a grid: the square cover as wide as the cell, the title under it, and under the title the artist in
 /// <c>type.secondary</c> with the format in <c>type.mono</c> at the end. The cell of the album that plays, and the chosen cell of a master, whose page stands in the
-/// detail, have a light 3 dp thick at the base of their cover. A tap and a long press do what the cell is given.
+/// detail, have a light 3 dp thick at the base of their cover. The title and the artist that do not fit scroll while the
+/// album plays, and are cut with «…» otherwise. A tap and a long press do what the cell is given.
 /// </summary>
 public sealed class AlbumCellView : LinearLayout
 {
@@ -102,8 +103,8 @@ public sealed class AlbumCellView : LinearLayout
 
         this._cover = new CoverView(context, covers, coverSide);
         this.AddView(this._cover, new LayoutParams(ViewGroup.LayoutParams.MatchParent, 0));
-        this._title = context.Text(TITLE);
-        this._artist = context.Text(LuxType.Secondary);
+        this._title = context.RowText(TITLE);
+        this._artist = context.RowText(LuxType.Secondary);
         this._format = context.Text(LuxType.Mono);
         this.AddView(this._title, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = context.Px(TITLE_GAP) });
         LinearLayout line = new LinearLayout(context) { Orientation = Orientation.Horizontal };
@@ -125,12 +126,13 @@ public sealed class AlbumCellView : LinearLayout
     /// <param name="format">The format; null for none</param>
     /// <param name="imageKey">The key of the cover; null for none</param>
     /// <param name="icon">The icon of the placeholder of the cover</param>
-    /// <param name="lit">The cell is lit: its album plays, or it is the chosen one of a master</param>
+    /// <param name="current">The album plays</param>
+    /// <param name="chosen">The cell is the chosen one of a master</param>
     /// <param name="tapped">What a tap does</param>
     /// <param name="longPressed">What a long press does; null for nothing</param>
-    public void Show(string title, string? artist, string? format, string? imageKey, LuxIcon icon, bool lit, Action tapped, Action? longPressed)
+    public void Show(string title, string? artist, string? format, string? imageKey, LuxIcon icon, bool current, bool chosen, Action tapped, Action? longPressed)
     {
-        this._lit = lit;
+        this._lit = current || chosen;
         this.Invalidate();
         this._tapped = tapped;
         this._longPressed = longPressed;
@@ -139,6 +141,8 @@ public sealed class AlbumCellView : LinearLayout
         this._artist.Text = artist;
         this._artist.Visibility = string.IsNullOrEmpty(artist) ? ViewStates.Invisible : ViewStates.Visible;
         this._artist.SetTextColor(Natives.Native(Palette.Text2));
+        this._title.Scrolls(current);
+        this._artist.Scrolls(current);
         this._format.Text = format;
         this._format.Visibility = string.IsNullOrEmpty(format) ? ViewStates.Gone : ViewStates.Visible;
         this._format.SetTextColor(Natives.Native(Palette.Text2));

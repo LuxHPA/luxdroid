@@ -9,8 +9,9 @@ namespace LuxDroid.Design;
 /// <see cref="PAUSE"/> milliseconds, scrolls at <see cref="SPEED"/> dp a second until its end reaches the end of the
 /// line, stands there for <see cref="PAUSE"/> milliseconds and starts again from its start. It moves the scroll of the
 /// line only, so it costs no layout. The line starts again from its start when its text changes; a text set again
-/// equal keeps the scroll where it is. A text that fits, a line cut otherwise and a line out of the window stand still.
-/// While a sheet or a dialog covers the window of the line, the line pauses where it is, and goes on once it closes.
+/// equal keeps the scroll where it is. A text that fits, a line cut otherwise and a line out of the window stand still,
+/// at their start. While a sheet or a dialog covers the window of the line, the line pauses where it is, and goes on
+/// once it closes.
 /// </summary>
 internal sealed class MarqueeScroll
 {
@@ -206,12 +207,16 @@ internal sealed class MarqueeScroll
     }
 
     /// <summary>
-    /// Stops the loop of the scroll
+    /// Stops the loop of the scroll, with the line back at its start
     /// </summary>
     private void Stop()
     {
-        this._loop?.Cancel();
+        if (this._loop is null)
+            return;
+
+        this._loop.Cancel();
         this._loop = null;
+        this._line.ScrollX = 0;
     }
 
     #endregion

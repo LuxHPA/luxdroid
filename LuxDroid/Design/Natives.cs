@@ -69,6 +69,23 @@ public static class Natives
     }
 
     /// <summary>
+    /// A line of text of a row of a list in the type token <paramref name="style"/>: cut with «…» when it does not fit,
+    /// it scrolls only while its row plays (see <see cref="Scrolls(Android.Widget.TextView, bool)"/>)
+    /// </summary>
+    /// <param name="context">The context of Android</param>
+    /// <param name="style">The type token</param>
+    /// <returns>The text</returns>
+    public static Android.Widget.TextView RowText(this Android.Content.Context context, LuxTypeStyle style)
+    {
+        Android.Widget.TextView text = new Android.Widget.TextView(context);
+
+        text.SetSingleLine(true);
+        text.Scrolls(false);
+        Typography.Apply(text, style);
+        return text;
+    }
+
+    /// <summary>
     /// Makes a line whose text does not fit scroll in a loop, as <see cref="MarqueeScroll"/> does; a text that fits
     /// stands still. With reduced motion the line is cut at the end
     /// </summary>
@@ -76,13 +93,18 @@ public static class Natives
     public static void Marquee(this Android.Widget.TextView text)
     {
         text.SetSingleLine(true);
-        if (!Android.Animation.ValueAnimator.AreAnimatorsEnabled())
-        {
-            text.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
-            return;
-        }
+        text.Scrolls(true);
+    }
 
-        text.Ellipsize = null;
+    /// <summary>
+    /// Makes a line of one line scroll when its text does not fit, as <see cref="Marquee(Android.Widget.TextView)"/>
+    /// does, or cuts it at the end with «…», back at its start
+    /// </summary>
+    /// <param name="text">The line</param>
+    /// <param name="scrolls">The line scrolls; with reduced motion it is cut all the same</param>
+    public static void Scrolls(this Android.Widget.TextView text, bool scrolls)
+    {
+        text.Ellipsize = scrolls && Android.Animation.ValueAnimator.AreAnimatorsEnabled() ? null : Android.Text.TextUtils.TruncateAt.End;
         MarqueeScroll.Follow(text);
     }
 

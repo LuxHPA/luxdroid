@@ -20,7 +20,8 @@ namespace LuxDroid.Design;
 /// played has its title in <c>type.body</c> and <c>text.2</c>. Given the time played, the row that plays shows it
 /// before its duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the window of the row shows.
 /// The chosen row of a master, whose page stands in the detail, has the thread of light alone. A heading shows only
-/// its label, 16 dp under the row before and 4 dp over the next. Texts stay on one line, and scroll when they do not fit.
+/// its label, 16 dp under the row before and 4 dp over the next. Texts stay on one line; the title and the subtitle that
+/// do not fit scroll while the row plays, and are cut with «…» otherwise.
 /// </summary>
 public sealed class MediaRowView : FrameLayout
 {
@@ -232,8 +233,8 @@ public sealed class MediaRowView : FrameLayout
         this._row.SetClipToPadding(false);
         this._row.AddView(this._lead, new LinearLayout.LayoutParams(context.Px(NUMBER_WIDTH), ViewGroup.LayoutParams.WrapContent) { MarginEnd = gap });
 
-        this._title = context.Text(LuxType.BodyStrong);
-        this._subtitle = context.Text(LuxType.Secondary);
+        this._title = context.RowText(LuxType.BodyStrong);
+        this._subtitle = context.RowText(LuxType.Secondary);
         this._subtitle.SetTextColor(Natives.Native(Palette.Text2));
         texts.AddView(this._title);
         texts.AddView(this._subtitle);
@@ -307,6 +308,8 @@ public sealed class MediaRowView : FrameLayout
         this._title.SetTextColor(Natives.Native(played ? Palette.Text2 : Palette.Text1));
         this._subtitle.Text = subtitle;
         this._subtitle.Visibility = string.IsNullOrEmpty(subtitle) ? ViewStates.Gone : ViewStates.Visible;
+        this._title.Scrolls(current);
+        this._subtitle.Scrolls(current);
         this._total = datum;
         this._elapsed = datum is null || !current ? null : elapsed;
         this.ShowDatum();

@@ -70,7 +70,7 @@ public sealed class AlbumCell : NativeView
             return;
 
         this._view.Show(
-            item.Title, item.Subtitle, item.Trailing, item.ImageKey, item.Icon ?? LuxIcons.Album, item.Chosen || item.Current, () => item.Open?.Invoke(),
+            item.Title, item.Subtitle, item.Trailing, item.ImageKey, item.Icon ?? LuxIcons.Album, item.Current, item.Chosen, () => item.Open?.Invoke(),
             item.Actions.Count > 0 ? () => item.ShowActions(this._images) : null);
     }
 
