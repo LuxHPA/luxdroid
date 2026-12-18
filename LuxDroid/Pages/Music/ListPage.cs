@@ -254,7 +254,7 @@ public sealed class ListPage : AppPage, IReloadable
         this._grid.Add(this._list, 0, 0);
         if (header is not null)
         {
-            this._header = new DetailHeaderView(this._images, this._status);
+            this._header = new DetailHeaderView(this._images, this._status, this.Header.Back);
             this._facts = header.Facts;
             this.ShowHeader(header);
             this._list.Header = this._header;

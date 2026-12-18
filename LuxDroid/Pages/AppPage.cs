@@ -9,8 +9,8 @@ namespace LuxDroid.Pages;
 /// A page of the app: a shell around its <see cref="PageContent"/>, the header and the body inside the margins of the
 /// frame, so a push or a pop draws and animates the whole page at once. The bar of NavigationPage stays hidden: it
 /// lives outside the pages, changes as soon as a page appears and does not take part in the animation. An inner page,
-/// in front, puts its way back at the top of the stem. A page without the header gives its body the whole room between
-/// the bars of the system, for the pages that draw their own frame.
+/// in front, puts its way back at the top of the stem, or before its title on a landscape phone. A page without the
+/// header gives its body the whole room between the bars of the system, for the pages that draw their own frame.
 /// On a landscape tablet a master page (a list of Library, a search, the settings) shows two panes: its own content
 /// and, at its right, the pages opened from it, the detail, one over the other as on the stack. The same page is the
 /// detail in the pane or a page of the stack: a turn of the screen moves it, with its content and its state, from one
@@ -108,6 +108,7 @@ public abstract class AppPage : ContentPage
         this._inner = inner;
         this._master = master;
         this._back = new FrameBack(texts["common.back"], this.GoBackAsync);
+        this.Header.Back = inner ? this._back : null;
         this.FitPanes();
     }
 

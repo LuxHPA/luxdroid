@@ -13,9 +13,10 @@ namespace LuxDroid.Design;
 /// <summary>
 /// The view of the L frame over the pages of an activity. The stem is the ribbon with the gradient <c>ribbon</c> at
 /// <c>stem.inset</c> from the left edge (past the bars of the system and the display cutout): its curved shoulder
-/// starts 12 under the status bar (8 on a landscape phone), the way back stands under the shoulder on inner pages, the
-/// destinations stand in the lower half, and at the bottom the ribbon bends to the right and thins into the thread of
-/// the <see cref="FootView"/>, whose axis lies 35 above the bottom bar of the system. The window keeps its size under
+/// starts 12 under the status bar (8 on a landscape phone), the way back stands under the shoulder on inner pages
+/// (before the title of the page on a landscape phone, where the stem has no room for it), the destinations stand in
+/// the lower half, and at the bottom the ribbon bends to the right and thins into the thread of the
+/// <see cref="FootView"/>, whose axis lies 35 above the bottom bar of the system. The window keeps its size under
 /// the keyboard, which covers the frame. Only the way back, the destinations, the track and the chip of the foot take a
 /// touch: anywhere else the touch reaches the page under the frame.
 /// </summary>
@@ -104,6 +105,11 @@ internal sealed class LFrameView : ViewGroup
     /// The way back, at the top of the stem
     /// </summary>
     private readonly Android.Widget.ImageButton _back;
+
+    /// <summary>
+    /// The class of the window the frame was laid out with
+    /// </summary>
+    private WindowClass _window = WindowClass.PhonePortrait;
 
     /// <summary>
     /// The destinations, in their order
@@ -234,6 +240,8 @@ internal sealed class LFrameView : ViewGroup
         int count = this._items.Count;
 
         this._edges = WindowEdges.Read(this) ?? this._edges;
+        this._window = window;
+        this.ShowBack();
         x0 = this._edges.Bars.Left + frame.StemInset;
         x1 = x0 + frame.StemWidth;
         middle = x0 + frame.StemWidth / 2;
@@ -245,9 +253,10 @@ internal sealed class LFrameView : ViewGroup
         this.Outline(context, shoulder, x0, x1, stemTop, axis);
         this._ribbon = LuxPaint.Ribbon(context.Px(stemTop), context.Px(axis + GRADIENT_BELOW));
 
-        // The way back keeps its place also on the first pages, so the destinations stay where they are on a push. On a
-        // short stem, as in landscape, the destinations go down into the curve as far as it holds their icons, and the
-        // way back goes up into the shoulder above them
+        // The way back keeps its place also on the first pages and on a landscape phone, where the page shows it, so the
+        // destinations stay where they are on a push and on a turn. On a short stem, as in landscape, the destinations
+        // go down into the curve as far as it holds their icons, and the place of the way back goes up into the
+        // shoulder above them
         backAt = railTop + BACK_BELOW_SHOULDER;
         first = stemTop + LAST_DESTINATION_AT * (axis - stemTop) - (count - 1) * pitch;
         first = Math.Min(first, railBottom - (count - 1) * pitch);
@@ -349,9 +358,21 @@ internal sealed class LFrameView : ViewGroup
         for (int index = 0; index < this._items.Count; index++)
             this._items[index].Selected = index == this._frame.Selected;
 
-        this._back.Visibility = back is null ? ViewStates.Gone : ViewStates.Visible;
+        this.ShowBack();
         this._back.ContentDescription = back?.Name;
         this._foot.Update();
+    }
+
+    /// <summary>
+    /// Shows the way back of the page in front on the stem, but on a landscape phone, where the page shows it before its
+    /// title
+    /// </summary>
+    private void ShowBack()
+    {
+        ViewStates visibility = this._frame.Back is null || this._window == WindowClass.PhoneLandscape ? ViewStates.Gone : ViewStates.Visible;
+
+        if (this._back.Visibility != visibility)
+            this._back.Visibility = visibility;
     }
 
     /// <summary>

@@ -21,9 +21,10 @@ public sealed record DetailFacts(IReadOnlyList<string> Facts, string? Format);
 /// and 220 on the tablet, with the data of the item in a column beside it, on its base line, in <c>type.label</c> and
 /// the format in <c>type.mono</c> <c>accent</c>; the tapered title in <c>type.display-md</c>, the subtitle in
 /// <c>type.secondary</c>, then the row of the actions: the action chip that plays with its text, and «…» at the end.
-/// Under it, the state of the reading of the list. In the detail pane of a <see cref="PaneHost"/> the cover is 176,
-/// and the title, the subtitle and the data in one <c>type.label</c> line apart with « · » stand beside it, on its
-/// base line. A new item replaces what it shows in place, so the page keeps its layout.
+/// Under it, the state of the reading of the list. On a landscape phone the way back of the page stands before the
+/// cover, its touch area on the start of the content and its icon on the top of the cover. In the detail pane of a
+/// <see cref="PaneHost"/> the cover is 176, and the title, the subtitle and the data in one <c>type.label</c> line
+/// apart with « · » stand beside it, on its base line. A new item replaces what it shows in place, so the page keeps its layout.
 /// </summary>
 public sealed class DetailHeaderView : VerticalStackLayout
 {
@@ -67,6 +68,16 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// The cover
     /// </summary>
     private readonly Cover _cover;
+
+    /// <summary>
+    /// The way back before the cover, on a landscape phone
+    /// </summary>
+    private readonly IconButton _back;
+
+    /// <summary>
+    /// The way back of the page; null for the first page of its stack
+    /// </summary>
+    private readonly FrameBack? _way;
 
     /// <summary>
     /// The title
@@ -128,9 +139,18 @@ public sealed class DetailHeaderView : VerticalStackLayout
     /// </summary>
     /// <param name="covers">Where the covers come from</param>
     /// <param name="status">The state of the reading of the list, under the actions</param>
-    public DetailHeaderView(ICoverSource covers, Microsoft.Maui.Controls.View status)
+    /// <param name="back">The way back of the page, which shows before the cover on a landscape phone; null for the
+    /// first page of its stack</param>
+    public DetailHeaderView(ICoverSource covers, Microsoft.Maui.Controls.View status, FrameBack? back)
     {
         this._metrics = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>();
+        this._way = back;
+        this._back = new IconButton(LuxIcons.Back, back?.Name ?? string.Empty, () => _ = back?.Go())
+        {
+            VerticalOptions = LayoutOptions.Start,
+            Margin = new Thickness(0, BLOCK_GAP - PageHeader.REACH, 0, 0),
+            IsVisible = false,
+        };
         this._cover = new Cover(covers, LuxSizes.DetailCoverTablet) { HorizontalOptions = LayoutOptions.Start, Margin = new Thickness(0, BLOCK_GAP, 0, 0) };
         this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._subtitle.LineBreakMode = LineBreakMode.TailTruncation;
@@ -143,9 +163,10 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this._titles.Add(this._title);
         this._titles.Add(this._subtitle);
         this._titles.Add(this._factsLine);
-        this._top.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)];
-        this._top.Add(this._cover);
-        this._top.Add(this._factsColumn, 1, 0);
+        this._top.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)];
+        this._top.Add(this._back);
+        this._top.Add(this._cover, 1, 0);
+        this._top.Add(this._factsColumn, 2, 0);
         this._top.Add(this._titles);
         this.Add(this._top);
         this.Add(this._actions);
@@ -207,29 +228,32 @@ public sealed class DetailHeaderView : VerticalStackLayout
     #region Private methods
 
     /// <summary>
-    /// Gives the cover the side of the window class in use, or of the detail pane, and sets the title under the cover
-    /// or beside it
+    /// Gives the cover the side of the window class in use, or of the detail pane, sets the title under the cover or
+    /// beside it, and shows the way back before the cover on a landscape phone
     /// </summary>
     private void FitCover()
     {
         Element? parent = this.Parent;
         bool beside;
+        bool back;
         double side;
 
         while (parent is not null and not PageContent)
             parent = parent.Parent;
         beside = parent is PageContent { Pane: PanePart.Detail };
         side = beside ? PANE_COVER : this._metrics.IsTablet ? LuxSizes.DetailCoverTablet : LuxSizes.DetailCover;
+        back = this._way is not null && !beside && this._metrics.Class == WindowClass.PhoneLandscape;
 
-        if (this._cover.WidthRequest == side && this._beside == beside && this._top.RowDefinitions.Count > 0)
+        if (this._cover.WidthRequest == side && this._beside == beside && this._back.IsVisible == back && this._top.RowDefinitions.Count > 0)
             return;
         this._beside = beside;
+        this._back.IsVisible = back;
         this._cover.WidthRequest = side;
         this._cover.HeightRequest = side;
         this._top.RowDefinitions = beside ? [new RowDefinition(GridLength.Auto)] : [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
         // Under the cover the titles take the whole width
-        Grid.SetColumn(this._titles, beside ? 1 : 0);
-        Grid.SetColumnSpan(this._titles, beside ? 1 : 2);
+        Grid.SetColumn(this._titles, beside ? 2 : 0);
+        Grid.SetColumnSpan(this._titles, beside ? 1 : 3);
         Grid.SetRow(this._titles, beside ? 0 : 1);
         this._factsColumn.IsVisible = this._facts && !beside;
         this._factsLine.IsVisible = this._facts && beside;
