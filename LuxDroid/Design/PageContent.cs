@@ -64,6 +64,11 @@ public sealed class PageContent : Grid
     private View? _body;
 
     /// <summary>
+    /// The view that scrolls the body, once the content follows it
+    /// </summary>
+    private View? _scroller;
+
+    /// <summary>
     /// The margins of the frame at the sides of the content
     /// </summary>
     private Thickness _sides;
@@ -120,6 +125,7 @@ public sealed class PageContent : Grid
     /// <param name="scroll">The view that scrolls the body</param>
     public void Follow(ScrollView scroll)
     {
+        this._scroller = scroll;
         scroll.Scrolled += (_, scrolled) => this.Scrolled(scrolled.ScrollY);
     }
 
@@ -129,6 +135,7 @@ public sealed class PageContent : Grid
     /// <param name="list">The list that scrolls the body</param>
     public void Follow(ItemsView list)
     {
+        this._scroller = list;
         // The offset of MAUI adds up the moves of the list and misses its jumps, as those of the letter index: the one of
         // Android follows both
         list.Scrolled += (_, _) =>
@@ -287,6 +294,27 @@ public sealed class PageContent : Grid
     private Thickness BodyMargin
     {
         get { return this._bodyToEdge ? new Thickness(this._sides.Left, 0, 0, 0) : this._sides; }
+    }
+
+    /// <summary>
+    /// The view of Android that scrolls the body; null before the content follows one and before its handler
+    /// </summary>
+    internal Android.Views.View? PlatformScroller
+    {
+        get { return this._scroller?.Handler?.PlatformView as Android.Views.View; }
+    }
+
+    /// <summary>
+    /// A finger drags the view that scrolls the body: a scroll view takes every vertical drag over it, a list tells its
+    /// drag from the jumps of the letter index and from the rows a finger moves
+    /// </summary>
+    internal bool ScrollerDragged
+    {
+        get
+        {
+            return this._scroller is not ItemsView list
+                || (list.Handler?.PlatformView as AndroidX.RecyclerView.Widget.RecyclerView)?.ScrollState == AndroidX.RecyclerView.Widget.RecyclerView.ScrollStateDragging;
+        }
     }
 
     /// <summary>

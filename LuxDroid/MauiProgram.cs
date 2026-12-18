@@ -32,6 +32,7 @@ public static class MauiProgram
         builder.ConfigureMauiHandlers(handlers =>
         {
             handlers.AddHandler<NativeView, NativeViewHandler>();
+            handlers.AddHandler<PageContent, PageContentHandler>();
         });
         LuxHandlers.Register();
         builder.ConfigureLifecycleEvents(events => events.AddAndroid(android => android.OnActivityResult(
