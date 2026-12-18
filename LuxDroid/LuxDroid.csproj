@@ -120,6 +120,11 @@
     <LuxDesignResourcesDirectory>$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory), $(BaseIntermediateOutputPath), luxdesign))</LuxDesignResourcesDirectory>
   </PropertyGroup>
 
+  <!-- The Android developer verification snippet, at the root of the assets. -->
+  <ItemGroup>
+    <AndroidAsset Include="Platforms\Android\Assets\adi-registration.properties" LogicalName="adi-registration.properties" />
+  </ItemGroup>
+
   <!-- The fonts of the design library, with their license and the one of the Lucide icons next to them. -->
   <ItemGroup>
     <MauiFont Include="$(LuxDesignDirectory)Fonts\*.ttf" />
