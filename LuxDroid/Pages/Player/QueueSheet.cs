@@ -151,7 +151,7 @@ public sealed class QueueSheet : Grid
         this._logger = services.GetRequiredService<ILogger<QueueSheet>>();
         editable = this._server.Info?.EditableQueue == true;
         this._title = new SheetTitle(this._texts["player.queueTitle"],
-            editable ? (LuxIcons.Delete, this._texts["player.clear"], () => _ = this.ClearAsync()) : null);
+            editable ? (LuxIcons.Delete, this._texts["player.clear"], true, () => _ = this.ClearAsync()) : null);
         this._empty = new ListStatus(this._texts["common.retry"], () => _ = this.LoadAsync(0)) { Loading = false };
 
         this._save = new Button(this._texts["player.saveQueue"]) { Ghost = true, Small = true };

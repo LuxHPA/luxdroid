@@ -159,8 +159,8 @@ public static class Sheet
 
 /// <summary>
 /// The title of a sheet: tapered in <c>type.display-sm</c>, with an optional summary in <c>type.secondary</c> after it
-/// on its line, an optional icon button at the top right of the row, whose icon lines up with the end of the content,
-/// and 12 dp under it before the content
+/// on its line, an optional icon button at the top right of the row, whose icon lines up with the end of the content
+/// and is in <c>error</c> when it destroys something, and 12 dp under it before the content
 /// </summary>
 public sealed class SheetTitle : NativeView
 {
@@ -196,9 +196,10 @@ public sealed class SheetTitle : NativeView
     private TextView? _summaryText;
 
     /// <summary>
-    /// The icon button at the top right of the row: its icon, its name and what a tap does; null for none
+    /// The icon button at the top right of the row: its icon, its name, whether it destroys something and what a tap
+    /// does; null for none
     /// </summary>
-    private readonly (LuxIcon Icon, string Name, Action Tapped)? _action;
+    private readonly (LuxIcon Icon, string Name, bool Destructive, Action Tapped)? _action;
 
     /// <summary>
     /// The icon button takes taps
@@ -219,10 +220,10 @@ public sealed class SheetTitle : NativeView
     /// </summary>
     /// <param name="title">The title</param>
     /// <param name="action">
-    /// The icon button at the top right of the row, as the bin of the queue: its icon, its name and what a tap does;
-    /// null for none
+    /// The icon button at the top right of the row, as the bin of the queue: its icon, its name, whether it destroys
+    /// something, its icon then in <c>error</c>, and what a tap does; null for none
     /// </param>
-    public SheetTitle(string title, (LuxIcon Icon, string Name, Action Tapped)? action = null)
+    public SheetTitle(string title, (LuxIcon Icon, string Name, bool Destructive, Action Tapped)? action = null)
     {
         this._title = title;
         this._action = action;
@@ -252,6 +253,8 @@ public sealed class SheetTitle : NativeView
             this._actionButton = android.IconButton(action.Icon, action.Name, action.Tapped);
             this._actionButton.SetPadding(this._actionButton.PaddingLeft + android.Px(PageHeader.REACH), this._actionButton.PaddingTop, 0,
                 this._actionButton.PaddingBottom);
+            if (action.Destructive)
+                this._actionButton.Show(action.Icon, Palette.Error);
             row.AddView(this._actionButton, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin))
             {
                 Gravity = GravityFlags.Top,
