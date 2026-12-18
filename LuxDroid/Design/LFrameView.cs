@@ -135,6 +135,11 @@ internal sealed class LFrameView : ViewGroup
     /// </summary>
     private WindowCover _edges = new WindowCover(new Thickness(), 0);
 
+    /// <summary>
+    /// The height of the window the frame was measured with, in pixels
+    /// </summary>
+    private int _windowHeight;
+
     #endregion
 
     #region Constructor
@@ -199,8 +204,10 @@ internal sealed class LFrameView : ViewGroup
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
     {
         int width = MeasureSpec.GetSize(widthMeasureSpec);
-        int height = Math.Max(MeasureSpec.GetSize(heightMeasureSpec), this.RootView!.Height);
+        int height;
 
+        this._windowHeight = this.RootView!.Height;
+        height = Math.Max(MeasureSpec.GetSize(heightMeasureSpec), this._windowHeight);
         this.SetMeasuredDimension(width, height);
     }
 
@@ -348,8 +355,9 @@ internal sealed class LFrameView : ViewGroup
     }
 
     /// <summary>
-    /// Lays the frame out again when the bars of the system or the keyboard moved, as after a turn of the screen or a
-    /// change of the navigation of the system
+    /// Lays the frame out again when the bars of the system or the keyboard moved, as after a change of the navigation
+    /// of the system, or when the window has a new height: on a turn of the screen the frame is measured before the
+    /// window takes its new size
     /// </summary>
     /// <param name="sender">The observer of the layout</param>
     /// <param name="args">The arguments of the event</param>
@@ -357,7 +365,7 @@ internal sealed class LFrameView : ViewGroup
     {
         WindowCover? edges = WindowEdges.Read(this);
 
-        if (edges is not null && edges != this._edges)
+        if ((edges is not null && edges != this._edges) || this.RootView!.Height != this._windowHeight)
             this.RequestLayout();
     }
 
