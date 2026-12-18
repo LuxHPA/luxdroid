@@ -80,6 +80,7 @@ public sealed class WindowMetrics
     {
         WindowClass measured = WindowClasses.ForApp(width, height);
 
+        this.Width = width;
         if (measured == this.Class)
             return;
 
@@ -96,6 +97,11 @@ public sealed class WindowMetrics
     /// The class of the window
     /// </summary>
     public WindowClass Class { get; private set; } = WindowClass.PhonePortrait;
+
+    /// <summary>
+    /// The width of the window, in dp
+    /// </summary>
+    public double Width { get; private set; }
 
     /// <summary>
     /// The window is a tablet, upright or sideways

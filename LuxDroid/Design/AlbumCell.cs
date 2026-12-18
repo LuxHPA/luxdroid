@@ -202,7 +202,7 @@ public sealed class CellGrid : GridItemsLayout
     private const int TABLET_PORTRAIT_COLUMNS = 4;
 
     /// <summary>
-    /// The width from which a portrait tablet has one column more
+    /// The width of the window from which a portrait tablet has one column more
     /// </summary>
     private const double TABLET_PORTRAIT_WIDE = 720;
 
@@ -244,7 +244,7 @@ public sealed class CellGrid : GridItemsLayout
         {
             WindowClass.PhonePortrait => PHONE_PORTRAIT_COLUMNS,
             WindowClass.PhoneLandscape => PHONE_LANDSCAPE_COLUMNS,
-            WindowClass.TabletPortrait => TABLET_PORTRAIT_COLUMNS + (width >= TABLET_PORTRAIT_WIDE ? 1 : 0),
+            WindowClass.TabletPortrait => TABLET_PORTRAIT_COLUMNS + (this._metrics.Width >= TABLET_PORTRAIT_WIDE ? 1 : 0),
             _ => Math.Max(1, (int)((width + gap) / (LuxSizes.GridCellMinTablet + gap))),
         };
 
