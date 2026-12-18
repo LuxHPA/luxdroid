@@ -204,7 +204,7 @@ public sealed class ListStatus : NativeView
         this._empty.Visibility = this._message is null ? ViewStates.Gone : ViewStates.Visible;
         this._chip!.State = this._failed ? ChipState.Dead : ChipState.Idle;
         if (this._title is TaperTitleView title)
-            title.Text = this._message ?? string.Empty;
+            title.Title = this._message ?? string.Empty;
         else
             ((TextView)this._title!).Text = this._message;
         this._title.Visibility = string.IsNullOrEmpty(this._message) ? ViewStates.Gone : ViewStates.Visible;

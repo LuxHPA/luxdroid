@@ -12,17 +12,12 @@ namespace LuxDroid.Design;
 /// The tapered title: one line in <c>text.1</c> where every letter has its own weight, from 720 on the first to 160 on
 /// the last, spaces included, as the ribbon thins into the thread. A letter is a grapheme, so accents and emoji stay
 /// whole. The title takes the largest step that fits its width, from the one it is given down to
-/// <c>type.display-sm</c>; past that it is cut with an ellipsis that takes the last weight. Its accessible name is the
-/// whole text.
+/// <c>type.display-sm</c>; past that it scrolls as any line that does not fit (see
+/// <see cref="Natives.Marquee(Android.Widget.TextView)"/>).
 /// </summary>
-public sealed class TaperTitleView : Android.Views.View
+public sealed class TaperTitleView : Android.Widget.TextView
 {
     #region Constants
-
-    /// <summary>
-    /// The ellipsis of a title cut
-    /// </summary>
-    private const string ELLIPSIS = "…";
 
     /// <summary>
     /// The step the weights are rounded to, so that the typefaces built stay few
@@ -34,14 +29,9 @@ public sealed class TaperTitleView : Android.Views.View
     #region Class fields
 
     /// <summary>
-    /// The paint of the text
+    /// The paint the steps are measured with
     /// </summary>
     private readonly TextPaint _paint = new TextPaint(Android.Graphics.PaintFlags.AntiAlias);
-
-    /// <summary>
-    /// The letters of the title
-    /// </summary>
-    private List<string> _letters = new List<string>();
 
     /// <summary>
     /// The largest step the title takes
@@ -49,29 +39,14 @@ public sealed class TaperTitleView : Android.Views.View
     private LuxTypeStyle _largest;
 
     /// <summary>
-    /// The line laid out, once measured
+    /// The step the title is in
     /// </summary>
-    private StaticLayout? _line;
-
-    /// <summary>
-    /// The step the line was laid out in
-    /// </summary>
-    private LuxTypeStyle _step;
-
-    /// <summary>
-    /// The width the line was laid out for, and the largest step it was laid out from
-    /// </summary>
-    private (int Width, LuxTypeStyle Largest)? _laidOut;
+    private LuxTypeStyle? _step;
 
     /// <summary>
     /// The most lines the title takes
     /// </summary>
     private int _lines = 1;
-
-    /// <summary>
-    /// The colour of the title
-    /// </summary>
-    private ThemeColor _color = Palette.Text1;
 
     #endregion
 
@@ -86,9 +61,12 @@ public sealed class TaperTitleView : Android.Views.View
         : base(context)
     {
         this._largest = largest;
-        this._step = largest;
         this._paint.FontFeatureSettings = Typography.TABULAR_FIGURES;
-        this.ImportantForAccessibility = Android.Views.ImportantForAccessibility.Yes;
+        this.FontFeatureSettings = Typography.TABULAR_FIGURES;
+        this.SetIncludeFontPadding(false);
+        this.SetTextColor(Natives.Native(Palette.Text1));
+        this.Marquee();
+        this.Take(largest);
     }
 
     #endregion
@@ -99,26 +77,22 @@ public sealed class TaperTitleView : Android.Views.View
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
     {
         Android.Views.MeasureSpecMode mode = MeasureSpec.GetMode(widthMeasureSpec);
-        int available = mode == Android.Views.MeasureSpecMode.Unspecified ? int.MaxValue : MeasureSpec.GetSize(widthMeasureSpec);
-        LuxTypeStyle step = this.Lay(available);
-        int width = mode == Android.Views.MeasureSpecMode.Exactly ? available : Math.Min(available, this._line!.Width);
+        int available = MeasureSpec.GetSize(widthMeasureSpec) - this.PaddingLeft - this.PaddingRight;
+        LuxTypeStyle step = this._largest;
 
-        this.SetMeasuredDimension(width, this.Sp(step.LineHeight) * this._line!.LineCount);
-    }
-
-    /// <inheritdoc />
-    protected override void OnDraw(Android.Graphics.Canvas canvas)
-    {
-        base.OnDraw(canvas);
-        if (this._line is null)
-            return;
-
-        this._paint.Color = Natives.Native(this._color);
-        canvas.Save();
-        // The lines stand in the middle of the line height of their step
-        canvas.Translate(0, (this.Height - this._line.Height) / 2f);
-        this._line.Draw(canvas);
-        canvas.Restore();
+        if (this._lines == 1 && mode != Android.Views.MeasureSpecMode.Unspecified)
+        {
+            foreach (LuxTypeStyle candidate in TaperWeights.Steps.SkipWhile(candidate => candidate != this._largest))
+            {
+                step = candidate;
+                this._paint.TextSize = this.Sp(candidate.Size);
+                this._paint.LetterSpacing = (float)candidate.TrackingEm;
+                if (Android.Text.Layout.GetDesiredWidth(this.TextFormatted, this._paint) <= available)
+                    break;
+            }
+        }
+        this.Take(step);
+        base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
     #endregion
@@ -126,61 +100,18 @@ public sealed class TaperTitleView : Android.Views.View
     #region Private methods
 
     /// <summary>
-    /// Lays the title out in <paramref name="available"/>: the largest step that fits, otherwise the smallest one cut
-    /// with the ellipsis, the letters thinning down to it
+    /// Sets the title in <paramref name="step"/>, unless it is in it already
     /// </summary>
-    /// <param name="available">The width at hand, in pixels</param>
-    /// <returns>The step taken</returns>
-    private LuxTypeStyle Lay(int available)
+    /// <param name="step">The step</param>
+    private void Take(LuxTypeStyle step)
     {
-        SpannableStringBuilder text = Tapered(this._letters);
-        int width = 0;
+        if (step == this._step)
+            return;
 
-        if (this._laidOut == (available, this._largest))
-            return this._step;
-
-        if (this._lines > 1)
-        {
-            // More lines keep the largest step; the taper runs across them as one text
-            this._step = this._largest;
-            this._paint.TextSize = this.Sp(this._largest.Size);
-            this._paint.LetterSpacing = (float)this._largest.TrackingEm;
-            width = (int)Math.Ceiling(Android.Text.Layout.GetDesiredWidth(text, this._paint));
-            this._line = StaticLayout.Builder.Obtain(text, 0, text.Length(), this._paint, Math.Max(1, Math.Min(width, available)))!
-                .SetIncludePad(false)!
-                .SetMaxLines(this._lines)!
-                .SetEllipsize(TextUtils.TruncateAt.End)!
-                .SetLineSpacing(this.Sp(this._largest.LineHeight) - this._paint.FontSpacing, 1)!
-                .Build();
-            this._laidOut = (available, this._largest);
-            return this._step;
-        }
-        foreach (LuxTypeStyle step in TaperWeights.Steps.SkipWhile(step => step != this._largest))
-        {
-            this._step = step;
-            this._paint.TextSize = this.Sp(step.Size);
-            this._paint.LetterSpacing = (float)step.TrackingEm;
-            width = (int)Math.Ceiling(Android.Text.Layout.GetDesiredWidth(text, this._paint));
-            if (width <= available)
-                break;
-        }
-        for (int count = this._letters.Count - 1; width > available && count > 0; count--)
-        {
-            List<string> kept = this._letters.Take(count).ToList();
-
-            while (kept.Count > 1 && string.IsNullOrWhiteSpace(kept[^1]))
-                kept.RemoveAt(kept.Count - 1);
-            kept.Add(ELLIPSIS);
-            text = Tapered(kept);
-            width = (int)Math.Ceiling(Android.Text.Layout.GetDesiredWidth(text, this._paint));
-        }
-
-        this._line = StaticLayout.Builder.Obtain(text, 0, text.Length(), this._paint, Math.Max(1, Math.Min(width, available)))!
-            .SetIncludePad(false)!
-            .SetMaxLines(1)!
-            .Build();
-        this._laidOut = (available, this._largest);
-        return this._step;
+        this._step = step;
+        this.SetTextSize(Android.Util.ComplexUnitType.Px, this.Sp(step.Size));
+        this.LetterSpacing = (float)step.TrackingEm;
+        AndroidX.Core.Widget.TextViewCompat.SetLineHeight(this, this.Sp(step.LineHeight));
     }
 
     /// <summary>
@@ -220,19 +151,16 @@ public sealed class TaperTitleView : Android.Views.View
     /// <summary>
     /// The text of the title
     /// </summary>
-    public string Text
+    public string Title
     {
         set
         {
             TextElementEnumerator graphemes = StringInfo.GetTextElementEnumerator(value);
+            List<string> letters = new List<string>();
 
-            this._letters = new List<string>();
             while (graphemes.MoveNext())
-                this._letters.Add(graphemes.GetTextElement());
-            this.ContentDescription = value;
-            this._laidOut = null;
-            this.RequestLayout();
-            this.Invalidate();
+                letters.Add(graphemes.GetTextElement());
+            this.TextFormatted = Tapered(letters);
         }
     }
 
@@ -246,9 +174,7 @@ public sealed class TaperTitleView : Android.Views.View
             if (value == this._largest)
                 return;
             this._largest = value;
-            this._laidOut = null;
             this.RequestLayout();
-            this.Invalidate();
         }
     }
 
@@ -260,8 +186,19 @@ public sealed class TaperTitleView : Android.Views.View
     {
         set
         {
+            if (value == this._lines)
+                return;
             this._lines = value;
-            this._laidOut = null;
+            if (value == 1)
+            {
+                this.Marquee();
+            }
+            else
+            {
+                this.SetSingleLine(false);
+                this.SetMaxLines(value);
+                this.Ellipsize = TextUtils.TruncateAt.End;
+            }
             this.RequestLayout();
         }
     }
@@ -273,8 +210,7 @@ public sealed class TaperTitleView : Android.Views.View
     {
         set
         {
-            this._color = value;
-            this.Invalidate();
+            this.SetTextColor(Natives.Native(value));
         }
     }
 
@@ -320,7 +256,7 @@ public sealed class TaperTitle : NativeView
     /// <inheritdoc />
     protected internal override Android.Views.View Build(IMauiContext context)
     {
-        this._view = new TaperTitleView(context.Context!, this._largest) { Text = this._text, Lines = this._lines, Color = this._color };
+        this._view = new TaperTitleView(context.Context!, this._largest) { Title = this._text, Lines = this._lines, Color = this._color };
         return this._view;
     }
 
@@ -338,7 +274,7 @@ public sealed class TaperTitle : NativeView
             this._text = value;
             if (this._view is null)
                 return;
-            this._view.Text = value;
+            this._view.Title = value;
             this.InvalidateMeasure();
         }
     }

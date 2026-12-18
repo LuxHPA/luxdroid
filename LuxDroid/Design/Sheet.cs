@@ -215,7 +215,7 @@ public sealed class SheetTitle : NativeView
     {
         Android.Content.Context android = context.Context!;
         WideLayout row = new WideLayout(android);
-        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Text = this._title, Lines = this._lines };
+        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Title = this._title, Lines = this._lines };
 
         row.SetGravity(GravityFlags.Bottom);
         row.SetPadding(0, 0, 0, android.Px(LuxSpace.Space12));

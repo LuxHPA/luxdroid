@@ -65,7 +65,7 @@ public abstract class Dialog : Android.App.Dialog
         LinearLayout actions = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         GradientDrawable face = new GradientDrawable();
         Button dismiss = new Button(cancel) { Ghost = true };
-        TaperTitleView heading = new TaperTitleView(context, LuxType.DisplaySm) { Text = title };
+        TaperTitleView heading = new TaperTitleView(context, LuxType.DisplaySm) { Title = title };
         int padding = context.Px(LuxSpace.Space24);
         int ring = context.Px(Button.RING_ROOM);
         Android.Graphics.Color scrimColor = Natives.Native(Palette.Scrim);

@@ -199,7 +199,7 @@ public sealed class ActionSheet : NativeView
         LinearLayout head = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         LinearLayout texts = new LinearLayout(android) { Orientation = Orientation.Vertical };
         CoverView cover = new CoverView(android, this._covers, COVER) { Person = this._head.Person };
-        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Text = this._head.Title };
+        TaperTitleView title = new TaperTitleView(android, LuxType.DisplaySm) { Title = this._head.Title };
         TextView subtitle = android.Text(LuxType.Secondary);
         int start = 0;
 
