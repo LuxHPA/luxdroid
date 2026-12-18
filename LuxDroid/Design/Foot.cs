@@ -225,8 +225,12 @@ internal sealed class FootView : ViewGroup
 
         this._shown = shown;
         this._row.Visibility = track ? ViewStates.Visible : ViewStates.Invisible;
-        this._title.Text = shown.Title;
-        this._artist.Text = shown.Artist;
+        // The position moves on twice a second: a text set again lays the row out again, and its line shows its start
+        // for a frame
+        if (this._title.Text != (shown.Title ?? string.Empty))
+            this._title.Text = shown.Title;
+        if (this._artist.Text != (shown.Artist ?? string.Empty))
+            this._artist.Text = shown.Artist;
         this._track.Visibility = track ? ViewStates.Visible : ViewStates.Gone;
         this._track.ContentDescription = track ? $"{shown.Title}, {shown.Artist}" : null;
 
