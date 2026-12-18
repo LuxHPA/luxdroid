@@ -260,7 +260,7 @@ public sealed class PlayerLayout : Grid
 
         this._parts = parts;
         this._serverless = serverless;
-        this._title = new TaperTitle { Largest = serverless ? LuxType.DisplaySm : LuxType.DisplayMd, Lines = serverless ? 2 : 1 };
+        this._title = new TaperTitle { Largest = serverless ? LuxType.DisplaySm : LuxType.DisplayMd };
         this._album.Themed(Label.TextColorProperty, Palette.Text2);
         this._artist.Themed(Label.TextColorProperty, Palette.Text2);
         this._message.Themed(Label.TextColorProperty, Palette.Text1);
@@ -541,6 +541,7 @@ public sealed class PlayerLayout : Grid
         // Beside the cover the cause follows the wings at the distance between the groups of the player
         this._heading.Margin = new Thickness(0, this._dead ? this._wide == true ? WIDE_GROUP_GAP : DEAD_TITLE_ABOVE : 0, 0, 0);
         this._title.Largest = this._dead ? LuxType.DisplayMd : LuxType.DisplaySm;
+        this._title.Lines = this._dead ? 2 : 1;
         if (this._wide == true)
         {
             Grid.SetColumn(holder, this._dead ? 0 : 1);

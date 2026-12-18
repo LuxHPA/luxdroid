@@ -367,7 +367,16 @@ public sealed class TaperTitle : NativeView
     /// </summary>
     public int Lines
     {
-        init { this._lines = value; }
+        set
+        {
+            if (value == this._lines)
+                return;
+            this._lines = value;
+            if (this._view is null)
+                return;
+            this._view.Lines = value;
+            this.InvalidateMeasure();
+        }
     }
 
     /// <summary>
