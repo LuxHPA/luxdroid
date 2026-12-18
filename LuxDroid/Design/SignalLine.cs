@@ -17,7 +17,7 @@ public sealed record SignalOutput(string? Format, string? Device);
 /// at the start, the indicator of the signal path after a dot of <c>warning</c> while LuxDSP is coming back, and the
 /// format at the output and the device that plays in <c>accent</c> at the end; without the output the indicator stands
 /// at the end. The parts keep a gap between them; when they do not fit, the format at the output gives way first, then
-/// the name of the device, cut with an ellipsis, as the device is what tells where the music goes.
+/// the name of the device, which scrolls, as the device is what tells where the music goes.
 /// It is the way to the signal path: a tap anywhere on it opens it. As a tag, without the times, it carries the state
 /// of the player in <c>type.caption</c> at the start.
 /// </summary>
@@ -270,7 +270,7 @@ public sealed class SignalLine : NativeView
 
     /// <summary>
     /// The row of the line: the times and the indicator keep their width, and the output takes what they leave of the
-    /// row: the format gives way first, then the device, cut with an ellipsis
+    /// row: the format gives way first, then the device, which scrolls
     /// </summary>
     private sealed class LineRow : WideLayout
     {

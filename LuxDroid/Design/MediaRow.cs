@@ -20,7 +20,7 @@ namespace LuxDroid.Design;
 /// played has its title in <c>type.body</c> and <c>text.2</c>. Given the time played, the row that plays shows it
 /// before its duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the window of the row shows.
 /// The chosen row of a master, whose page stands in the detail, has the thread of light alone. A heading shows only
-/// its label, 16 dp under the row before and 4 dp over the next. Texts stay on one line, cut at the end.
+/// its label, 16 dp under the row before and 4 dp over the next. Texts stay on one line, and scroll when they do not fit.
 /// </summary>
 public sealed class MediaRowView : FrameLayout
 {
