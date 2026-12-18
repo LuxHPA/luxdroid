@@ -262,15 +262,17 @@ public sealed class ListPage : AppPage, IReloadable
         else
         {
             this._grid.Add(this._status, 0, 0);
-            // The cells stand apart from the title, and scroll up under it
-            if (albums)
+        }
+        // The cells stand apart from the title, and scroll up under it; under a heading they stand a row gap from it
+        if (this._list.ItemsLayout is CellGrid cellGrid)
+        {
+            double? top = header is null ? GRID_TOP : null;
+
+            this._list.HandlerChanged += (_, _) =>
             {
-                this._list.HandlerChanged += (_, _) =>
-                {
-                    if (this._list.Handler?.PlatformView is RecyclerView cells)
-                        cells.AddItemDecoration(new FirstRowGap(cells.Context!.Px(GRID_TOP)));
-                };
-            }
+                if (this._list.Handler?.PlatformView is RecyclerView cells)
+                    cellGrid.Space(cells, top);
+            };
         }
         this._grid.Add(this._paging, 0, 0);
         this.Body = this._grid;
@@ -836,52 +838,6 @@ public sealed class ListPage : AppPage, IReloadable
             this._logger.LogWarning(error, "The letters of the list could not be read");
             return null;
         }
-    }
-
-    #endregion
-
-    #region Nested classes
-
-    /// <summary>
-    /// The room above the first row of a grid: the list of Android keeps a padding of its own for the gaps between its
-    /// cells, so the room comes with the cells
-    /// </summary>
-    private sealed class FirstRowGap : RecyclerView.ItemDecoration
-    {
-        #region Class fields
-
-        /// <summary>
-        /// The room, in pixels
-        /// </summary>
-        private readonly int _gap;
-
-        #endregion
-
-        #region Constructor
-
-        /// <summary>
-        /// Creates the room
-        /// </summary>
-        /// <param name="gap">The room, in pixels</param>
-        public FirstRowGap(int gap)
-        {
-            this._gap = gap;
-        }
-
-        #endregion
-
-        #region Public methods
-
-        /// <inheritdoc />
-        public override void GetItemOffsets(Android.Graphics.Rect outRect, Android.Views.View view, RecyclerView parent, RecyclerView.State state)
-        {
-            int position = parent.GetChildAdapterPosition(view);
-
-            if (position >= 0 && parent.GetLayoutManager() is GridLayoutManager grid && position < grid.SpanCount)
-                outRect.Top = this._gap;
-        }
-
-        #endregion
     }
 
     #endregion

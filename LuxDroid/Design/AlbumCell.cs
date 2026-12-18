@@ -1,6 +1,7 @@
 using Android.Content;
 using Android.Views;
 using Android.Widget;
+using AndroidX.RecyclerView.Widget;
 using LuxHPA.Design.Geometry;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
@@ -184,7 +185,9 @@ public sealed class AlbumCellView : LinearLayout
 
 /// <summary>
 /// The layout of a grid of cells, with the gaps of the window class: a portrait phone has 2 columns, a landscape phone 5,
-/// a portrait tablet 4, 5 from a width of 720; a landscape tablet as many as fit cells of at least 164 dp
+/// a portrait tablet 4, 5 from a width of 720; a landscape tablet as many as fit cells of at least 164 dp. The grid gives
+/// its gaps to the list of Android itself, between the cells only, so that the list keeps no padding and a fling runs
+/// its whole length across the rows.
 /// </summary>
 public sealed class CellGrid : GridItemsLayout
 {
@@ -219,6 +222,21 @@ public sealed class CellGrid : GridItemsLayout
     /// </summary>
     private readonly WindowMetrics _metrics;
 
+    /// <summary>
+    /// The room between two columns, in dp
+    /// </summary>
+    private double _gapX;
+
+    /// <summary>
+    /// The room between two rows, in dp
+    /// </summary>
+    private double _gapY;
+
+    /// <summary>
+    /// The list of Android the grid gives its gaps to, once it is given them
+    /// </summary>
+    private RecyclerView? _cells;
+
     #endregion
 
     #region Constructor
@@ -252,12 +270,98 @@ public sealed class CellGrid : GridItemsLayout
             _ => Math.Max(1, (int)((width + gap) / (LuxSizes.GridCellMinTablet + gap))),
         };
 
+        double gapY = tablet ? LuxSizes.GridGapYTablet : LuxSizes.GridGapY;
+
         if (width <= 0)
             return;
-        this.HorizontalItemSpacing = gap;
-        this.VerticalItemSpacing = tablet ? LuxSizes.GridGapYTablet : LuxSizes.GridGapY;
-        if (this.Span != span)
-            this.Span = span;
+        if (gap == this._gapX && gapY == this._gapY && span == this.Span)
+            return;
+        this._gapX = gap;
+        this._gapY = gapY;
+        this.Span = span;
+        this._cells?.InvalidateItemDecorations();
+    }
+
+    /// <summary>
+    /// Gives the cells of <paramref name="cells"/> the gaps of the grid, and the room above the first row of cells
+    /// </summary>
+    /// <param name="cells">The list of Android that shows the grid</param>
+    /// <param name="top">The room above the first row of cells, in dp; null for the room between two rows, under a
+    /// heading that spans the grid</param>
+    public void Space(RecyclerView cells, double? top)
+    {
+        this._cells = cells;
+        cells.AddItemDecoration(new CellGaps(this, top));
+    }
+
+    #endregion
+
+    #region Nested classes
+
+    /// <summary>
+    /// The gaps of the cells: each column takes its share of the gaps between the columns, so that the columns are as
+    /// wide as each other and the outer ones touch the sides; each row after the first stands a gap under the one before.
+    /// A view that spans the grid, as a heading, has none.
+    /// </summary>
+    private sealed class CellGaps : RecyclerView.ItemDecoration
+    {
+        #region Class fields
+
+        /// <summary>
+        /// The grid, with its gaps
+        /// </summary>
+        private readonly CellGrid _grid;
+
+        /// <summary>
+        /// The room above the first row of cells, in dp; null for the room between two rows
+        /// </summary>
+        private readonly double? _top;
+
+        #endregion
+
+        #region Constructor
+
+        /// <summary>
+        /// Creates the gaps
+        /// </summary>
+        /// <param name="grid">The grid, with its gaps</param>
+        /// <param name="top">The room above the first row of cells, in dp; null for the room between two rows</param>
+        public CellGaps(CellGrid grid, double? top)
+        {
+            this._grid = grid;
+            this._top = top;
+        }
+
+        #endregion
+
+        #region Public methods
+
+        /// <inheritdoc />
+        public override void GetItemOffsets(Android.Graphics.Rect outRect, Android.Views.View view, RecyclerView parent, RecyclerView.State state)
+        {
+            Context context = parent.Context!;
+            int position = parent.GetChildAdapterPosition(view);
+            int gapX = context.Px(this._grid._gapX);
+            int span;
+            int column;
+            int rowStart;
+            bool firstRow;
+
+            if (position < 0 || parent.GetLayoutManager() is not GridLayoutManager grid || view.LayoutParameters is not GridLayoutManager.LayoutParams cell)
+                return;
+            span = grid.SpanCount;
+            if (cell.SpanSize >= span)
+                return;
+
+            column = cell.SpanIndex;
+            rowStart = position - column;
+            firstRow = rowStart == 0 || grid.GetSpanSizeLookup()!.GetSpanSize(rowStart - 1) >= span;
+            outRect.Left = gapX * column / span;
+            outRect.Right = gapX - gapX * (column + 1) / span;
+            outRect.Top = context.Px(firstRow ? this._top ?? this._grid._gapY : this._grid._gapY);
+        }
+
+        #endregion
     }
 
     #endregion
