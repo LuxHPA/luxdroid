@@ -1,5 +1,4 @@
 using Android.Content;
-using Android.Text;
 using Android.Views;
 using Android.Widget;
 using Microsoft.Maui.Layouts;
@@ -478,9 +477,7 @@ public sealed class SettingsRow : NativeView
 
         value.SetGravity(GravityFlags.CenterVertical);
         value.AddView(this._dot.ToPlatform(context), new LinearLayout.LayoutParams(dot, dot) { MarginEnd = android.Px(LuxSpace.Space8) });
-        this._valueText = new TextView(android) { Ellipsize = TextUtils.TruncateAt.End };
-        this._valueText.SetMaxLines(1);
-        Typography.Apply(this._valueText, LuxType.Secondary);
+        this._valueText = android.Text(LuxType.Secondary);
         this._valueText.SetTextColor(Natives.Native(Palette.Text2));
         value.AddView(this._valueText);
         column.AddView(value);

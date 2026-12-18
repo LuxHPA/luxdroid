@@ -63,34 +63,52 @@ public static class Natives
     }
 
     /// <summary>
-    /// A line of text cut at the end, in the type token <paramref name="style"/>
+    /// A line of text in the type token <paramref name="style"/>, that scrolls when it does not fit (see
+    /// <see cref="Marquee(Android.Widget.TextView)"/>)
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <param name="style">The type token</param>
     /// <returns>The text</returns>
     public static Android.Widget.TextView Text(this Android.Content.Context context, LuxTypeStyle style)
     {
-        Android.Widget.TextView text = new Android.Widget.TextView(context) { Ellipsize = Android.Text.TextUtils.TruncateAt.End };
+        Android.Widget.TextView text = new Android.Widget.TextView(context);
 
-        text.SetMaxLines(1);
+        text.Marquee();
         Typography.Apply(text, style);
         return text;
     }
 
     /// <summary>
     /// Makes a line whose text does not fit scroll in a loop, once its view has shown for <see cref="MARQUEE_PAUSE"/>
-    /// milliseconds, without focus; a text that fits stands still. With reduced motion the line stays cut at the end
+    /// milliseconds, without focus; a text that fits stands still, and a line off screen does not move. With reduced
+    /// motion the line is cut at the end
     /// </summary>
-    /// <param name="text">The line, as <see cref="Text"/> creates it</param>
+    /// <param name="text">The line</param>
     public static void Marquee(this Android.Widget.TextView text)
     {
-        if (!Android.Animation.ValueAnimator.AreAnimatorsEnabled())
-            return;
-
         text.SetSingleLine(true);
+        if (!Android.Animation.ValueAnimator.AreAnimatorsEnabled())
+        {
+            text.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+            return;
+        }
+
         text.Ellipsize = Android.Text.TextUtils.TruncateAt.Marquee;
         text.SetMarqueeRepeatLimit(-1);
         text.ViewAttachedToWindow += (_, _) => text.PostDelayed(() => text.Selected = true, MARQUEE_PAUSE);
+        if (text.IsAttachedToWindow)
+            text.PostDelayed(() => text.Selected = true, MARQUEE_PAUSE);
+    }
+
+    /// <summary>
+    /// Makes a label of one line scroll as <see cref="Marquee(Android.Widget.TextView)"/> does
+    /// </summary>
+    /// <param name="label">The label</param>
+    /// <returns>The label</returns>
+    public static Microsoft.Maui.Controls.Label Marquee(this Microsoft.Maui.Controls.Label label)
+    {
+        label.HandlerChanged += (_, _) => (label.Handler?.PlatformView as Android.Widget.TextView)?.Marquee();
+        return label;
     }
 
     /// <summary>

@@ -310,7 +310,6 @@ public sealed class ActionSheet : NativeView
             detail.Text = action.Detail;
             detail.SetTextColor(Natives.Native(Palette.Text2));
             detail.Gravity = GravityFlags.End;
-            detail.Marquee();
             row.AddView(detail, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginStart = context.Px(ICON_GAP) });
         }
         LuxStates.Row(row);

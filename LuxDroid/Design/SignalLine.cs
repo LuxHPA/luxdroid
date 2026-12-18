@@ -144,15 +144,10 @@ public sealed class SignalLine : NativeView
         this._dot = new StatusDot.DotView(android) { Tone = StatusTone.Warning };
         this._indicator = android.Text(this._tag ? LuxType.Caption : LuxType.Mono);
         this._indicator.SetTextColor(Natives.Native(Palette.Text2));
-        this._indicator.SetSingleLine(true);
-        this._indicator.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
         this._format = android.Text(LuxType.Mono);
         this._format.SetTextColor(Natives.Native(Palette.Accent));
-        this._format.SetSingleLine(true);
         this._device = android.Text(LuxType.Mono);
         this._device.SetTextColor(Natives.Native(Palette.Accent));
-        this._device.SetSingleLine(true);
-        this._device.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
         row = new LineRow(android, this._format, this._device) { Clickable = true, Focusable = true };
 
         row.AddView(this._elapsed, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));

@@ -298,14 +298,13 @@ public sealed class DropdownMenu : PopupWindow
     private static Android.Views.View Item(Context context, string label, bool picked, Action tapped)
     {
         LinearLayout row = new LinearLayout(context) { Orientation = Orientation.Horizontal, Clickable = true, Focusable = true };
-        TextView text = new TextView(context) { Text = label, Ellipsize = Android.Text.TextUtils.TruncateAt.End };
+        TextView text = context.Text(LuxType.Body);
         int side = context.Px(LuxSpace.Space16);
 
         row.SetGravity(GravityFlags.CenterVertical);
         row.SetPadding(side, 0, side, 0);
         row.AddView(new NodeView(context, picked), new LinearLayout.LayoutParams(context.Px(LuxShape.NodeSmallSide), context.Px(LuxShape.NodeSmallSide)) { MarginEnd = context.Px(LuxSpace.Space14) });
-        text.SetMaxLines(1);
-        Typography.Apply(text, LuxType.Body);
+        text.Text = label;
         if (picked)
             Typography.ApplyFamily(text, PICKED_WEIGHT);
         text.SetTextColor(Natives.Native(Palette.Text1));

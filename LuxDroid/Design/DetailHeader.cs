@@ -135,9 +135,11 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this._subtitle.Typed(LuxType.Secondary).Themed(Label.TextColorProperty, Palette.Text2);
         this._subtitle.LineBreakMode = LineBreakMode.TailTruncation;
         this._subtitle.MaxLines = 1;
+        this._subtitle.Marquee();
         this._factsLine.Typed(LuxType.Label).Themed(Label.TextColorProperty, Palette.Text2);
         this._factsLine.LineBreakMode = LineBreakMode.TailTruncation;
         this._factsLine.MaxLines = 1;
+        this._factsLine.Marquee();
         this._titles.Add(this._title);
         this._titles.Add(this._subtitle);
         this._titles.Add(this._factsLine);

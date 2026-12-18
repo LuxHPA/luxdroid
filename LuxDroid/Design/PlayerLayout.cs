@@ -181,7 +181,7 @@ public sealed class PlayerLayout : Grid
     /// <summary>
     /// The album, in the top row
     /// </summary>
-    private readonly Label _album = new Label { HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }.Typed(LuxType.Label);
+    private readonly Label _album = new Label { HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center, MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }.Typed(LuxType.Label).Marquee();
 
     /// <summary>
     /// The title of the track, or why the music tabs cannot work
@@ -191,7 +191,7 @@ public sealed class PlayerLayout : Grid
     /// <summary>
     /// The artist of the track
     /// </summary>
-    private readonly Label _artist = new Label { MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }.Typed(LuxType.Secondary);
+    private readonly Label _artist = new Label { MaxLines = 1, LineBreakMode = LineBreakMode.TailTruncation }.Typed(LuxType.Secondary).Marquee();
 
     /// <summary>
     /// A long message of why the music tabs cannot work, in place of the title

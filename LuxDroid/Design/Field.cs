@@ -59,12 +59,10 @@ public abstract class Field : NativeView
     {
         Context android = context.Context!;
         WideLayout column = new WideLayout(android, Orientation.Vertical);
-        TextView label = new TextView(android) { Text = this._label };
+        TextView label = android.Text(LuxType.Caption);
 
-        Typography.Apply(label, LuxType.Caption);
+        label.Text = this._label;
         label.SetTextColor(Natives.Native(Palette.Text2));
-        label.SetMaxLines(1);
-        label.Ellipsize = TextUtils.TruncateAt.End;
         column.AddView(label);
 
         this._line = new FieldLine(android);
@@ -362,9 +360,7 @@ public sealed class Select<T> : Field
         ImageView chevron = new ImageView(context);
         int icon = context.Px(LuxSizes.IconField);
 
-        this._value = new TextView(context) { Ellipsize = TextUtils.TruncateAt.End };
-        this._value.SetMaxLines(1);
-        Typography.Apply(this._value, LuxType.Body);
+        this._value = context.Text(LuxType.Body);
         this._value.SetTextColor(Natives.Native(Palette.Text1));
         line.AddView(this._value, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         chevron.Show(LuxIcons.Choice, Palette.Text2);
