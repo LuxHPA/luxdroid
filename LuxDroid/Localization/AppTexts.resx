@@ -229,6 +229,16 @@
   <data name="output.rateDelay" xml:space="preserve"><value>Delay on sample-rate change</value></data>
   <data name="output.rateKhz" xml:space="preserve"><value>{0} kHz</value></data>
   <data name="output.requestAccess" xml:space="preserve"><value>Request access</value></data>
+  <data name="output.shortDrivers.aaudio-exclusive" xml:space="preserve"><value>AAudio MMAP</value></data>
+  <data name="output.shortDrivers.aaudio-shared" xml:space="preserve"><value>AAudio</value></data>
+  <data name="output.shortDrivers.audiotrack" xml:space="preserve"><value>AudioTrack</value></data>
+  <data name="output.shortDrivers.audiotrack-bitperfect" xml:space="preserve"><value>AudioTrack bit-perfect</value></data>
+  <data name="output.shortDrivers.builtin-dac" xml:space="preserve"><value>Built-in DAC</value></data>
+  <data name="output.shortDrivers.direct-hw-av-sync" xml:space="preserve"><value>Direct A/V</value></data>
+  <data name="output.shortDrivers.direct-opensles" xml:space="preserve"><value>Direct OpenSL</value></data>
+  <data name="output.shortDrivers.direct-track-offload" xml:space="preserve"><value>Offload</value></data>
+  <data name="output.shortDrivers.opensles" xml:space="preserve"><value>OpenSL ES</value></data>
+  <data name="output.shortDrivers.usb" xml:space="preserve"><value>USB LuxDroid</value></data>
   <data name="output.warmUp" xml:space="preserve"><value>DAC warm-up</value></data>
   <data name="player.actions.add_to_queue" xml:space="preserve"><value>Add to queue</value></data>
   <data name="player.actions.play_next" xml:space="preserve"><value>Play next</value></data>
