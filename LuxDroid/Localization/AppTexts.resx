@@ -397,7 +397,6 @@
   <data name="signalPath.trellisValue" xml:space="preserve"><value>order {0}, {1} paths, latency {2}</value></data>
   <data name="signalPath.underruns" xml:space="preserve"><value>Underruns {0}</value></data>
   <data name="signalPath.variant" xml:space="preserve"><value>Variant</value></data>
-  <data name="signalPath.volume.android" xml:space="preserve"><value>Android</value></data>
   <data name="signalPath.volume.fixed" xml:space="preserve"><value>Fixed</value></data>
   <data name="signalPath.volume.hardware" xml:space="preserve"><value>Hardware</value></data>
   <data name="signalPath.volume.software" xml:space="preserve"><value>Software</value></data>

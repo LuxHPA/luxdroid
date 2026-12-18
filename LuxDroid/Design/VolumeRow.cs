@@ -49,11 +49,6 @@ public abstract class VolumeRow : Grid
     private readonly IconButton _stepUp;
 
     /// <summary>
-    /// The control of the volume, as a tag after the level
-    /// </summary>
-    private readonly Tag _control = new Tag(string.Empty) { IsVisible = false, VerticalTextAlignment = TextAlignment.Center, Margin = new Thickness(LuxSpace.Space12, 0, 0, 0) };
-
-    /// <summary>
     /// The level
     /// </summary>
     private readonly Label _level = new Label { HorizontalTextAlignment = TextAlignment.End, VerticalTextAlignment = TextAlignment.Center }.Typed(LuxType.Mono);
@@ -74,13 +69,12 @@ public abstract class VolumeRow : Grid
         this._level.Themed(Label.TextColorProperty, Palette.Text2);
         this.Margin = new Thickness(-MUTE_OVERHANG, 0, 0, 0);
         this.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star),
-            new ColumnDefinition(GridLength.Auto), new ColumnDefinition(LEVEL_WIDTH), new ColumnDefinition(GridLength.Auto)];
+            new ColumnDefinition(GridLength.Auto), new ColumnDefinition(LEVEL_WIDTH)];
         this.Add(this._mute, 0);
         this.Add(this._stepDown, 1);
         this.Add(this.Bar, 2);
         this.Add(this._stepUp, 3);
         this.Add(this._level, 4);
-        this.Add(this._control, 5);
     }
 
     #endregion
@@ -129,18 +123,6 @@ public abstract class VolumeRow : Grid
         {
             this._mute.Icon = value ? LuxIcons.Muted : LuxIcons.Volume;
             this._mute.Name = this._texts[value ? "player.unmute" : "player.mute"];
-        }
-    }
-
-    /// <summary>
-    /// The control of the volume, as «Hardware», in a tag after the level; null for none
-    /// </summary>
-    public string? Control
-    {
-        set
-        {
-            this._control.Text = value;
-            this._control.IsVisible = !string.IsNullOrEmpty(value);
         }
     }
 

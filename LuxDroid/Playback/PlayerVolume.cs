@@ -54,11 +54,6 @@ public sealed class PlayerVolume
     private readonly VolumeOwner _owner;
 
     /// <summary>
-    /// The DAC sets the level with its own control
-    /// </summary>
-    private readonly bool _hardware;
-
-    /// <summary>
     /// Where the changes of the volume are logged
     /// </summary>
     private readonly ILogger _logger;
@@ -100,7 +95,6 @@ public sealed class PlayerVolume
         this._steps = steps;
         this._align = align;
         this._owner = owner;
-        this._hardware = plan.Mode == VolumeMode.Hardware;
         this._logger = logger;
         this.Embedder = new EmbedderVolume(this.MusicServerAsked);
         if (owner == VolumeOwner.Steps)
@@ -403,11 +397,6 @@ public sealed class PlayerVolume
     /// Whether the volume is fixed at full scale
     /// </summary>
     public bool Fixed => this._owner == VolumeOwner.Fixed;
-
-    /// <summary>
-    /// Whether the DAC sets the level with its own control, rather than the player on the samples
-    /// </summary>
-    public bool Hardware => this._hardware;
 
     /// <summary>
     /// The step the player sets; null while Android attenuates with its music volume

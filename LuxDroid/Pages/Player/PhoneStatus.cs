@@ -247,27 +247,6 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The control of the volume of the phone while its player runs, also with the output closed: «Fixed», «Android»
-    /// on a driver of Android, whose music volume attenuates, otherwise «Hardware» or «Software»; null while the player
-    /// does not run
-    /// </summary>
-    public string? VolumeControl
-    {
-        get
-        {
-            Playback.PlayerVolume? volume = this._player.Volume;
-
-            if (volume is null)
-                return null;
-            if (volume.Fixed)
-                return this._texts["signalPath.volume.fixed"];
-            if (this.AndroidVolume)
-                return this._texts["signalPath.volume.android"];
-            return this._texts[volume.Hardware ? "signalPath.volume.hardware" : "signalPath.volume.software"];
-        }
-    }
-
-    /// <summary>
     /// Why the music tabs cannot work, for the player without a server, with the side to update when LuxDSP refused the
     /// player of the phone for its protocol version; null when it can
     /// </summary>
