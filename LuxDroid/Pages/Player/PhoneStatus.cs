@@ -218,8 +218,8 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The format the player of the phone receives and the output it plays on, as «32/192» and «Topping G5»; null
-    /// without a signal path or while the hub is down
+    /// The format the player of the phone receives, the device it plays on and the short name of its driver, as
+    /// «32/192», «Topping G5» and «USB LuxDroid»; null without a signal path or while the hub is down
     /// </summary>
     public SignalOutput? SignalOutput
     {
@@ -242,7 +242,8 @@ public sealed class PhoneStatus
                 _ => string.Empty,
             };
             chosen = this._host.OutputList.ChosenOutput();
-            return new SignalOutput(format.Length > 0 ? format : null, chosen is null ? null : this._texts.Device(chosen.Value.Output));
+            return new SignalOutput(format.Length > 0 ? format : null, chosen is null ? null : this._texts.DeviceName(chosen.Value.Output),
+                chosen is null ? null : this._texts.ShortDriver(chosen.Value.Driver));
         }
     }
 

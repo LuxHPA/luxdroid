@@ -324,14 +324,20 @@ public sealed class PlayerView : ContentView
         RepeatMode? repeat;
         RadioState? radio;
         PhoneProblem problem;
+        SignalOutput? output;
 
-        this._signal.Indicator = this._status.Indicator;
-        this._signal.Output = this._status.SignalOutput;
-        this._signal.Reconnecting = this._status.Reconnecting;
-        if (this._chip is not null)
+        // At home the line is the tag with the state of the player; in the player the chip carries the indicator
+        if (this._chip is null)
         {
+            this._signal.Indicator = this._status.Indicator;
+            this._signal.Reconnecting = this._status.Reconnecting;
+        }
+        else
+        {
+            output = this._status.SignalOutput;
+            this._signal.Output = output;
             this._chip.Indicator = this._status.Indicator;
-            this._chip.Format = this._status.SignalOutput?.Format;
+            this._chip.Format = output?.Format;
             this._chip.Reconnecting = this._status.Reconnecting;
         }
         if (this._serverless)

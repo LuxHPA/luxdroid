@@ -6,32 +6,32 @@ using LuxHPA.Design.Tokens;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// What the signal line shows at the output
+/// What the player shows of the output of the signal path
 /// </summary>
 /// <param name="Format">The format at the output, as «32/192»; null for none</param>
-/// <param name="Device">The device that plays, as «Topping G5»; null for none</param>
-public sealed record SignalOutput(string? Format, string? Device);
+/// <param name="Device">The name of the device that plays, as «Topping G5»; null for none</param>
+/// <param name="Driver">The short name of the driver it plays with, as «USB LuxDroid»; null for none</param>
+public sealed record SignalOutput(string? Format, string? Device, string? Driver);
 
 /// <summary>
 /// The line of the signal path of the player, in <c>type.mono</c>: the time played in <c>text.1</c> and the duration
-/// at the start, the indicator of the signal path after a dot of <c>warning</c> while LuxDSP is coming back, and the
-/// format at the output and the device that plays in <c>accent</c> at the end; without the output the indicator stands
-/// at the end. The parts keep a gap between them; when they do not fit, the format at the output gives way first, then
-/// the name of the device, which scrolls, as the device is what tells where the music goes.
-/// It is the way to the signal path: a tap anywhere on it opens it. As a tag, without the times, it carries the state
-/// of the player in <c>type.caption</c> at the start.
+/// at the start, the device that plays and its driver in <c>accent</c> at the end, as «Topping G5 · USB LuxDroid». The
+/// parts keep a gap between them; when they do not fit, the name of the device gives way and scrolls, while the driver
+/// keeps its width, as the driver tells at a glance which way the music goes. It is the way to the signal path: a tap
+/// anywhere on it opens it. As a tag, without the times and the output, it carries the state of the player in
+/// <c>type.caption</c>, after a dot of <c>warning</c> while LuxDSP is coming back.
 /// </summary>
 public sealed class SignalLine : NativeView
 {
     #region Constants
 
     /// <summary>
-    /// The distance of the dot from the indicator
+    /// The distance of the dot from the state of the player
     /// </summary>
     private const double DOT_GAP = LuxSpace.Space8;
 
     /// <summary>
-    /// The least distance between the parts of the line
+    /// The least distance between the times and the output
     /// </summary>
     private const double PART_GAP = LuxSpace.Space16;
 
@@ -45,7 +45,7 @@ public sealed class SignalLine : NativeView
     private readonly Action _tapped;
 
     /// <summary>
-    /// The line is a tag, without the times
+    /// The line is a tag, without the times and the output
     /// </summary>
     private readonly bool _tag;
 
@@ -60,19 +60,9 @@ public sealed class SignalLine : NativeView
     private TextView? _duration;
 
     /// <summary>
-    /// The dot while LuxDSP is coming back
+    /// The room between the times and the output
     /// </summary>
-    private StatusDot.DotView? _dot;
-
-    /// <summary>
-    /// The indicator
-    /// </summary>
-    private TextView? _indicator;
-
-    /// <summary>
-    /// The format at the output, with the dot before the device
-    /// </summary>
-    private TextView? _format;
+    private Android.Views.View? _outputRoom;
 
     /// <summary>
     /// The device that plays
@@ -80,9 +70,19 @@ public sealed class SignalLine : NativeView
     private TextView? _device;
 
     /// <summary>
-    /// The room between the indicator and the output
+    /// The driver, with the dot after the device
     /// </summary>
-    private Android.Views.View? _outputRoom;
+    private TextView? _driver;
+
+    /// <summary>
+    /// On a tag, the dot while LuxDSP is coming back
+    /// </summary>
+    private StatusDot.DotView? _dot;
+
+    /// <summary>
+    /// On a tag, the state of the player
+    /// </summary>
+    private TextView? _indicator;
 
     /// <summary>
     /// What the line shows at the output; null for nothing
@@ -100,7 +100,7 @@ public sealed class SignalLine : NativeView
     private string? _durationText;
 
     /// <summary>
-    /// The indicator shown
+    /// The state of the player shown on a tag
     /// </summary>
     private string _indicatorText = string.Empty;
 
@@ -117,7 +117,7 @@ public sealed class SignalLine : NativeView
     /// Creates the line, as tall as the touch area
     /// </summary>
     /// <param name="tapped">What a tap does: it opens the signal path</param>
-    /// <param name="tag">The line is a tag with the state of the player, without the times</param>
+    /// <param name="tag">The line is a tag with the state of the player, without the times and the output</param>
     public SignalLine(Action tapped, bool tag = false)
     {
         this._tapped = tapped;
@@ -134,32 +134,30 @@ public sealed class SignalLine : NativeView
     {
         Context android = context.Context!;
         int dot = android.Px(LuxShape.NodeSmallSide);
-        int gap = android.Px(PART_GAP);
         LineRow row;
 
         this._elapsed = android.Text(LuxType.Mono);
         this._elapsed.SetTextColor(Natives.Native(Palette.Text1));
         this._duration = android.Text(LuxType.Mono);
         this._duration.SetTextColor(Natives.Native(Palette.Text2));
-        this._dot = new StatusDot.DotView(android) { Tone = StatusTone.Warning };
-        this._indicator = android.Text(this._tag ? LuxType.Caption : LuxType.Mono);
-        this._indicator.SetTextColor(Natives.Native(Palette.Text2));
-        this._format = android.Text(LuxType.Mono);
-        this._format.SetTextColor(Natives.Native(Palette.Accent));
+        this._outputRoom = new Android.Views.View(android);
         this._device = android.Text(LuxType.Mono);
         this._device.SetTextColor(Natives.Native(Palette.Accent));
-        row = new LineRow(android, this._format, this._device) { Clickable = true, Focusable = true };
+        this._driver = android.Text(LuxType.Mono);
+        this._driver.SetTextColor(Natives.Native(Palette.Accent));
+        this._dot = new StatusDot.DotView(android) { Tone = StatusTone.Warning };
+        this._indicator = android.Text(LuxType.Caption);
+        this._indicator.SetTextColor(Natives.Native(Palette.Text2));
+        row = new LineRow(android, this._device) { Clickable = true, Focusable = true };
 
         row.AddView(this._elapsed, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
         row.AddView(this._duration, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
-        // The indicator stands at the end of a line with the times, right after the dot on a tag
-        row.AddView(new Android.Views.View(android), new LinearLayout.LayoutParams(0, 0, this._tag ? 0 : 1) { MarginStart = this._tag ? 0 : gap });
-        row.AddView(this._dot, new LinearLayout.LayoutParams(dot, dot) { MarginEnd = android.Px(DOT_GAP) });
-        row.AddView(this._indicator, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { Weight = this._tag ? 1 : 0 });
-        this._outputRoom = new Android.Views.View(android);
-        row.AddView(this._outputRoom, new LinearLayout.LayoutParams(0, 0, 1) { MarginStart = gap });
-        row.AddView(this._format, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        // The output stands at the end of the line, at least the gap after the times
+        row.AddView(this._outputRoom, new LinearLayout.LayoutParams(0, 0, 1) { MarginStart = android.Px(PART_GAP) });
         row.AddView(this._device, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        row.AddView(this._driver, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent));
+        row.AddView(this._dot, new LinearLayout.LayoutParams(dot, dot) { MarginEnd = android.Px(DOT_GAP) });
+        row.AddView(this._indicator, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         LuxStates.Row(row);
         row.Click += (_, _) => this._tapped();
         this.Show();
@@ -171,14 +169,14 @@ public sealed class SignalLine : NativeView
     #region Private methods
 
     /// <summary>
-    /// Shows the times, the dot and the indicator
+    /// Shows the times and the output, or on a tag the dot and the state of the player
     /// </summary>
     private void Show()
     {
-        string? format = this._shownOutput?.Format;
         string? device = this._shownOutput?.Device;
+        string? driver = this._shownOutput?.Driver;
         string duration = this._durationText is null ? string.Empty : $" / {this._durationText}";
-        string formatText = device is null ? format ?? string.Empty : $"{format} · ";
+        string driverText = device is null ? driver ?? string.Empty : $" · {driver}";
 
         if (this._indicator is null)
             return;
@@ -191,16 +189,17 @@ public sealed class SignalLine : NativeView
         if (this._duration!.Text != duration)
             this._duration.Text = duration;
         this._duration.Visibility = this._tag || this._durationText is null ? ViewStates.Gone : ViewStates.Visible;
-        this._dot!.Visibility = this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
-        if (this._indicator.Text != this._indicatorText)
-            this._indicator.Text = this._indicatorText;
-        if (this._format!.Text != formatText)
-            this._format.Text = formatText;
-        this._format.Visibility = this._tag || format is null ? ViewStates.Gone : ViewStates.Visible;
         if (this._device!.Text != (device ?? string.Empty))
             this._device.Text = device;
         this._device.Visibility = this._tag || device is null ? ViewStates.Gone : ViewStates.Visible;
-        this._outputRoom!.Visibility = this._tag || (format is null && device is null) ? ViewStates.Gone : ViewStates.Visible;
+        if (this._driver!.Text != driverText)
+            this._driver.Text = driverText;
+        this._driver.Visibility = this._tag || driver is null ? ViewStates.Gone : ViewStates.Visible;
+        this._outputRoom!.Visibility = this._tag || (device is null && driver is null) ? ViewStates.Gone : ViewStates.Visible;
+        this._dot!.Visibility = this._tag && this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
+        if (this._indicator.Text != this._indicatorText)
+            this._indicator.Text = this._indicatorText;
+        this._indicator.Visibility = this._tag ? ViewStates.Visible : ViewStates.Gone;
     }
 
     #endregion
@@ -236,7 +235,7 @@ public sealed class SignalLine : NativeView
     }
 
     /// <summary>
-    /// The indicator of the signal path
+    /// On a tag, the state of the player
     /// </summary>
     public string Indicator
     {
@@ -250,7 +249,7 @@ public sealed class SignalLine : NativeView
     }
 
     /// <summary>
-    /// The format at the output and the device that plays; null for none
+    /// The device that plays and its driver; null for none
     /// </summary>
     public SignalOutput? Output
     {
@@ -264,7 +263,7 @@ public sealed class SignalLine : NativeView
     }
 
     /// <summary>
-    /// Whether LuxDSP is coming back: the dot of <c>warning</c> stands before the indicator
+    /// On a tag, whether LuxDSP is coming back: the dot of <c>warning</c> stands before the state of the player
     /// </summary>
     public bool Reconnecting
     {
@@ -282,20 +281,15 @@ public sealed class SignalLine : NativeView
     #region Nested classes
 
     /// <summary>
-    /// The row of the line: the times and the indicator keep their width, and the output takes what they leave of the
-    /// row: the format gives way first, then the device, which scrolls
+    /// The row of the line: the times and the driver keep their width, and the device takes what they leave of the row
+    /// and scrolls in it
     /// </summary>
     private sealed class LineRow : WideLayout
     {
         #region Class fields
 
         /// <summary>
-        /// The format at the output, the part that gives way first
-        /// </summary>
-        private readonly TextView _format;
-
-        /// <summary>
-        /// The device that plays, the part that gives way last
+        /// The device that plays, the part that gives way
         /// </summary>
         private readonly TextView _device;
 
@@ -307,12 +301,10 @@ public sealed class SignalLine : NativeView
         /// Creates the row
         /// </summary>
         /// <param name="context">The context of Android</param>
-        /// <param name="format">The format at the output</param>
         /// <param name="device">The device that plays</param>
-        public LineRow(Context context, TextView format, TextView device)
+        public LineRow(Context context, TextView device)
             : base(context)
         {
-            this._format = format;
             this._device = device;
         }
 
@@ -322,14 +314,13 @@ public sealed class SignalLine : NativeView
 
         /// <inheritdoc />
         /// <remarks>
-        /// A row of Android with weighted rooms measures each part on the whole row: the parts beyond its end take the
-        /// format away, then narrow the device by as much as is still over
+        /// A row of Android with a weighted room measures each part on the whole row: the parts beyond its end narrow
+        /// the device by as much as is over
         /// </remarks>
         protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
         {
             int used = this.PaddingLeft + this.PaddingRight;
             int over;
-            TextView last;
 
             base.OnMeasure(widthMeasureSpec, heightMeasureSpec);
             for (int index = 0; index < this.ChildCount; index++)
@@ -341,20 +332,11 @@ public sealed class SignalLine : NativeView
                 used += child.MeasuredWidth + margins.LeftMargin + margins.RightMargin;
             }
             over = used - this.MeasuredWidth;
-            if (over <= 0)
+            if (over <= 0 || this._device.Visibility == ViewStates.Gone)
                 return;
-            if (this._format.Visibility != ViewStates.Gone && this._device.Visibility != ViewStates.Gone)
-            {
-                over -= this._format.MeasuredWidth;
-                this._format.Measure(MeasureSpec.MakeMeasureSpec(0, Android.Views.MeasureSpecMode.Exactly),
-                    MeasureSpec.MakeMeasureSpec(this._format.MeasuredHeight, Android.Views.MeasureSpecMode.Exactly));
-            }
-            last = this._device.Visibility != ViewStates.Gone ? this._device : this._format;
-            if (over <= 0 || last.Visibility == ViewStates.Gone)
-                return;
-            last.Measure(
-                MeasureSpec.MakeMeasureSpec(Math.Max(0, last.MeasuredWidth - over), Android.Views.MeasureSpecMode.Exactly),
-                MeasureSpec.MakeMeasureSpec(last.MeasuredHeight, Android.Views.MeasureSpecMode.Exactly));
+            this._device.Measure(
+                MeasureSpec.MakeMeasureSpec(Math.Max(0, this._device.MeasuredWidth - over), Android.Views.MeasureSpecMode.Exactly),
+                MeasureSpec.MakeMeasureSpec(this._device.MeasuredHeight, Android.Views.MeasureSpecMode.Exactly));
         }
 
         #endregion
