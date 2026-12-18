@@ -86,16 +86,10 @@ internal sealed class LFrameView : ViewGroup
     private const double LAST_DESTINATION_AT = 0.82;
 
     /// <summary>
-    /// The lowest centre of a destination above the axis of the foot, where the curve still holds its icon on the
-    /// ribbon
-    /// </summary>
-    private const double LOWEST_DESTINATION = 56;
-
-    /// <summary>
     /// The smallest distance between two destinations on a short stem, and the height of their touch areas there: the
     /// chip of the destination shown keeps a little ribbon above and below it
     /// </summary>
-    private const double NAV_PITCH_MIN = 32;
+    private const double NAV_PITCH_MIN = 31;
 
     #endregion
 
@@ -240,6 +234,8 @@ internal sealed class LFrameView : ViewGroup
         double low;
         double high;
         double highestBack;
+        double lowestDestination;
+        ChipGeometry chip = ChipGeometry.For(frame.NavChip);
         double pitch = frame.NavPitch;
         int count = this._items.Count;
 
@@ -256,10 +252,44 @@ internal sealed class LFrameView : ViewGroup
         this._ribbon = LuxPaint.Ribbon(context.Px(stemTop), context.Px(axis + GRADIENT_BELOW));
 
         // The way back keeps its place also on the first pages, so the destinations stay where they are on a push. On a
-        // short stem, as in landscape, the destinations go down into the curve as far as it holds their icons, and the
-        // way back goes up into the shoulder above them, no higher than where the outer edge of the shoulder passes the
-        // left side of its icon, so the icon stays whole on the ribbon; past that the destinations come closer, down to
-        // NAV_PITCH_MIN, and only below it they go lower
+        // short stem, as in landscape, the destinations go down into the curve as far as it holds the chip of the one
+        // shown with its pins, and the way back goes up into the shoulder above them, no higher than where the outer edge
+        // of the shoulder passes the left side of its icon, so the icon stays whole on the ribbon; past that the
+        // destinations come closer, down to NAV_PITCH_MIN, and only below it they go lower. The lowest destination
+        // stands where the outer edge of the curve, moved inwards by a radius, passes the centre of the lower left corner
+        // of the chip, or of the rounded end of its lower left pin
+        lowestDestination = axis;
+        foreach ((double x, double radius, double drop) in new (double, double, double)[]
+                 {
+                     ((frame.StemWidth - frame.NavChip) / 2 + chip.CornerRadius, chip.CornerRadius, frame.NavChip / 2 - chip.CornerRadius),
+                     (frame.StemWidth / 2 - chip.PinPitch, chip.PinWidth / 2, frame.NavChip / 2 + chip.PinOffset + chip.PinLength - chip.PinWidth / 2),
+                 })
+        {
+            double edge = axis + THREAD_BELOW - radius;
+
+            low = 0;
+            high = 1;
+            for (int step = 0; step < 24; step++)
+            {
+                double t = (low + high) / 2;
+                double u = 1 - t;
+                double dx = 6 * u * t * OUTER_PULL_RIGHT + 3 * t * t * (CURVE_REACH - OUTER_PULL_RIGHT);
+                double dy = 3 * u * u * (OUTER_STRAIGHT_END - OUTER_PULL_DOWN) + 6 * u * t * (OUTER_PULL_DOWN + THREAD_BELOW);
+                double normal = Math.Sqrt(dx * dx + dy * dy);
+
+                if (3 * u * t * t * OUTER_PULL_RIGHT + t * t * t * CURVE_REACH + radius * dy / normal < x)
+                {
+                    low = t;
+                }
+                else
+                {
+                    high = t;
+                    edge = axis - OUTER_STRAIGHT_END + 3 * u * u * t * (OUTER_STRAIGHT_END - OUTER_PULL_DOWN)
+                        + (3 * u * t * t + t * t * t) * (OUTER_STRAIGHT_END + THREAD_BELOW) - radius * dx / normal;
+                }
+            }
+            lowestDestination = Math.Min(lowestDestination, edge - drop);
+        }
         side = (frame.StemWidth - LuxSizes.Icon) / 2;
         low = 0;
         high = 1;
@@ -279,7 +309,7 @@ internal sealed class LFrameView : ViewGroup
         first = stemTop + LAST_DESTINATION_AT * (axis - stemTop) - (count - 1) * pitch;
         first = Math.Min(first, railBottom - (count - 1) * pitch);
         first = Math.Max(first, backAt + (LuxSizes.TouchMin + pitch) / 2);
-        first = Math.Min(first, axis - LOWEST_DESTINATION - (count - 1) * pitch);
+        first = Math.Min(first, lowestDestination - (count - 1) * pitch);
         backAt = Math.Max(Math.Min(backAt, first - (LuxSizes.TouchMin + pitch) / 2), highestBack);
         if (first < backAt + (LuxSizes.TouchMin + pitch) / 2)
         {
