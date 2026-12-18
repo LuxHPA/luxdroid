@@ -53,14 +53,14 @@
   <data name="dac.driverFlags" xml:space="preserve"><value>Flag del driver</value></data>
   <data name="dac.flag.Direct" xml:space="preserve"><value>Direct</value></data>
   <data name="dac.flag.DirectPcm" xml:space="preserve"><value>Direct PCM</value></data>
-  <data name="dac.flag.Mqa" xml:space="preserve"><value>MQA (only on selected LG models)</value></data>
+  <data name="dac.flag.Mqa" xml:space="preserve"><value>MQA (solo su alcuni modelli)</value></data>
   <data name="dac.format.Auto" xml:space="preserve"><value>Auto</value></data>
   <data name="dac.format.Pcm16Bit" xml:space="preserve"><value>16-bit</value></data>
   <data name="dac.format.Pcm24BitPacked" xml:space="preserve"><value>24-bit packed</value></data>
   <data name="dac.format.Pcm32Bit" xml:space="preserve"><value>32-bit</value></data>
   <data name="dac.format.Pcm8_24Bit" xml:space="preserve"><value>8.24</value></data>
   <data name="dac.format.PcmFloat" xml:space="preserve"><value>32-bit float</value></data>
-  <data name="dac.nativeDsd" xml:space="preserve"><value>DSD nativo (HiBy, Cayin)</value></data>
+  <data name="dac.nativeDsd" xml:space="preserve"><value>DSD nativo (DAC interno)</value></data>
   <data name="diagnostics.error" xml:space="preserve"><value>Errore: {0}</value></data>
   <data name="diagnostics.export" xml:space="preserve"><value>Esporta il dump</value></data>
   <data name="diagnostics.exported" xml:space="preserve"><value>Dump esportato</value></data>

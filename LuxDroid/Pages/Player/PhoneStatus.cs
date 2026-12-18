@@ -222,7 +222,7 @@ public sealed class PhoneStatus
 
     /// <summary>
     /// The format the player of the phone receives, the device it plays on and the short name of its driver, as
-    /// «32/192», «Topping G5» and «USB LuxDroid»; null without a signal path or while the hub is down
+    /// «32/192», «DAC name» and «USB LuxDroid»; null without a signal path or while the hub is down
     /// </summary>
     public SignalOutput? SignalOutput
     {
@@ -358,7 +358,7 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The output and the driver of the phone, as «Topping G5 · LuxDroid USB driver»
+    /// The output and the driver of the phone, as «DAC name · LuxDroid USB driver»
     /// </summary>
     public string Output
     {

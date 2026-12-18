@@ -17,7 +17,7 @@ public static class OutputTexts
 
     /// <summary>
     /// The name of the device of <paramref name="output"/>: its kind, the product it reports and, when another device
-    /// has the same kind and product, its address or its Android id, as «Speaker» or «USB DAC · Topping G5»
+    /// has the same kind and product, its address or its Android id, as «Speaker» or «USB DAC · DAC name»
     /// </summary>
     /// <param name="texts">The texts of the app</param>
     /// <param name="output">The output</param>
@@ -36,7 +36,7 @@ public static class OutputTexts
 
     /// <summary>
     /// The short name of the device of <paramref name="output"/>: the product it reports, or its kind when it reports
-    /// none, as «Topping G5» or «Speaker»
+    /// none, as «DAC name» or «Speaker»
     /// </summary>
     /// <param name="texts">The texts of the app</param>
     /// <param name="output">The output</param>

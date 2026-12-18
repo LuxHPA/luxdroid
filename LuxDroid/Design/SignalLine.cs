@@ -12,13 +12,13 @@ namespace LuxDroid.Design;
 /// What the player shows of the output of the signal path
 /// </summary>
 /// <param name="Format">The format at the output, as «32/192»; null for none</param>
-/// <param name="Device">The name of the device that plays, as «Topping G5»; null for none</param>
+/// <param name="Device">The name of the device that plays, as «DAC name»; null for none</param>
 /// <param name="Driver">The short name of the driver it plays with, as «USB LuxDroid»; null for none</param>
 public sealed record SignalOutput(string? Format, string? Device, string? Driver);
 
 /// <summary>
 /// The line of the signal path of the player, in <c>type.mono</c>: the time played in <c>text.1</c> and the duration
-/// at the start, the device that plays and its driver in <c>accent</c> at the end, as «Topping G5 · USB LuxDroid». The
+/// at the start, the device that plays and its driver in <c>accent</c> at the end, as «DAC name · USB LuxDroid». The
 /// parts keep a gap between them; when they do not fit, the name of the device gives way and scrolls, while the driver
 /// keeps its width, as the driver tells at a glance which way the music goes. It is the way to the signal path: a tap
 /// anywhere on it opens it. As a tag, without the times and the output, it carries the state of the player in
