@@ -249,8 +249,8 @@
   <data name="player.addedToPlaylist" xml:space="preserve"><value>Added to «{0}»</value></data>
   <data name="player.browseFailed" xml:space="preserve"><value>Browsing failed</value></data>
   <data name="player.clear" xml:space="preserve"><value>Clear</value></data>
-  <data name="player.clearQueueText.one" xml:space="preserve"><value>The next track leaves the queue of {1}; the one playing stays.</value></data>
-  <data name="player.clearQueueText.other" xml:space="preserve"><value>The next {0} tracks leave the queue of {1}; the one playing stays.</value></data>
+  <data name="player.clearQueueText.one" xml:space="preserve"><value>The other track leaves the queue of {1}; the one playing stays.</value></data>
+  <data name="player.clearQueueText.other" xml:space="preserve"><value>The other {0} tracks leave the queue of {1}; the one playing stays.</value></data>
   <data name="player.clearQueueTitle" xml:space="preserve"><value>Clear the queue?</value></data>
   <data name="player.close" xml:space="preserve"><value>Close the player</value></data>
   <data name="player.commandFailed" xml:space="preserve"><value>Command not carried out</value></data>

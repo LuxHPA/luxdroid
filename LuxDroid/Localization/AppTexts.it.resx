@@ -249,8 +249,8 @@
   <data name="player.addedToPlaylist" xml:space="preserve"><value>Aggiunto a «{0}»</value></data>
   <data name="player.browseFailed" xml:space="preserve"><value>Navigazione non riuscita</value></data>
   <data name="player.clear" xml:space="preserve"><value>Svuota</value></data>
-  <data name="player.clearQueueText.one" xml:space="preserve"><value>Il brano successivo esce dalla coda di {1}; quello in riproduzione resta.</value></data>
-  <data name="player.clearQueueText.other" xml:space="preserve"><value>I {0} brani successivi escono dalla coda di {1}; quello in riproduzione resta.</value></data>
+  <data name="player.clearQueueText.one" xml:space="preserve"><value>L'altro brano esce dalla coda di {1}; quello in riproduzione resta.</value></data>
+  <data name="player.clearQueueText.other" xml:space="preserve"><value>Gli altri {0} brani escono dalla coda di {1}; quello in riproduzione resta.</value></data>
   <data name="player.clearQueueTitle" xml:space="preserve"><value>Svuotare la coda?</value></data>
   <data name="player.close" xml:space="preserve"><value>Chiudi il player</value></data>
   <data name="player.commandFailed" xml:space="preserve"><value>Comando non eseguito</value></data>
