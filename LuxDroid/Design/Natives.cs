@@ -98,13 +98,17 @@ public static class Natives
 
     /// <summary>
     /// Makes a line of one line scroll when its text does not fit, as <see cref="Marquee(Android.Widget.TextView)"/>
-    /// does, or cuts it at the end with «…», back at its start
+    /// does, or cuts it at the end with «…», back at its start. A line that scrolls fades over 8 dp at each edge where
+    /// its text is hidden past it
     /// </summary>
     /// <param name="text">The line</param>
     /// <param name="scrolls">The line scrolls; with reduced motion it is cut all the same</param>
     public static void Scrolls(this Android.Widget.TextView text, bool scrolls)
     {
         text.Ellipsize = scrolls && Android.Animation.ValueAnimator.AreAnimatorsEnabled() ? null : Android.Text.TextUtils.TruncateAt.End;
+        // The fade of Android is an alpha mask, on any background, and strong only where the scroll hides text
+        text.HorizontalFadingEdgeEnabled = text.Ellipsize is null;
+        text.SetFadingEdgeLength((int)Math.Round(8 * text.Context!.Density()));
         MarqueeScroll.Follow(text);
     }
 
