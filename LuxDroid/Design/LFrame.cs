@@ -33,7 +33,7 @@ public enum FrameMode
 public sealed record FrameDestination(LuxIcon Icon, string Name, Action Go);
 
 /// <summary>
-/// The way back of the page in front, at the top of the stem, or before the title of the page on a landscape phone
+/// The way back of the page in front, at the top of the stem
 /// </summary>
 /// <param name="Name">The name of the button, for assistive technologies</param>
 /// <param name="Go">Goes back one page</param>
