@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 // Generates the raw test files of LuxDroid and their index.
 //
 // Every file lasts ten seconds: a 1 kHz tone for five seconds, then a logarithmic sweep from 20 Hz

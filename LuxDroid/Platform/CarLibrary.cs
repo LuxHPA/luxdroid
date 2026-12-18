@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 using Android.OS;
 using Android.Support.V4.Media;
 using AndroidX.Media.Utils;

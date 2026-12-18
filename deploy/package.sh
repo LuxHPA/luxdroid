@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+# SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Builds the release APK of LuxDroid, signed with the release key, as <artifacts>/luxdroid.apk. <work> holds the
 # build. The version name is <version>, the version code major × 10000 + minor × 100 + patch.
 #
