@@ -155,9 +155,13 @@ public sealed class TaperTitleView : Android.Widget.TextView
     {
         set
         {
-            TextElementEnumerator graphemes = StringInfo.GetTextElementEnumerator(value);
+            TextElementEnumerator graphemes;
             List<string> letters = new List<string>();
 
+            // A text set again lays the title out again, and its scroll starts again from its start
+            if (value == this.Text)
+                return;
+            graphemes = StringInfo.GetTextElementEnumerator(value);
             while (graphemes.MoveNext())
                 letters.Add(graphemes.GetTextElement());
             this.TextFormatted = Tapered(letters);
@@ -271,6 +275,8 @@ public sealed class TaperTitle : NativeView
     {
         set
         {
+            if (value == this._text)
+                return;
             this._text = value;
             if (this._view is null)
                 return;

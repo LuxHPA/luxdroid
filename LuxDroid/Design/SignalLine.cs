@@ -177,19 +177,28 @@ public sealed class SignalLine : NativeView
     {
         string? format = this._shownOutput?.Format;
         string? device = this._shownOutput?.Device;
+        string duration = this._durationText is null ? string.Empty : $" / {this._durationText}";
+        string formatText = device is null ? format ?? string.Empty : $"{format} · ";
 
         if (this._indicator is null)
             return;
 
-        this._elapsed!.Text = this._elapsedText;
+        // A text set again lays its part out again, and the device that scrolls starts again from its start: each text
+        // is set only when it changes
+        if (this._elapsed!.Text != (this._elapsedText ?? string.Empty))
+            this._elapsed.Text = this._elapsedText;
         this._elapsed.Visibility = this._tag || this._elapsedText is null ? ViewStates.Gone : ViewStates.Visible;
-        this._duration!.Text = this._durationText is null ? null : $" / {this._durationText}";
+        if (this._duration!.Text != duration)
+            this._duration.Text = duration;
         this._duration.Visibility = this._tag || this._durationText is null ? ViewStates.Gone : ViewStates.Visible;
         this._dot!.Visibility = this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
-        this._indicator.Text = this._indicatorText;
-        this._format!.Text = device is null ? format : $"{format} · ";
+        if (this._indicator.Text != this._indicatorText)
+            this._indicator.Text = this._indicatorText;
+        if (this._format!.Text != formatText)
+            this._format.Text = formatText;
         this._format.Visibility = this._tag || format is null ? ViewStates.Gone : ViewStates.Visible;
-        this._device!.Text = device;
+        if (this._device!.Text != (device ?? string.Empty))
+            this._device.Text = device;
         this._device.Visibility = this._tag || device is null ? ViewStates.Gone : ViewStates.Visible;
         this._outputRoom!.Visibility = this._tag || (format is null && device is null) ? ViewStates.Gone : ViewStates.Visible;
     }
@@ -233,6 +242,8 @@ public sealed class SignalLine : NativeView
     {
         set
         {
+            if (value == this._indicatorText)
+                return;
             this._indicatorText = value;
             this.Show();
         }
@@ -259,6 +270,8 @@ public sealed class SignalLine : NativeView
     {
         set
         {
+            if (value == this._reconnecting)
+                return;
             this._reconnecting = value;
             this.Show();
         }
