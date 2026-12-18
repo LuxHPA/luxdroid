@@ -6,6 +6,7 @@ using Google.Android.Material.BottomSheet;
 using AndroidX.CoordinatorLayout.Widget;
 using Microsoft.Maui.Platform;
 using LuxHPA.Design.Geometry;
+using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
 using View = Microsoft.Maui.Controls.View;
 
@@ -158,7 +159,8 @@ public static class Sheet
 
 /// <summary>
 /// The title of a sheet: tapered in <c>type.display-sm</c>, with an optional summary in <c>type.secondary</c> after it
-/// on its line, and 12 dp under it before the content
+/// on its line, an optional icon button at the top right of the row, whose icon lines up with the end of the content,
+/// and 12 dp under it before the content
 /// </summary>
 public sealed class SheetTitle : NativeView
 {
@@ -193,6 +195,21 @@ public sealed class SheetTitle : NativeView
     /// </summary>
     private TextView? _summaryText;
 
+    /// <summary>
+    /// The icon button at the top right of the row: its icon, its name and what a tap does; null for none
+    /// </summary>
+    private readonly (LuxIcon Icon, string Name, Action Tapped)? _action;
+
+    /// <summary>
+    /// The icon button takes taps
+    /// </summary>
+    private bool _actionEnabled = true;
+
+    /// <summary>
+    /// The icon button of Android, once built
+    /// </summary>
+    private Android.Widget.ImageButton? _actionButton;
+
     #endregion
 
     #region Constructor
@@ -201,9 +218,14 @@ public sealed class SheetTitle : NativeView
     /// Creates the title
     /// </summary>
     /// <param name="title">The title</param>
-    public SheetTitle(string title)
+    /// <param name="action">
+    /// The icon button at the top right of the row, as the bin of the queue: its icon, its name and what a tap does;
+    /// null for none
+    /// </param>
+    public SheetTitle(string title, (LuxIcon Icon, string Name, Action Tapped)? action = null)
     {
         this._title = title;
+        this._action = action;
     }
 
     #endregion
@@ -224,6 +246,19 @@ public sealed class SheetTitle : NativeView
         this._summaryText.SetTextColor(Natives.Native(Palette.Text2));
         row.AddView(this._summaryText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1) { MarginStart = android.Px(SUMMARY_GAP) });
         this.Summary = this._summary;
+        if (this._action is { } action)
+        {
+            // The icon moves to the end of its touch area, so that it lines up with the end of the content
+            this._actionButton = android.IconButton(action.Icon, action.Name, action.Tapped);
+            this._actionButton.SetPadding(this._actionButton.PaddingLeft + android.Px(PageHeader.REACH), this._actionButton.PaddingTop, 0,
+                this._actionButton.PaddingBottom);
+            row.AddView(this._actionButton, new LinearLayout.LayoutParams(android.Px(LuxSizes.TouchMin), android.Px(LuxSizes.TouchMin))
+            {
+                Gravity = GravityFlags.Top,
+                MarginStart = android.Px(SUMMARY_GAP),
+            });
+            this.ActionEnabled = this._actionEnabled;
+        }
         return row;
     }
 
@@ -251,6 +286,21 @@ public sealed class SheetTitle : NativeView
                 return;
             this._summaryText.Text = value;
             this._summaryText.Visibility = value is null ? ViewStates.Gone : ViewStates.Visible;
+        }
+    }
+
+    /// <summary>
+    /// Whether the icon button at the top right takes taps: disabled, it fades
+    /// </summary>
+    public bool ActionEnabled
+    {
+        set
+        {
+            this._actionEnabled = value;
+            if (this._actionButton is null)
+                return;
+            this._actionButton.Enabled = value;
+            this._actionButton.Alpha = value ? 1 : (float)DisabledFade.OPACITY;
         }
     }
 

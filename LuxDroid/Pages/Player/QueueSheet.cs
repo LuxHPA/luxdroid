@@ -15,8 +15,8 @@ namespace LuxDroid.Pages.Player;
 /// <summary>
 /// The queue of the player of the phone in a sheet: its title with «N tracks · X min left», the items already played
 /// dimmed, the current item with the thread of light and its time played, a tap plays from an item, and its action sheet closes the sheet for the album or the artist. With an editable queue the rows move
-/// by dragging and leave with the bin, and the queue clears after a confirmation; the queue saves as a playlist where
-/// the music server saves it. It follows the queue while open, a page of 100 items at a time.
+/// by dragging and leave with the bin, and the bin at the top right of the title clears the queue after a
+/// confirmation; the queue saves as a playlist where the music server saves it. It follows the queue while open, a page of 100 items at a time.
 /// </summary>
 public sealed class QueueSheet : Grid
 {
@@ -77,7 +77,7 @@ public sealed class QueueSheet : Grid
     private readonly ObservableCollection<MediaItem> _items = new ObservableCollection<MediaItem>();
 
     /// <summary>
-    /// The title, with «N tracks · X min left»
+    /// The title, with «N tracks · X min left» and, with an editable queue, the bin that clears it after a confirmation
     /// </summary>
     private readonly SheetTitle _title;
 
@@ -90,11 +90,6 @@ public sealed class QueueSheet : Grid
     /// Saves the queue as a playlist
     /// </summary>
     private readonly Button _save;
-
-    /// <summary>
-    /// Clears the queue after a confirmation
-    /// </summary>
-    private readonly Button _clear;
 
     /// <summary>
     /// The rows before a drag, to find the one the drag moved
@@ -155,15 +150,13 @@ public sealed class QueueSheet : Grid
         this._formats = services.GetRequiredService<Formats>();
         this._logger = services.GetRequiredService<ILogger<QueueSheet>>();
         editable = this._server.Info?.EditableQueue == true;
-        this._title = new SheetTitle(this._texts["player.queueTitle"]);
+        this._title = new SheetTitle(this._texts["player.queueTitle"],
+            editable ? (LuxIcons.Delete, this._texts["player.clear"], () => _ = this.ClearAsync()) : null);
         this._empty = new ListStatus(this._texts["common.retry"], () => _ = this.LoadAsync(0)) { Loading = false };
 
         this._save = new Button(this._texts["player.saveQueue"]) { Ghost = true, Small = true };
         this._save.Clicked += (_, _) => _ = this.SaveAsync();
-        this._clear = new Button(this._texts["player.clear"]) { Ghost = true, Small = true, Destructive = true };
-        this._clear.Clicked += (_, _) => _ = this.ClearAsync();
         this._save.IsVisible = this._server.Info is not null;
-        this._clear.IsVisible = editable;
 
         list = new CollectionView
         {
@@ -185,7 +178,7 @@ public sealed class QueueSheet : Grid
         };
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
         this.Add(this._title, 0, 0);
-        this.Add(new ActionRow(this._save, this._clear), 0, 1);
+        this.Add(new ActionRow(this._save), 0, 1);
         this.Add(list, 0, 2);
         // Over the list: CollectionView of Android loses rows inserted while a footer view changes
         this.Add(this._empty, 0, 2);
@@ -271,7 +264,7 @@ public sealed class QueueSheet : Grid
             this._title.Summary = this._texts["player.queueSummary", tracks, left];
         }
         this._save.IsEnabled = this._total > 0;
-        this._clear.IsEnabled = this._total > 0;
+        this._title.ActionEnabled = this._total > 0;
         this._empty.Message = this._total == 0 ? this._texts["player.queueEmpty"].Value : null;
 
         if (queue?.Version != this._version || queue?.CurrentIndex != this._currentIndex)
