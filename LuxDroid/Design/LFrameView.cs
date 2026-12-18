@@ -230,6 +230,10 @@ internal sealed class LFrameView : ViewGroup
         double railBottom;
         double backAt;
         double first;
+        double side;
+        double low;
+        double high;
+        double highestBack;
         double pitch = frame.NavPitch;
         int count = this._items.Count;
 
@@ -247,13 +251,30 @@ internal sealed class LFrameView : ViewGroup
 
         // The way back keeps its place also on the first pages, so the destinations stay where they are on a push. On a
         // short stem, as in landscape, the destinations go down into the curve as far as it holds their icons, and the
-        // way back goes up into the shoulder above them
+        // way back goes up into the shoulder above them, no higher than where the outer edge of the shoulder passes the
+        // left side of its icon, so the icon stays whole on the ribbon; past that the destinations go lower
+        side = (frame.StemWidth - LuxSizes.Icon) / 2;
+        low = 0;
+        high = 1;
+        for (int step = 0; step < 24; step++)
+        {
+            double t = (low + high) / 2;
+            double u = 1 - t;
+
+            if (frame.StemWidth * u * u * u + 3 * u * u * t * (frame.StemWidth - shoulder.InnerPull) > side)
+                low = t;
+            else
+                high = t;
+        }
+        highestBack = stemTop + 3 * (1 - high) * (1 - high) * high * shoulder.TopDrop + 3 * (1 - high) * high * high * shoulder.OuterDrop
+            + high * high * high * shoulder.Height + LuxSizes.Icon / 2;
         backAt = railTop + BACK_BELOW_SHOULDER;
         first = stemTop + LAST_DESTINATION_AT * (axis - stemTop) - (count - 1) * pitch;
         first = Math.Min(first, railBottom - (count - 1) * pitch);
         first = Math.Max(first, backAt + (LuxSizes.TouchMin + pitch) / 2);
         first = Math.Min(first, axis - LOWEST_DESTINATION - (count - 1) * pitch);
-        backAt = Math.Min(backAt, first - (LuxSizes.TouchMin + pitch) / 2);
+        backAt = Math.Max(Math.Min(backAt, first - (LuxSizes.TouchMin + pitch) / 2), highestBack);
+        first = Math.Max(first, backAt + (LuxSizes.TouchMin + pitch) / 2);
         Place(this._back, context, middle, backAt, LuxSizes.TouchMin, LuxSizes.TouchMin);
         for (int index = 0; index < count; index++)
         {
