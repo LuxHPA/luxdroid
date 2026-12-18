@@ -10,6 +10,7 @@ namespace LuxDroid.Design;
 /// line, stands there for <see cref="PAUSE"/> milliseconds and starts again from its start. It moves the scroll of the
 /// line only, so it costs no layout. The line starts again from its start when its text changes; a text set again
 /// equal keeps the scroll where it is. A text that fits, a line cut otherwise and a line out of the window stand still.
+/// While a sheet or a dialog covers the window of the line, the line pauses where it is, and goes on once it closes.
 /// </summary>
 internal sealed class MarqueeScroll
 {
@@ -55,6 +56,12 @@ internal sealed class MarqueeScroll
     private string? _text;
 
     /// <summary>
+    /// The observer of the window the line is on, which tells when a sheet or a dialog takes the window and gives it
+    /// back; null while the line is out of a window
+    /// </summary>
+    private Android.Views.ViewTreeObserver? _window;
+
+    /// <summary>
     /// The scroll of the line with the start of the text at its start, in pixels
     /// </summary>
     private int _from;
@@ -75,10 +82,21 @@ internal sealed class MarqueeScroll
     private MarqueeScroll(TextView line)
     {
         this._line = line;
-        line.ViewAttachedToWindow += (_, _) => this.Follow();
-        line.ViewDetachedFromWindow += (_, _) => this.Stop();
+        line.ViewAttachedToWindow += (_, _) =>
+        {
+            this.Watch();
+            this.Follow();
+        };
+        line.ViewDetachedFromWindow += (_, _) =>
+        {
+            this._window?.WindowFocusChange -= this.FollowFocus;
+            this._window = null;
+            this.Stop();
+        };
         line.LayoutChange += (_, _) => this.Follow();
         line.AfterTextChanged += (_, _) => this.Follow();
+        if (line.IsAttachedToWindow)
+            this.Watch();
     }
 
     #endregion
@@ -97,6 +115,29 @@ internal sealed class MarqueeScroll
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Follows the focus of the window the line is on
+    /// </summary>
+    private void Watch()
+    {
+        this._window = this._line.ViewTreeObserver;
+        this._window?.WindowFocusChange += this.FollowFocus;
+    }
+
+    /// <summary>
+    /// Pauses the loop while a sheet or a dialog has the focus of the window, and lets it go on once the window has it
+    /// back
+    /// </summary>
+    /// <param name="sender">The observer of the window</param>
+    /// <param name="args">Whether the window has the focus</param>
+    private void FollowFocus(object? sender, Android.Views.ViewTreeObserver.WindowFocusChangeEventArgs args)
+    {
+        if (args.HasFocus)
+            this._loop?.Resume();
+        else
+            this._loop?.Pause();
+    }
 
     /// <summary>
     /// Starts the loop where the text does not fit, from the start of the text when the text or the room changed, and
@@ -159,6 +200,9 @@ internal sealed class MarqueeScroll
         loop.RepeatCount = ValueAnimator.Infinite;
         this._loop = loop;
         loop.Start();
+        // A line that starts under a sheet or a dialog waits for it to close
+        if (!this._line.HasWindowFocus)
+            loop.Pause();
     }
 
     /// <summary>
