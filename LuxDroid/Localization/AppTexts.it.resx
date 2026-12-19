@@ -327,6 +327,7 @@
   <data name="settings.source" xml:space="preserve"><value>Sorgente</value></data>
   <data name="settings.sourceZone" xml:space="preserve"><value>{0} · zona {1}</value></data>
   <data name="settings.support" xml:space="preserve"><value>Supporta lo sviluppatore</value></data>
+  <data name="settings.privacy" xml:space="preserve"><value>Informativa sulla privacy</value></data>
   <data name="settings.title" xml:space="preserve"><value>Impostazioni</value></data>
   <data name="settings.usb" xml:space="preserve"><value>USB</value></data>
   <data name="settings.volume" xml:space="preserve"><value>Volume</value></data>

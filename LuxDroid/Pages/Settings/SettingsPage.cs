@@ -25,6 +25,11 @@ public sealed class SettingsPage : AppPage
     /// </summary>
     private const string SUPPORT_PAGE = "https://buymeacoffee.com/simonefil";
 
+    /// <summary>
+    /// The privacy policy of the app
+    /// </summary>
+    private const string PRIVACY_PAGE = "https://luxhpa.github.io/luxdroid/privacy/";
+
     #endregion
 
     #region Class fields
@@ -146,6 +151,7 @@ public sealed class SettingsPage : AppPage
                     new GroupHeader(texts["settings.phone"]),
                     this._player, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
                     new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE), SettingsRowEnd.Outside),
+                    new SettingsRow(texts["settings.privacy"], () => Launcher.Default.OpenAsync(PRIVACY_PAGE), SettingsRowEnd.Outside),
                     this.Opens<DiagnosticsPage>(texts["diagnostics.title"], services),
                     new SettingsRow(texts["settings.exit"], () =>
                     {
