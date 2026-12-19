@@ -83,6 +83,10 @@ public partial class App : Application
         ((IApplication)this).ThemeChanged();
         root = this._settings.Source.Chosen ? new TabsPage(this._services) : new NavigationPage(FirstRun.Start(this._services));
         window = new Window(root) { Title = "LuxDroid" };
+        // The pages let go of their views while the services of the window are there: MAUI disposes them as the window
+        // goes, before the views of the tabs go, and a tab that never came in front ends its first navigation as its
+        // view goes. The window goes at the stop of an activity that finishes, otherwise at its destruction.
+        window.Destroying += (_, _) => window.Page?.DisconnectHandlers();
         this._services.GetRequiredService<WindowMetrics>().Follow(window);
         return window;
     }
