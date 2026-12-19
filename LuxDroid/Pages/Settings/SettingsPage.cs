@@ -21,7 +21,7 @@ public sealed class SettingsPage : AppPage
     #region Constants
 
     /// <summary>
-    /// The page that takes the donations for the development of LuxHPA
+    /// The page that takes the donations for the development of Lux
     /// </summary>
     private const string SUPPORT_PAGE = "https://buymeacoffee.com/simonefil";
 

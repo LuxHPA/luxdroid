@@ -1,6 +1,6 @@
 # LuxDroid
 
-The Android app of [LuxHPA](https://luxhpa.github.io): a LuxDSP player on the phone, which plays
+The Android app of [Lux High Precision Audio](https://luxhpa.github.io): a LuxDSP player on the phone, which plays
 on a USB DAC through its own USB driver, on the built-in DAC or wherever Android plays media, and a
 remote control of the music server through LuxDSP, with the administration of LuxDSP inside the app.
 
