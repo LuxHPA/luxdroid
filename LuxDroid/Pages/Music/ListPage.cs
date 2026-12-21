@@ -61,7 +61,8 @@ public sealed record ListTools(SortChoice Sort, Func<CancellationToken, Task<Lis
 /// Riprova: under the heading of a detail, which shows the item from the start, otherwise over the list, as
 /// CollectionView of Android loses rows inserted while a footer view changes. For the same reason the shelves of a
 /// detail, read with its first page, come under the last row only once all the rows and the shelves are read, and stay:
-/// those with items, without any when none has them.
+/// those with items, without any when none has them. The body of a detail of rows reaches the right edge of the window,
+/// as on Home, so that its shelves run out of it; its heading and its rows keep <c>content.right</c>.
 /// </summary>
 public sealed class ListPage : AppPage, IReloadable
 {
@@ -167,6 +168,11 @@ public sealed class ListPage : AppPage, IReloadable
     /// The rows, the states and the strip of the letters, one over the other
     /// </summary>
     private readonly Grid _grid = new Grid();
+
+    /// <summary>
+    /// The body reaches the right edge of the window: a detail of rows, whose shelves run out of it
+    /// </summary>
+    private readonly bool _toEdge;
 
     /// <summary>
     /// The heading of a detail; null for a list without one
@@ -294,8 +300,21 @@ public sealed class ListPage : AppPage, IReloadable
                     cellGrid.Space(cells, top);
             };
         }
+        // The heading and the rows of a detail keep content.right, which a turn of the screen changes; its shelves keep
+        // it by themselves
+        this._toEdge = header is not null && !albums;
+        if (this._toEdge)
+        {
+            this._list.HandlerChanged += (_, _) =>
+            {
+                if (this._list.Handler?.PlatformView is RecyclerView rows)
+                    rows.AddItemDecoration(new RowsEnd(this._list, services.GetRequiredService<WindowMetrics>()));
+            };
+            this._list.SizeChanged += (_, _) => (this._list.Handler?.PlatformView as RecyclerView)?.InvalidateItemDecorations();
+        }
         this._grid.Add(this._paging, 0, 0);
         this.Body = this._grid;
+        this.Contents.BodyToEdge = this._toEdge;
         this.Reload();
     }
 
@@ -320,6 +339,7 @@ public sealed class ListPage : AppPage, IReloadable
             reachable = now;
             this.Header.IsVisible = now;
             this.Body = now ? this._grid : new Player.PlayerView(services, null);
+            this.Contents.BodyToEdge = now && this._toEdge;
         };
 
         this._server.Changed += follow;
@@ -768,7 +788,7 @@ public sealed class ListPage : AppPage, IReloadable
         column = new ShelfColumn();
         foreach (ShelfItems shelf in this._shelves.Where(shelf => shelf.Items.Count > 0))
         {
-            ShelfView view = new ShelfView(this._images, this._texts["home.seeAll"], true);
+            ShelfView view = new ShelfView(this._images, this._texts["home.seeAll"]);
             Func<Task>? seeAll = shelf.SeeAll;
 
             view.Show(shelf.Title, seeAll is null ? null : () => _ = seeAll(), [.. shelf.Items.Select(item => item.Card(this._images))]);
@@ -923,6 +943,61 @@ public sealed class ListPage : AppPage, IReloadable
             this._logger.LogWarning(error, "The letters of the list could not be read");
             return null;
         }
+    }
+
+    #endregion
+
+    #region Nested classes
+
+    /// <summary>
+    /// The end of the heading and of the rows of a list that reaches the right edge of the window: they keep
+    /// <c>content.right</c>, the footer reaches the edge
+    /// </summary>
+    private sealed class RowsEnd : RecyclerView.ItemDecoration
+    {
+        #region Class fields
+
+        /// <summary>
+        /// The list, with its footer
+        /// </summary>
+        private readonly CollectionView _list;
+
+        /// <summary>
+        /// The measures of the window
+        /// </summary>
+        private readonly WindowMetrics _metrics;
+
+        #endregion
+
+        #region Constructor
+
+        /// <summary>
+        /// Creates the end
+        /// </summary>
+        /// <param name="list">The list, with its footer</param>
+        /// <param name="metrics">The measures of the window</param>
+        public RowsEnd(CollectionView list, WindowMetrics metrics)
+        {
+            this._list = list;
+            this._metrics = metrics;
+        }
+
+        #endregion
+
+        #region Public methods
+
+        /// <inheritdoc />
+        public override void GetItemOffsets(Android.Graphics.Rect outRect, Android.Views.View view, RecyclerView parent, RecyclerView.State state)
+        {
+            int position = parent.GetChildAdapterPosition(view);
+
+            // The footer is the last view of the list
+            if (position < 0 || (this._list.Footer is not null && position == state.ItemCount - 1))
+                return;
+            outRect.Right = parent.Context!.Px(this._metrics.Frame.ContentRight);
+        }
+
+        #endregion
     }
 
     #endregion

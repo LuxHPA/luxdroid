@@ -44,9 +44,8 @@ public sealed class ShelfColumn : VerticalStackLayout
 /// <summary>
 /// A shelf: its heading in <c>type.label</c> with the small ghost button «see all» at the right, and its media cards in
 /// a row that scrolls sideways. A drag on the row that goes more sideways than down or up scrolls the row, also where
-/// it starts on a slant, and any other scrolls the page. On a page whose body reaches the right edge of the window,
-/// «see all» and the last card at the end of the row keep <c>content.right</c>, the cards run out of the window under
-/// it; inside the margins of a page, the row ends at them.
+/// it starts on a slant, and any other scrolls the page. The shelf reaches the right edge of the window: «see all» and the last card at the end
+/// of the row keep <c>content.right</c>, the cards run out of the window under it.
 /// </summary>
 public sealed class ShelfView : NativeView
 {
@@ -92,11 +91,6 @@ public sealed class ShelfView : NativeView
     private readonly WindowMetrics _metrics;
 
     /// <summary>
-    /// The shelf stands inside the margins of its page, which keep <c>content.right</c>
-    /// </summary>
-    private readonly bool _inset;
-
-    /// <summary>
     /// The title
     /// </summary>
     private string _title = string.Empty;
@@ -135,13 +129,10 @@ public sealed class ShelfView : NativeView
     /// </summary>
     /// <param name="covers">Where the covers come from</param>
     /// <param name="seeAllText">The text of «see all»</param>
-    /// <param name="inset">The shelf stands inside the margins of its page; false for a page whose body reaches the
-    /// right edge of the window</param>
-    public ShelfView(ICoverSource covers, string seeAllText, bool inset = false)
+    public ShelfView(ICoverSource covers, string seeAllText)
     {
         this._covers = covers;
         this._seeAllText = seeAllText;
-        this._inset = inset;
         this._metrics = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>();
     }
 
@@ -183,8 +174,9 @@ public sealed class ShelfView : NativeView
         this._seeAllView = seeAllView;
         seeAllView.Visibility = this._seeAll is null ? ViewStates.Invisible : ViewStates.Visible;
 
-        // The touch area of «see all» stands over the room above the heading and over the one of the cards
-        heading.SetPadding(0, android.Px(SHELF_GAP - (LuxSizes.TouchMin - HEADING_HEIGHT) / 2), 0, 0);
+        // The touch area of «see all» stands over the room above the heading and over the one of the cards; the end
+        // keeps content.right from the first layout, which a list lays out once
+        heading.SetPaddingRelative(0, android.Px(SHELF_GAP - (LuxSizes.TouchMin - HEADING_HEIGHT) / 2), android.Px(this._metrics.Frame.ContentRight), 0);
         this._titleView = android.Text(LuxType.Label);
         this._titleView.Text = this._title;
         this._titleView.SetTextColor(Natives.Native(Palette.Text2));
@@ -197,13 +189,14 @@ public sealed class ShelfView : NativeView
         this._adapter.Show(this._cards);
         cards.SetLayoutManager(new LinearLayoutManager(android, LinearLayoutManager.Horizontal, false));
         cards.SetAdapter(this._adapter);
+        cards.SetPaddingRelative(0, 0, android.Px(this._metrics.Frame.ContentRight), 0);
         cards.SetClipToPadding(false);
         cards.AddOnItemTouchListener(new SidewaysDrag(ViewConfiguration.Get(android)!.ScaledTouchSlop));
         shelf.AddView(cards, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(CARDS_GAP - (LuxSizes.TouchMin - HEADING_HEIGHT) / 2) });
         // content.right and the side of the covers follow the class of the window, which a turn of the screen changes
         shelf.LayoutChange += (_, _) =>
         {
-            int end = this._inset ? 0 : android.Px(this._metrics.Frame.ContentRight);
+            int end = android.Px(this._metrics.Frame.ContentRight);
 
             if (heading.PaddingEnd != end)
             {
