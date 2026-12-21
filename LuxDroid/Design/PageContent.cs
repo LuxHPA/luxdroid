@@ -123,22 +123,32 @@ public sealed class PageContent : Grid
     #region Public methods
 
     /// <summary>
-    /// Follows the scrolling of the body in <paramref name="scroll"/>: the header steps down and the fade shows
+    /// Follows the scrolling of the body in <paramref name="scroll"/>: the header steps down and the fade shows. Its
+    /// end scrolls clear of the fade over the bottom
     /// </summary>
     /// <param name="scroll">The view that scrolls the body</param>
     public void Follow(ScrollView scroll)
     {
         this._scroller = scroll;
+        scroll.Padding = new Thickness(0, 0, 0, BOTTOM_FADE);
         scroll.Scrolled += (_, scrolled) => this.Scrolled(scrolled.ScrollY);
     }
 
     /// <summary>
-    /// Follows the scrolling of the body in <paramref name="list"/>: the header steps down and the fade shows
+    /// Follows the scrolling of the body in <paramref name="list"/>: the header steps down and the fade shows. Its last
+    /// row scrolls clear of the fade over the bottom
     /// </summary>
     /// <param name="list">The list that scrolls the body</param>
     public void Follow(ItemsView list)
     {
         this._scroller = list;
+        list.HandlerChanged += (_, _) =>
+        {
+            if (list.Handler?.PlatformView is not AndroidX.RecyclerView.Widget.RecyclerView rows)
+                return;
+            rows.SetClipToPadding(false);
+            rows.SetPadding(rows.PaddingLeft, rows.PaddingTop, rows.PaddingRight, rows.Context!.Px(BOTTOM_FADE));
+        };
         // The offset of MAUI adds up the moves of the list and misses its jumps, as those of the letter index: the one of
         // Android follows both
         list.Scrolled += (_, _) =>
