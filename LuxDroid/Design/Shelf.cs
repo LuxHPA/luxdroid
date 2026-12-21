@@ -44,8 +44,9 @@ public sealed class ShelfColumn : VerticalStackLayout
 /// <summary>
 /// A shelf: its heading in <c>type.label</c> with the small ghost button «see all» at the right, and its media cards in
 /// a row that scrolls sideways. A drag on the row that goes more sideways than down or up scrolls the row, also where
-/// it starts on a slant, and any other scrolls the page. The shelf reaches the right edge of the window: «see all» and the last card at the end
-/// of the row keep <c>content.right</c>, the cards run out of the window under it.
+/// it starts on a slant, and any other scrolls the page. On a page whose body reaches the right edge of the window,
+/// «see all» and the last card at the end of the row keep <c>content.right</c>, the cards run out of the window under
+/// it; inside the margins of a page, the row ends at them.
 /// </summary>
 public sealed class ShelfView : NativeView
 {
@@ -91,14 +92,24 @@ public sealed class ShelfView : NativeView
     private readonly WindowMetrics _metrics;
 
     /// <summary>
+    /// The shelf stands inside the margins of its page, which keep <c>content.right</c>
+    /// </summary>
+    private readonly bool _inset;
+
+    /// <summary>
     /// The title
     /// </summary>
     private string _title = string.Empty;
 
     /// <summary>
-    /// What «see all» does
+    /// What «see all» does; null for a shelf without it
     /// </summary>
     private Action? _seeAll;
+
+    /// <summary>
+    /// «see all» of Android, once built
+    /// </summary>
+    private Android.Views.View? _seeAllView;
 
     /// <summary>
     /// The cards shown
@@ -124,10 +135,13 @@ public sealed class ShelfView : NativeView
     /// </summary>
     /// <param name="covers">Where the covers come from</param>
     /// <param name="seeAllText">The text of «see all»</param>
-    public ShelfView(ICoverSource covers, string seeAllText)
+    /// <param name="inset">The shelf stands inside the margins of its page; false for a page whose body reaches the
+    /// right edge of the window</param>
+    public ShelfView(ICoverSource covers, string seeAllText, bool inset = false)
     {
         this._covers = covers;
         this._seeAllText = seeAllText;
+        this._inset = inset;
         this._metrics = IPlatformApplication.Current!.Services.GetRequiredService<WindowMetrics>();
     }
 
@@ -139,15 +153,16 @@ public sealed class ShelfView : NativeView
     /// Shows <paramref name="cards"/> under <paramref name="title"/>
     /// </summary>
     /// <param name="title">The title</param>
-    /// <param name="seeAll">What «see all» does</param>
+    /// <param name="seeAll">What «see all» does; null for a shelf without it, whose heading keeps its height</param>
     /// <param name="cards">The cards</param>
-    public void Show(string title, Action seeAll, IReadOnlyList<CardContent> cards)
+    public void Show(string title, Action? seeAll, IReadOnlyList<CardContent> cards)
     {
         this._title = title;
         this._seeAll = seeAll;
         this._cards = cards;
         if (this._titleView is not null)
             this._titleView.Text = title;
+        this._seeAllView?.Visibility = seeAll is null ? ViewStates.Invisible : ViewStates.Visible;
         this._adapter?.Show(cards);
     }
 
@@ -164,6 +179,9 @@ public sealed class ShelfView : NativeView
         Button seeAll = new Button(this._seeAllText) { Ghost = true, Small = true };
         Android.Views.View seeAllView = seeAll.Native(android);
         RecyclerView cards = new RecyclerView(android);
+
+        this._seeAllView = seeAllView;
+        seeAllView.Visibility = this._seeAll is null ? ViewStates.Invisible : ViewStates.Visible;
 
         // The touch area of «see all» stands over the room above the heading and over the one of the cards
         heading.SetPadding(0, android.Px(SHELF_GAP - (LuxSizes.TouchMin - HEADING_HEIGHT) / 2), 0, 0);
@@ -185,7 +203,7 @@ public sealed class ShelfView : NativeView
         // content.right and the side of the covers follow the class of the window, which a turn of the screen changes
         shelf.LayoutChange += (_, _) =>
         {
-            int end = android.Px(this._metrics.Frame.ContentRight);
+            int end = this._inset ? 0 : android.Px(this._metrics.Frame.ContentRight);
 
             if (heading.PaddingEnd != end)
             {

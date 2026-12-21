@@ -433,6 +433,21 @@ public sealed class LuxDspClient
     }
 
     /// <summary>
+    /// A list about an album of the library: <paramref name="list"/> is <c>artist-albums</c>, its artist with the first
+    /// of its other albums, or <c>similar</c>, the first of the albums similar to it
+    /// </summary>
+    /// <param name="albumRef">The album</param>
+    /// <param name="list">The list</param>
+    /// <param name="count">The albums at most</param>
+    /// <param name="type">The JSON of the answer</param>
+    /// <param name="cancellationToken">Stops the request</param>
+    /// <returns>The list</returns>
+    public Task<T> AlbumListAsync<T>(string albumRef, string list, int count, JsonTypeInfo<T> type, CancellationToken cancellationToken)
+    {
+        return this.GetAsync(FormattableString.Invariant($"api/library/albums/{Uri.EscapeDataString(albumRef)}/{list}?count={count}"), type, cancellationToken);
+    }
+
+    /// <summary>
     /// What the music server knows of an album of the library, for its sheet of information
     /// </summary>
     /// <param name="albumRef">The album</param>

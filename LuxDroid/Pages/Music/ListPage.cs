@@ -59,7 +59,9 @@ public sealed record ListTools(SortChoice Sort, Func<CancellationToken, Task<Lis
 /// to its row, another one reads the rows from it once the finger lifts, and the rows before are read a page at a time,
 /// then while scrolling up. Without rows the page shows the loading thread while it reads, the empty state, or the failure with
 /// Riprova: under the heading of a detail, which shows the item from the start, otherwise over the list, as
-/// CollectionView of Android loses rows inserted while a footer view changes.
+/// CollectionView of Android loses rows inserted while a footer view changes. For the same reason the shelves of a
+/// detail, read with its first page, come under the last row only once all the rows and the shelves are read, and stay:
+/// those with items, without any when none has them.
 /// </summary>
 public sealed class ListPage : AppPage, IReloadable
 {
@@ -205,6 +207,21 @@ public sealed class ListPage : AppPage, IReloadable
     /// The page before the rows read is being read
     /// </summary>
     private bool _earlier;
+
+    /// <summary>
+    /// The last row of the list is read
+    /// </summary>
+    private bool _ended;
+
+    /// <summary>
+    /// The shelves of a detail are being read, or were read
+    /// </summary>
+    private bool _shelvesAsked;
+
+    /// <summary>
+    /// The shelves of a detail, once read; null before
+    /// </summary>
+    private IReadOnlyList<ShelfItems>? _shelves;
 
     #endregion
 
@@ -605,6 +622,7 @@ public sealed class ListPage : AppPage, IReloadable
             letters = this.LoadIndexAsync(this._reading.Token);
         }
         this._more = false;
+        this._ended = false;
         this._status.Loading = fresh;
         this._paging.IsVisible = !fresh;
         this._status.Message = null;
@@ -644,6 +662,10 @@ public sealed class ListPage : AppPage, IReloadable
             this._items.Add(this.Marked(this.Choosable(item), now));
         _ = this.LoadFormatsAsync(page.Items, this._reading.Token);
         this._more = this._first + this._items.Count < page.Total && page.Items.Count > 0;
+        this._ended = !this._more;
+        if (offset == 0 && page.Shelves is not null && !this._shelvesAsked)
+            _ = this.LoadShelvesAsync(page.Shelves, this._reading.Token);
+        this.ShowShelves();
         if (this._items.Count > 0)
             this._status.Message = null;
         else if (text is null)
@@ -694,6 +716,66 @@ public sealed class ListPage : AppPage, IReloadable
 
             this._logger.LogWarning(error, "The formats of the albums could not be read");
         }
+    }
+
+    /// <summary>
+    /// Reads the shelves of a detail and shows them once the last row is read too; a failure is only logged, and the
+    /// page shows without them
+    /// </summary>
+    /// <param name="shelves">Reads the shelves</param>
+    /// <param name="token">Stops the reading, with the one of the rows</param>
+    /// <returns>A task that completes once the shelves are read</returns>
+    private async Task LoadShelvesAsync(Func<CancellationToken, Task<IReadOnlyList<ShelfItems>>> shelves, CancellationToken token)
+    {
+        this._shelvesAsked = true;
+        try
+        {
+            IReadOnlyList<ShelfItems> read = await shelves(token);
+            // Shelves read for rows read again are read again with their first page
+            if (token.IsCancellationRequested)
+            {
+                this._shelvesAsked = false;
+                return;
+            }
+
+            this._shelves = read;
+            this.ShowShelves();
+        }
+        catch (Exception error)
+        {
+            if (token.IsCancellationRequested && error is OperationCanceledException)
+            {
+                this._shelvesAsked = false;
+                return;
+            }
+            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                throw;
+
+            this._logger.LogWarning(error, "The shelves of the page could not be read");
+        }
+    }
+
+    /// <summary>
+    /// Puts the shelves of a detail that have items under the last row, once the shelves and the last row are read
+    /// </summary>
+    private void ShowShelves()
+    {
+        ShelfColumn column;
+
+        if (!this._ended || this._shelves is null || this._list.Footer is not null)
+            return;
+
+        column = new ShelfColumn();
+        foreach (ShelfItems shelf in this._shelves.Where(shelf => shelf.Items.Count > 0))
+        {
+            ShelfView view = new ShelfView(this._images, this._texts["home.seeAll"], true);
+            Func<Task>? seeAll = shelf.SeeAll;
+
+            view.Show(shelf.Title, seeAll is null ? null : () => _ = seeAll(), [.. shelf.Items.Select(item => item.Card(this._images))]);
+            column.Add(view);
+        }
+        if (column.Count > 0)
+            this._list.Footer = column;
     }
 
     /// <summary>

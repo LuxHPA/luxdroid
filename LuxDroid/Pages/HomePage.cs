@@ -203,7 +203,7 @@ public sealed class HomePage : AppPage, IReloadable
                 if (token.IsCancellationRequested)
                     return;
 
-                this._views[index].Show(shelf.Title, () => _ = shelf.SeeAll(), items.Select(Card).ToList());
+                this._views[index].Show(shelf.Title, () => _ = shelf.SeeAll(), items.Select(item => item.Card(this._images)).ToList());
                 this._views[index].IsVisible = items.Count > 0;
             }
             catch (Exception error)
@@ -225,19 +225,6 @@ public sealed class HomePage : AppPage, IReloadable
         this._status.Message = failure is null ? this._texts["player.listEmpty"].Value : this._texts["player.browseFailed"].Value;
         this._status.Cause = failure is null ? null : Snackbars.Cause(this._texts, failure);
         this._status.Retry = failure is not null;
-    }
-
-    /// <summary>
-    /// The card of an item of a shelf: a tap does what a tap on its row does, a long press opens the action sheet of
-    /// the row
-    /// </summary>
-    /// <param name="item">The item</param>
-    /// <returns>The card</returns>
-    private CardContent Card(MediaItem item)
-    {
-        return new CardContent(
-            item.Title, item.Subtitle, item.ImageKey, item.Icon ?? LuxIcons.TrackPlaceholder, () => item.Open?.Invoke(),
-            item.Actions.Count > 0 ? () => item.ShowActions(this._images) : null);
     }
 
     /// <summary>

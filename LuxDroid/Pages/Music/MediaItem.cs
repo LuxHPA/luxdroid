@@ -112,6 +112,18 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     {
         ActionSheet.Show(covers, new ActionHead(this.Title, this.Subtitle, this.ImageKey, this.Icon ?? LuxIcons.TrackPlaceholder, this.Person, this.ActionFacts), this.Actions);
     }
+
+    /// <summary>
+    /// The card of the item in a shelf: a tap does what a tap on its row does, a long press opens its action sheet
+    /// </summary>
+    /// <param name="covers">Where the cover comes from</param>
+    /// <returns>The card</returns>
+    public CardContent Card(ICoverSource covers)
+    {
+        return new CardContent(
+            this.Title, this.Subtitle, this.ImageKey, this.Icon ?? LuxIcons.TrackPlaceholder, () => this.Open?.Invoke(),
+            this.Actions.Count > 0 ? () => this.ShowActions(covers) : null);
+    }
 }
 
 /// <summary>
@@ -120,7 +132,9 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
 /// <param name="Items">The rows of the page</param>
 /// <param name="Total">The rows of the whole list</param>
 /// <param name="Header">The heading of a detail, on the first page</param>
-public sealed record MediaPage(IReadOnlyList<MediaItem> Items, int Total, DetailHeader? Header = null);
+/// <param name="Shelves">Reads the shelves of a detail, shown under its last row, on the first page; null for none</param>
+public sealed record MediaPage(
+    IReadOnlyList<MediaItem> Items, int Total, DetailHeader? Header = null, Func<CancellationToken, Task<IReadOnlyList<ShelfItems>>>? Shelves = null);
 
 /// <summary>
 /// A shelf of Home: the first items of a list of the music server, as cards in a row, and «see all» for the whole list
@@ -129,6 +143,14 @@ public sealed record MediaPage(IReadOnlyList<MediaItem> Items, int Total, Detail
 /// <param name="Load">Reads the items of the shelf</param>
 /// <param name="SeeAll">Opens the whole list</param>
 public sealed record Shelf(string Title, Func<CancellationToken, Task<List<MediaItem>>> Load, Func<Task> SeeAll);
+
+/// <summary>
+/// A shelf of a detail, read with its items: the first items of a list about the item, as cards in a row
+/// </summary>
+/// <param name="Title">The title</param>
+/// <param name="Items">The items</param>
+/// <param name="SeeAll">Opens the whole list; null for a shelf without one</param>
+public sealed record ShelfItems(string Title, IReadOnlyList<MediaItem> Items, Func<Task>? SeeAll);
 
 /// <summary>
 /// The heading of the page of an artist, an album, a genre or a playlist

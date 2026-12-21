@@ -295,8 +295,9 @@ public sealed class MusicNavigator
     }
 
     /// <summary>
-    /// Opens an album: its tracks with their numbers, by disc when it has more than one; a tap plays the album
-    /// from the track
+    /// Opens an album: its tracks with their numbers, by disc when it has more than one, a tap playing the album
+    /// from the track; under them, an album of the library has the shelves of the other albums of its artist and of the
+    /// albums similar to it
     /// </summary>
     /// <param name="albumRef">The album</param>
     /// <param name="header">The heading of the album, from what opened it</param>
@@ -329,8 +330,35 @@ public sealed class MusicNavigator
                 });
             }
 
-            return new MediaPage(rows, detail.Tracks.Total, this.Header(album));
+            return new MediaPage(rows, detail.Tracks.Total, this.Header(album), album.FromService ? null : reading => this.AlbumShelvesAsync(album, reading));
         }, header: header));
+    }
+
+    /// <summary>
+    /// Reads the shelves under the tracks of an album, at the same time: the other albums of its artist, with «see all»
+    /// for the page of the artist, and the albums similar to it
+    /// </summary>
+    /// <param name="album">The album</param>
+    /// <param name="token">Stops the reading</param>
+    /// <returns>The shelves, in their order</returns>
+    private async Task<IReadOnlyList<ShelfItems>> AlbumShelvesAsync(Album album, CancellationToken token)
+    {
+        Task<ArtistDetail>? others = album.ArtistRef is null
+            ? null
+            : this._client.AlbumListAsync(album.Ref, "artist-albums", LibraryPages.SHELF_SIZE, ServerJsonContext.Default.ArtistDetail, token);
+        Task<Page<Album>> similar = this._client.AlbumListAsync(album.Ref, "similar", LibraryPages.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token);
+        List<ShelfItems> shelves = new List<ShelfItems>();
+
+        await Task.WhenAll(others ?? Task.CompletedTask, similar);
+        if (others is not null)
+        {
+            Artist artist = (await others).Artist;
+            shelves.Add(new ShelfItems(
+                this._texts["music.moreFrom", artist.Name], [.. (await others).Albums.Items.Select(this.Row)],
+                () => this.OpenArtistAsync(artist.Ref, this.Header(artist))));
+        }
+        shelves.Add(new ShelfItems(this._texts["music.similarAlbums"], [.. (await similar).Items.Select(this.Row)], null));
+        return shelves;
     }
 
     /// <summary>

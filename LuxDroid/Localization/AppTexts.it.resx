@@ -158,6 +158,7 @@
   <data name="music.info.tracks" xml:space="preserve"><value>Brani</value></data>
   <data name="music.info.year" xml:space="preserve"><value>Anno</value></data>
   <data name="music.letters" xml:space="preserve"><value>Indice alfabetico</value></data>
+  <data name="music.moreFrom" xml:space="preserve"><value>Altro di {0}</value></data>
   <data name="music.played.AddToQueue" xml:space="preserve"><value>Aggiunto alla coda</value></data>
   <data name="music.played.PlayNext" xml:space="preserve"><value>Riprodotto subito dopo</value></data>
   <data name="music.playFailed.AddToQueue" xml:space="preserve"><value>Impossibile aggiungere alla coda</value></data>
@@ -165,6 +166,7 @@
   <data name="music.playFailed.PlayNow" xml:space="preserve"><value>Impossibile riprodurre</value></data>
   <data name="music.playFailed.PlayShuffled" xml:space="preserve"><value>Impossibile riprodurre in ordine casuale</value></data>
   <data name="music.playFailed.StartRadio" xml:space="preserve"><value>Impossibile avviare la radio</value></data>
+  <data name="music.similarAlbums" xml:space="preserve"><value>Album simili</value></data>
   <data name="music.sort" xml:space="preserve"><value>Ordina</value></data>
   <data name="music.sort.added" xml:space="preserve"><value>Data di aggiunta</value></data>
   <data name="music.sort.album" xml:space="preserve"><value>Album</value></data>
