@@ -335,8 +335,8 @@ public sealed class MusicNavigator
     }
 
     /// <summary>
-    /// Reads the shelves under the tracks of an album, at the same time: the other albums of its artist, with «see all»
-    /// for the page of the artist, and the albums similar to it
+    /// Reads the shelves under the tracks of an album, at the same time: the other albums of its artist and the albums
+    /// similar to it, each with «see all» for the whole list, as cells under the title of the shelf
     /// </summary>
     /// <param name="album">The album</param>
     /// <param name="token">Stops the reading</param>
@@ -345,19 +345,27 @@ public sealed class MusicNavigator
     {
         Task<ArtistDetail>? others = album.ArtistRef is null
             ? null
-            : this._client.AlbumListAsync(album.Ref, "artist-albums", LibraryPages.SHELF_SIZE, ServerJsonContext.Default.ArtistDetail, token);
-        Task<Page<Album>> similar = this._client.AlbumListAsync(album.Ref, "similar", LibraryPages.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token);
+            : this._client.AlbumListAsync(album.Ref, "artist-albums", 0, LibraryPages.SHELF_SIZE, ServerJsonContext.Default.ArtistDetail, token);
+        Task<Page<Album>> similar = this._client.AlbumListAsync(album.Ref, "similar", 0, LibraryPages.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token);
+        string similarTitle = this._texts["music.similarAlbums"];
         List<ShelfItems> shelves = new List<ShelfItems>();
 
         await Task.WhenAll(others ?? Task.CompletedTask, similar);
         if (others is not null)
         {
-            Artist artist = (await others).Artist;
-            shelves.Add(new ShelfItems(
-                this._texts["music.moreFrom", artist.Name], [.. (await others).Albums.Items.Select(this.Row)],
-                () => this.OpenArtistAsync(artist.Ref, this.Header(artist))));
+            string title = this._texts["music.moreFrom", (await others).Artist.Name];
+
+            shelves.Add(new ShelfItems(title, [.. (await others).Albums.Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, reading) =>
+            {
+                Page<Album> page = (await this._client.AlbumListAsync(album.Ref, "artist-albums", offset, count, ServerJsonContext.Default.ArtistDetail, reading)).Albums;
+                return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
+            }, albums: true))));
         }
-        shelves.Add(new ShelfItems(this._texts["music.similarAlbums"], [.. (await similar).Items.Select(this.Row)], null));
+        shelves.Add(new ShelfItems(similarTitle, [.. (await similar).Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, similarTitle, async (offset, count, _, reading) =>
+        {
+            Page<Album> page = await this._client.AlbumListAsync(album.Ref, "similar", offset, count, ServerJsonContext.Default.PageAlbum, reading);
+            return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
+        }, albums: true))));
         return shelves;
     }
 
