@@ -26,6 +26,7 @@ using LuxHPA.Api;
 using System.Text.Json;
 using CarItem = Android.Support.V4.Media.MediaBrowserCompat.MediaItem;
 using PlayState = LuxHPA.Api.PlayState;
+using PlayerState = LuxDroid.Playback.PlayerState;
 
 namespace LuxDroid.Platform;
 

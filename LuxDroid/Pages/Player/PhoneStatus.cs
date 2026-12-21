@@ -12,6 +12,7 @@ using LuxHPA.Player.App;
 using LuxHPA.Protocol;
 using LuxHPA.Api;
 using LuxHPA.Api.Json;
+using PlayerState = LuxDroid.Playback.PlayerState;
 using LuxDroid.Design;
 
 namespace LuxDroid.Pages.Player;
@@ -266,8 +267,11 @@ public sealed class PhoneStatus
                 StepFormat.Pcm pcm => this._formats.Source(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
                 _ => string.Empty,
             };
+            // A player LuxDSP configures has no device until its configuration applies
             if (this._server.Remote)
-                return new SignalOutput(format.Length > 0 ? format : null, status!.Info.Device.Name, this._formats.Backend(status.Info.Device.Backend));
+                return status!.Info.Device is { } device
+                    ? new SignalOutput(format.Length > 0 ? format : null, device.Name, this._formats.Backend(device.Backend))
+                    : new SignalOutput(format.Length > 0 ? format : null, "—", null);
             chosen = this._host.OutputList.ChosenOutput();
             return new SignalOutput(format.Length > 0 ? format : null, chosen is null ? null : this._texts.DeviceName(chosen.Value.Output),
                 chosen is null ? null : this._texts.ShortDriver(chosen.Value.Driver));
