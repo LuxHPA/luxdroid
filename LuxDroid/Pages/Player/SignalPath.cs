@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Design;
 using LuxDroid.Localization;
+using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Json;
 using System.Globalization;
@@ -13,10 +14,10 @@ using System.Text.Json.Nodes;
 namespace LuxDroid.Pages.Player;
 
 /// <summary>
-/// The steps of the current track of the player of the phone, the chain of SoX under one band, and the clipping of
+/// The steps of the current track of the player the app controls, the chain of SoX under one band, and the clipping of
 /// the whole path. The phone shows its device in a step of its own, which ends the path, in place of the device step
-/// of LuxDSP. While the phone plays on a driver of Android the music volume of Android attenuates, and the step of
-/// the phone shows it in place of the volume step of LuxDSP.
+/// of LuxDSP; another player ends the path with the device step. While the phone plays on a driver of Android the
+/// music volume of Android attenuates, and the step of the phone shows it in place of the volume step of LuxDSP.
 /// </summary>
 /// <param name="Clipping">A step clips</param>
 /// <param name="Route">The format at the source and at the player; null without a source or a transport step</param>
@@ -31,11 +32,12 @@ public sealed record SignalPathView(bool Clipping, SignalRoute? Route, IReadOnly
     /// <param name="texts">The texts of the interface</param>
     /// <param name="formats">The labels of numbers and rates</param>
     /// <param name="path">The path</param>
+    /// <param name="phone">The path is the one of the phone, whose own step takes the place of the device step</param>
     /// <param name="androidVolume">The phone plays on a driver of Android, whose music volume attenuates</param>
     /// <returns>The view</returns>
-    public static SignalPathView Of(IStringLocalizer<AppTexts> texts, Formats formats, SignalPathPresence path, bool androidVolume)
+    public static SignalPathView Of(IStringLocalizer<AppTexts> texts, Formats formats, SignalPathPresence path, bool phone, bool androidVolume)
     {
-        return new Builder(texts, formats).Build(path, androidVolume);
+        return new Builder(texts, formats).Build(path, phone, androidVolume);
     }
 
     #endregion
@@ -91,11 +93,12 @@ public sealed record SignalPathView(bool Clipping, SignalRoute? Route, IReadOnly
         /// The view of a path with the live values of its stream
         /// </summary>
         /// <param name="path">The path</param>
+        /// <param name="phone">The path is the one of the phone, whose own step takes the place of the device step</param>
         /// <param name="androidVolume">The phone plays on a driver of Android, whose music volume attenuates</param>
         /// <returns>The view</returns>
-        public SignalPathView Build(SignalPathPresence path, bool androidVolume)
+        public SignalPathView Build(SignalPathPresence path, bool phone, bool androidVolume)
         {
-            List<SignalPathRow?> rows = this.Rows(path, androidVolume);
+            List<SignalPathRow?> rows = this.Rows(path, phone, androidVolume);
             List<SignalPathRow> items = this.Items(path, rows);
             SignalRoute? route = this.Route(path);
 
@@ -107,19 +110,21 @@ public sealed record SignalPathView(bool Clipping, SignalRoute? Route, IReadOnly
         #region Private methods
 
         /// <summary>
-        /// A row for each step, by its index; none for the device, nor for the volume under the music volume of Android
+        /// A row for each step, by its index; none for the device of the phone, nor for the volume under the music
+        /// volume of Android
         /// </summary>
         /// <param name="path">The path</param>
+        /// <param name="phone">The path is the one of the phone, whose own step takes the place of the device step</param>
         /// <param name="androidVolume">The phone plays on a driver of Android, whose music volume attenuates</param>
         /// <returns>The row of each step; null for a step without one</returns>
-        private List<SignalPathRow?> Rows(SignalPathPresence path, bool androidVolume)
+        private List<SignalPathRow?> Rows(SignalPathPresence path, bool phone, bool androidVolume)
         {
             List<SignalPathRow?> rows = new List<SignalPathRow?>(path.Steps.Count);
 
             for (int index = 0; index < path.Steps.Count; index++)
             {
                 SignalStep step = path.Steps[index];
-                if (step.Kind == StepKind.Device || (androidVolume && step.Kind == StepKind.Volume))
+                if ((phone && step.Kind == StepKind.Device) || (androidVolume && step.Kind == StepKind.Volume))
                 {
                     rows.Add(null);
                 }
@@ -377,11 +382,46 @@ public sealed record SignalPathView(bool Clipping, SignalRoute? Route, IReadOnly
                     parts.Insert(0, Carried(step.Output));
                     return new StepFace(this._texts["signalPath.transport"], string.Join(" · ", parts), []);
                 }
+                case StepKind.Device:
+                    return this.Device(p);
                 case StepKind.Volume:
                     return this.Volume(p);
                 default:
                     return new StepFace(SnakeCaseEnumConverter<StepKind>.Name(step.Kind), string.Join(" · ", this.FormatParts(step.Output, false)), []);
             }
+        }
+
+        /// <summary>
+        /// The device of the player: its name or backend, its access, its sample format, its rate and its delay
+        /// </summary>
+        /// <param name="p">The parameters of the step</param>
+        /// <returns>The description of the step</returns>
+        private StepFace Device(JsonObject p)
+        {
+            JsonObject? format = p["format"] as JsonObject;
+            string? backend = p["backend"] is null ? null : this._formats.Backend(p["backend"].Deserialize(ServerJsonContext.Default.OutputBackend)!);
+            string name = Text(p["device"], string.Empty);
+            string sample = Text(format?["sample"], string.Empty);
+            double? hardwareRate = Number(format?["device_rate_hz"]);
+            double? delay = Number(p["delay_us"]);
+            List<SignalPathFact> details = new List<SignalPathFact>();
+            string access = Text(p["access"], string.Empty) switch
+            {
+                "exclusive" => this._texts["signalPath.exclusive"],
+                "shared" => this._texts["signalPath.shared"],
+                _ => MISSING,
+            };
+
+            details.Add(new SignalPathFact(this._texts["signalPath.access"], access));
+            if (sample.Length > 0)
+                details.Add(new SignalPathFact(this._texts["signalPath.sampleFormat"], sample));
+            if (hardwareRate > 0)
+                details.Add(new SignalPathFact(this._texts["signalPath.hardwareRate"], this._formats.Rate((uint)hardwareRate.Value)));
+            details.Add(new SignalPathFact(
+                this._texts["signalPath.deviceDelay"], delay is null ? this._texts["signalPath.undeclared"] : $"{this._formats.Number(delay.Value / 1000, 1)} ms"));
+            // The standard output has "-" for a device: only the backend names it
+            return new StepFace(
+                this._texts["signalPath.device"], string.Join(" · ", new[] { name == "-" ? null : name, backend }.Where(part => !string.IsNullOrEmpty(part))), details);
         }
 
         /// <summary>

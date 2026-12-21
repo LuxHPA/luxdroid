@@ -12,9 +12,10 @@ using LuxDroid.Design;
 namespace LuxDroid.Pages.Settings;
 
 /// <summary>
-/// Settings, the tab: the group «This phone», each row with its value under it. USB is there with the USB driver,
-/// Built-in DAC with the output on the built-in DAC; the values follow the player, the outputs of the phone and the
-/// zone of Roon as they change.
+/// Settings, the tab: the group «This phone», each row with its value under it. With the player of the phone stopped
+/// by the user, the select of the player the app controls follows its switch, with the LuxDSP players of the music
+/// server and the one chosen. USB is there with the USB driver, Built-in DAC with the output on the built-in DAC; the
+/// values follow the player, the outputs of the phone and the zone of Roon as they change.
 /// </summary>
 public sealed class SettingsPage : AppPage
 {
@@ -68,6 +69,22 @@ public sealed class SettingsPage : AppPage
     /// Asks Android for the access to the DAC, in place of the switch while the player waits for it
     /// </summary>
     private readonly Button _access;
+
+    /// <summary>
+    /// The select of the player the app controls
+    /// </summary>
+    private readonly Select<string?> _remote;
+
+    /// <summary>
+    /// The select of the player the app controls with the spacing of a form, shown while the user stopped the player
+    /// of the phone
+    /// </summary>
+    private readonly FormColumn _remoteForm;
+
+    /// <summary>
+    /// The players the select lists
+    /// </summary>
+    private List<Choice<string?>> _remoteChoices = new List<Choice<string?>>();
 
     /// <summary>
     /// The row of the source
@@ -127,14 +144,19 @@ public sealed class SettingsPage : AppPage
         this._access = new Button(texts["output.requestAccess"]);
         this._access.Clicked += (_, _) => this._host.RequestDacAccess();
         // The switch shows whether the player runs, and turns while a start is under way: only a change away from
-        // what the state shows is a choice of the user
+        // what the state shows is a choice of the user. Turned on, the app controls the phone again
         this._running.Toggled += async (_, change) =>
         {
             if (change.Value == (this._host.State.Action == PlayerAction.Stop))
                 return;
+            if (change.Value)
+                this._settings.Save(RemoteSettings.Default);
             await (change.Value ? this._host.StartAsync() : this._host.StopAsync());
         };
         this._player = new SettingsRow(texts["settings.phonePlayer"], new Grid { Children = { this._running, this._access } });
+        this._remote = new Select<string?>(texts["settings.remotePlayer"], this._remoteChoices, null);
+        this._remote.Changed += () => this._settings.Save(new RemoteSettings(this._remote.Value, this._remoteChoices.Find(choice => choice.Value == this._remote.Value)!.Label));
+        this._remoteForm = new FormColumn { this._remote };
         this._source = this.Opens<SourcePage>(texts["settings.source"], services);
         this._output = this.Opens<OutputPage>(texts["settings.output"], services);
         this._volume = this.Opens<VolumePage>(texts["settings.volume"], services);
@@ -149,7 +171,7 @@ public sealed class SettingsPage : AppPage
                 Children =
                 {
                     new GroupHeader(texts["settings.phone"]),
-                    this._player, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
+                    this._player, this._remoteForm, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
                     new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE), SettingsRowEnd.Outside),
                     new SettingsRow(texts["settings.privacy"], () => Launcher.Default.OpenAsync(PRIVACY_PAGE), SettingsRowEnd.Outside),
                     this.Opens<DiagnosticsPage>(texts["diagnostics.title"], services),
@@ -176,6 +198,7 @@ public sealed class SettingsPage : AppPage
         this._host.StateChanged += this.OnChanged;
         this._host.OutputsChanged += this.OnChanged;
         this._server.Changed += this.Show;
+        this._settings.Changed += this.OnChanged;
         this.Show();
     }
 
@@ -186,6 +209,7 @@ public sealed class SettingsPage : AppPage
         this._host.StateChanged -= this.OnChanged;
         this._host.OutputsChanged -= this.OnChanged;
         this._server.Changed -= this.Show;
+        this._settings.Changed -= this.OnChanged;
     }
 
     #endregion
@@ -243,11 +267,12 @@ public sealed class SettingsPage : AppPage
         this._running.IsEnabled = state.Action == PlayerAction.Start || state.Action == PlayerAction.Stop;
         this._running.IsToggled = state.Action == PlayerAction.Stop;
         this._access.IsVisible = state.Action == PlayerAction.RequestAccess;
+        this.ShowRemote();
 
         luxdsp = this._settings.Source.Chosen
             ? this._texts["common.pair", this._texts["source.luxdsp"], this._settings.Source.Server!.Authority].Value
             : this._texts["settings.noSource"].Value;
-        zone = this._server.Info?.ZoneName == true ? this._server.Current?.Player.Name : null;
+        zone = this._server.Info?.ZoneName == true && !this._server.Remote ? this._server.Current?.Player.Name : null;
         this._source.Value = zone is null ? luxdsp : this._texts["settings.sourceZone", luxdsp, zone];
 
         listed = this.ShowOutput();
@@ -258,6 +283,27 @@ public sealed class SettingsPage : AppPage
         this._dac.Value = this._texts["common.pair", this._texts["dac.format." + this._settings.BuiltInDac.AudioFormat], this._texts["dac.buffer." + this._settings.BuiltInDac.Buffer]];
         this._behavior.Value = this.BehaviorValue();
         this._advanced.Value = this._settings.Advanced.PlayerName;
+    }
+
+    /// <summary>
+    /// Shows the select of the player the app controls while the user stopped the player of the phone: the LuxDSP
+    /// players of the music server but the phone, and the one chosen also while the music server does not list it. It
+    /// is filled again only when they changed, so that its menu stays open meanwhile
+    /// </summary>
+    private void ShowRemote()
+    {
+        RemoteSettings remote = this._settings.Remote;
+        List<Choice<string?>> choices = [.. this._server.Players
+            .Where(player => player.LuxDspPlayerId != this._server.PhonePlayerId)
+            .Select(player => new Choice<string?>(player.LuxDspPlayerId, player.Name))];
+
+        this._remoteForm.IsVisible = this._host.StoppedByUser;
+        if (remote.Chosen && !choices.Exists(choice => choice.Value == remote.PlayerId))
+            choices.Add(new Choice<string?>(remote.PlayerId, remote.PlayerName!));
+        if (choices.SequenceEqual(this._remoteChoices) && this._remote.Value == remote.PlayerId)
+            return;
+        this._remoteChoices = choices;
+        this._remote.Fill(choices, remote.PlayerId);
     }
 
     /// <summary>

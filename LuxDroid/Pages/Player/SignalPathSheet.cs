@@ -14,12 +14,13 @@ using System.Diagnostics;
 namespace LuxDroid.Pages.Player;
 
 /// <summary>
-/// The signal path of the player of the phone in a sheet, as LuxDSP draws it: the state of the phone with its dot, the
-/// clipping when there is any, the route from the format of the source to the one of the device, and the steps on the
-/// rail, the chain of SoX in a chip block with its engine and its speed, the live values at the end and the details of
-/// a step on a tap. The last step is the phone, in place of the device step of LuxDSP: its device and driver, the
-/// access, the format, the volume and the underruns. On a driver of Android the volume is the music volume of Android,
-/// which takes the place of the volume step of LuxDSP.
+/// The signal path of the player the app controls in a sheet, as LuxDSP draws it: the state of the player with its
+/// dot, the clipping when there is any, the route from the format of the source to the one of the device, and the steps
+/// on the rail, the chain of SoX in a chip block with its engine and its speed, the live values at the end and the
+/// details of a step on a tap. For the phone the last step is the phone, in place of the device step of LuxDSP: its
+/// device and driver, the access, the format, the volume and the underruns. On a driver of Android the volume is the
+/// music volume of Android, which takes the place of the volume step of LuxDSP. Another player ends with the device
+/// step of LuxDSP.
 /// While open and the app visible it follows the state at most every <see cref="s_period"/>.
 /// </summary>
 public sealed class SignalPathSheet : ScrollView
@@ -129,7 +130,7 @@ public sealed class SignalPathSheet : ScrollView
     #region Public methods
 
     /// <summary>
-    /// Opens the signal path of the player of the phone
+    /// Opens the signal path of the player the app controls
     /// </summary>
     /// <param name="services">The services of the app</param>
     public static void Show(IServiceProvider services)
@@ -181,22 +182,27 @@ public sealed class SignalPathSheet : ScrollView
     }
 
     /// <summary>
-    /// Shows the path as it stands now, with the step of the phone at its end, which ends the path with its device,
-    /// its underruns and how it plays
+    /// Shows the path as it stands now; for the phone with its own step at the end, which ends the path with its
+    /// device, its underruns and how it plays
     /// </summary>
     private void Draw()
     {
-        SignalPathPresence? signalPath = this._server.PhoneStatus?.SignalPath;
-        SignalPathView? path = signalPath is null ? null : SignalPathView.Of(this._texts, this._formats, signalPath, this._status.AndroidVolume);
-        ulong? underruns = this._status.Underruns;
-        List<SignalPathChip> phoneChips = new List<SignalPathChip>();
+        bool phone = !this._server.Remote;
+        SignalPathPresence? signalPath = this._server.TargetStatus?.SignalPath;
+        SignalPathView? path = signalPath is null ? null : SignalPathView.Of(this._texts, this._formats, signalPath, phone, this._status.AndroidVolume);
         List<SignalPathRow> rows = new List<SignalPathRow>(path?.Items ?? Array.Empty<SignalPathRow>());
 
-        if (underruns is not null)
-            phoneChips.Add(new SignalPathChip(this._texts["signalPath.underruns", this._formats.Number(underruns.Value)], Danger: underruns.Value > 0));
-        rows.Add(new SignalPathRow(
-            PHONE_KEY, this._texts["signalPath.phone"], this._status.Output, phoneChips, Array.Empty<SignalPathFact>(), string.Empty, underruns > 0,
-            Array.Empty<SignalPathRow>(), this._status.Playing(this._volume)));
+        if (phone)
+        {
+            ulong? underruns = this._status.Underruns;
+            List<SignalPathChip> phoneChips = new List<SignalPathChip>();
+
+            if (underruns is not null)
+                phoneChips.Add(new SignalPathChip(this._texts["signalPath.underruns", this._formats.Number(underruns.Value)], Danger: underruns.Value > 0));
+            rows.Add(new SignalPathRow(
+                PHONE_KEY, this._texts["signalPath.phone"], this._status.Output, phoneChips, Array.Empty<SignalPathFact>(), string.Empty, underruns > 0,
+                Array.Empty<SignalPathRow>(), this._status.Playing(this._volume)));
+        }
         if (this._chain.Show(this._status.State, this._status.StateTone, path?.Clipping == true ? this._texts["signalPath.clipping"].Value : null, path?.Route, rows))
             this._builds++;
         else

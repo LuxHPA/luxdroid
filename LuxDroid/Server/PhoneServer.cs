@@ -56,10 +56,11 @@ public enum ServerLink
 }
 
 /// <summary>
-/// LuxDSP as the phone sees it: one session and one hub for the whole app, the control plane with the LuxDSP player
-/// of the phone, the control of the music server and the player of the music server that is the phone, followed on the
-/// hub: the one LuxDSP names with the id of the player of the phone, on LMS and on Roon alike. The state changes on
-/// the main thread only. The pages follow <see cref="Changed"/>, raised once per change while a page is on the screen;
+/// LuxDSP as the phone sees it: one session and one hub for the whole app, the control plane with the LuxDSP players,
+/// the control of the music server and the player of the music server the app controls, followed on the hub: the one
+/// LuxDSP names with the id of the target, on LMS and on Roon alike. The target is the player of the phone, or the
+/// player of the settings while the user stopped the player of the phone and Android Auto does not project it. The
+/// state changes on the main thread only. The pages follow <see cref="Changed"/>, raised once per change while a page is on the screen;
 /// the media session follows <see cref="NowPlayingChanged"/>, raised also off the screen. Off the screen the hub reads
 /// the control plane for the state of its control alone, and the whole state is read again once a page is back.
 /// </summary>
@@ -159,10 +160,15 @@ public sealed class PhoneServer
     private int _readings;
 
     /// <summary>
-    /// The hub opened again since the player of the phone was last followed: LuxDSP follows a player for each
-    /// connection, so the player is followed again also when it is the same, and its state stays until the answer
+    /// The hub opened again since the target was last followed: LuxDSP follows a player for each connection, so the
+    /// player is followed again also when it is the same, and its state stays until the answer
     /// </summary>
     private bool _followAgain;
+
+    /// <summary>
+    /// The LuxDSP player <see cref="MusicServerPlayerId"/> was looked for last
+    /// </summary>
+    private string? _followedTarget;
 
     /// <summary>
     /// The latest control plane of the hub not taken yet; of a burst only the last one
@@ -273,12 +279,17 @@ public sealed class PhoneServer
         settings.Changed += () => MainThread.BeginInvokeOnMainThread(() =>
         {
             if (this._settings.Source == this._source)
+            {
+                this.Retarget();
                 return;
+            }
             this._source = this._settings.Source;
             this._client.TakeAddress();
             this._refusals = 0;
             this.Restart();
         });
+        host.StateChanged += () => MainThread.BeginInvokeOnMainThread(this.Retarget);
+        host.OutputsChanged += () => MainThread.BeginInvokeOnMainThread(this.Retarget);
         host.LocalNetworkGranted += this.Wake;
         visibility.Changed += this.OnVisibilityChanged;
     }
@@ -372,13 +383,13 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Sends a command to the player of the music server that is the phone
+    /// Sends a command to the player of the music server the app controls
     /// </summary>
     /// <param name="command">The command</param>
     /// <returns>A task that fails when the command was not carried out</returns>
     public Task SendAsync(PlayerCommand command)
     {
-        string playerId = this.MusicServerPlayerId ?? throw new InvalidOperationException("The music server does not list the phone");
+        string playerId = this.MusicServerPlayerId ?? throw new InvalidOperationException("The music server does not list the target");
         this._logger.LogDebug("command {Command}", command);
         return this._client.CommandAsync(playerId, command, this._run.Token);
     }
@@ -658,8 +669,8 @@ public sealed class PhoneServer
 
     /// <summary>
     /// Reads the whole state on the hub just opened: the control plane, the control of the music server, its players
-    /// and the player of the phone; a failure waits for the next opening. A connection opened again follows the player
-    /// of the phone again, as LuxDSP follows a player for each connection
+    /// and the target; a failure waits for the next opening. A connection opened again follows the target again, as
+    /// LuxDSP follows a player for each connection
     /// </summary>
     private void Read()
     {
@@ -750,47 +761,72 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Takes the players of the music server when newer than those seen, and follows the one that is the phone, also
-    /// when it is the same, as <see cref="_followAgain"/> says
+    /// Takes the players of the music server when newer than those seen, and follows the target among them
     /// </summary>
     /// <param name="players">The players with their revision</param>
     /// <returns>True when the state changed</returns>
     private bool TakePlayers(MusicServerPlayersLive players)
     {
-        string? own = null;
-        int reading;
-        CancellationToken token;
-
         if (players.Revision <= this._seenPlayers)
             return false;
         this._seenPlayers = players.Revision;
-        foreach (MusicServerPlayer entry in players.Players)
+        this.Players = players.Players;
+        return this.Follow();
+    }
+
+    /// <summary>
+    /// Follows the target again once it changed, as the player of the phone is turned on or off, Android Auto projects
+    /// the phone or stops, or the settings choose another player; on the hub just opened the reading of the state
+    /// follows it
+    /// </summary>
+    private void Retarget()
+    {
+        if (this.Link != ServerLink.Live || this.Target == this._followedTarget)
+            return;
+        this.Follow();
+        this.Raise();
+    }
+
+    /// <summary>
+    /// Follows the player of the music server that is the target, also when it is the same, as
+    /// <see cref="_followAgain"/> says
+    /// </summary>
+    /// <returns>True when the state changed</returns>
+    private bool Follow()
+    {
+        string target = this.Target;
+        string? followed = null;
+        int reading;
+        CancellationToken token;
+
+        this._followedTarget = target;
+        foreach (MusicServerPlayer entry in this.Players)
         {
-            if (entry.LuxDspPlayerId == this._player.PlayerId)
+            if (entry.LuxDspPlayerId == target)
             {
-                own = entry.Id;
+                followed = entry.Id;
                 break;
             }
         }
-        if (own == this.MusicServerPlayerId && this.Current is not null && !this._followAgain)
+        if (followed == this.MusicServerPlayerId && this.Current is not null && !this._followAgain)
             return false;
-        if (own != this.MusicServerPlayerId)
+        if (followed != this.MusicServerPlayerId)
             this.Current = null;
-        this.MusicServerPlayerId = own;
+        this.MusicServerPlayerId = followed;
         reading = this._readings;
         token = this._run.Token;
         _ = Task.Run(async () =>
         {
             try
             {
-                FollowedLive followed = await this._hub.FollowAsync(own, token);
+                FollowedLive live = await this._hub.FollowAsync(followed, token);
                 long at = SystemClock.ElapsedRealtime();
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    if (reading != this._readings || own != this.MusicServerPlayerId)
+                    if (reading != this._readings || followed != this.MusicServerPlayerId)
                         return;
                     this._followAgain = false;
-                    if (this.TakeFollowed(followed.Snapshot, followed.Revision, at))
+                    if (this.TakeFollowed(live.Snapshot, live.Revision, at))
                         this.Raise();
                 });
             }
@@ -798,7 +834,7 @@ public sealed class PhoneServer
             {
                 if (token.IsCancellationRequested)
                     throw;
-                this._logger.LogWarning(error, "player of the phone not followed");
+                this._logger.LogWarning(error, "target not followed");
             }
         }, token);
         return true;
@@ -890,17 +926,36 @@ public sealed class PhoneServer
     public ControlSnapshot? Control { get; private set; }
 
     /// <summary>
-    /// The LuxDSP player of the phone, while LuxDSP lists it
+    /// The app controls the player of the settings: the user stopped the player of the phone, Android Auto does not
+    /// project the phone and the settings choose a player
     /// </summary>
-    public PlayerStatus? PhoneStatus
+    public bool Remote => this._host.StoppedByUser && !this._host.OutputList.Car && this._settings.Remote.Chosen;
+
+    /// <summary>
+    /// The LuxDSP player the app controls: the player of the settings while <see cref="Remote"/>, the player of the
+    /// phone otherwise
+    /// </summary>
+    public string Target => this.Remote ? this._settings.Remote.PlayerId! : this.PhonePlayerId;
+
+    /// <summary>
+    /// The LuxDSP player of the phone
+    /// </summary>
+    public string PhonePlayerId => this._player.PlayerId;
+
+    /// <summary>
+    /// The LuxDSP player of <see cref="Target"/>, while LuxDSP lists it
+    /// </summary>
+    public PlayerStatus? TargetStatus
     {
         get
         {
+            string target = this.Target;
+
             if (this.Control is null)
                 return null;
             foreach (PlayerStatus status in this.Control.Players)
             {
-                if (status.Id == this._player.PlayerId)
+                if (status.Id == target)
                     return status;
             }
             return null;
@@ -908,12 +963,17 @@ public sealed class PhoneServer
     }
 
     /// <summary>
+    /// The LuxDSP players the music server lists, as the hub told them last
+    /// </summary>
+    public List<MusicServerPlayer> Players { get; private set; } = new List<MusicServerPlayer>();
+
+    /// <summary>
     /// The control of the music server and what it offers, while one is connected
     /// </summary>
     public ControlInfo? Info { get; private set; }
 
     /// <summary>
-    /// The player of the music server that is the phone, while the music server lists it
+    /// The player of the music server that is <see cref="Target"/>, while the music server lists it
     /// </summary>
     public string? MusicServerPlayerId { get; private set; }
 
@@ -929,14 +989,14 @@ public sealed class PhoneServer
 
     /// <summary>
     /// The music server can be browsed and played: the hub is open, the control connected and the music server lists
-    /// the phone
+    /// the target
     /// </summary>
     public bool Ready =>
         (this.Link == ServerLink.Live || this.Link == ServerLink.Reconnecting) && this.Info is not null
         && this.Control?.Control == ControlState.Connected && this.MusicServerPlayerId is not null;
 
     /// <summary>
-    /// The state of the player of the phone, while the music server can be browsed and played
+    /// The state of the target, while the music server can be browsed and played
     /// </summary>
     public Followed? NowPlaying => this.Ready ? this.Current : null;
 

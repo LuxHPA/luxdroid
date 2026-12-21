@@ -83,6 +83,11 @@ public enum PhoneProblem
     /// The music server does not list the player of the phone
     /// </summary>
     PhoneMissing,
+
+    /// <summary>
+    /// The music server does not list the player the app controls in place of the phone
+    /// </summary>
+    TargetMissing,
 }
 
 /// <summary>

@@ -65,6 +65,7 @@ public sealed class AppSettingsStore
         this.Behavior = ReadBehavior(preferences);
         this.BuiltInDac = ReadBuiltInDac(preferences);
         this.Advanced = ReadAdvanced(preferences);
+        this.Remote = ReadRemote(preferences);
     }
 
     #endregion
@@ -182,6 +183,18 @@ public sealed class AppSettingsStore
         this._preferences.Set(Keys.OUTPUT_BUFFER_KB, value.OutputBufferKb);
         this._preferences.Set(Keys.THEME, value.Theme.ToString());
         this.Advanced = value;
+        this.Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Saves the player the app controls
+    /// </summary>
+    /// <param name="value">The player the app controls</param>
+    public void Save(RemoteSettings value)
+    {
+        this._preferences.Set(Keys.REMOTE_PLAYER, value.PlayerId);
+        this._preferences.Set(Keys.REMOTE_PLAYER_NAME, value.PlayerName);
+        this.Remote = value;
         this.Changed?.Invoke();
     }
 
@@ -310,6 +323,17 @@ public sealed class AppSettingsStore
     }
 
     /// <summary>
+    /// Reads the saved player the app controls
+    /// </summary>
+    /// <param name="preferences">The preferences of the app</param>
+    /// <returns>The player the app controls</returns>
+    private static RemoteSettings ReadRemote(IPreferences preferences)
+    {
+        string? playerId = preferences.Get<string?>(Keys.REMOTE_PLAYER, null);
+        return playerId is null ? RemoteSettings.Default : new RemoteSettings(playerId, preferences.Get(Keys.REMOTE_PLAYER_NAME, playerId));
+    }
+
+    /// <summary>
     /// How a USB buffer is kept in the preferences, as <c>200ms</c> or <c>1024frames</c>
     /// </summary>
     /// <param name="buffer">The buffer</param>
@@ -357,6 +381,11 @@ public sealed class AppSettingsStore
     /// Name, buffer, log and theme
     /// </summary>
     public AdvancedSettings Advanced { get; private set; }
+
+    /// <summary>
+    /// The LuxDSP player the app controls while the user stopped the player of the phone
+    /// </summary>
+    public RemoteSettings Remote { get; private set; }
 
     /// <summary>
     /// The options of the USB driver: the USB page with the warm-up of the output page
@@ -567,6 +596,16 @@ public sealed class AppSettingsStore
         /// The theme of the app
         /// </summary>
         public const string THEME = "theme";
+
+        /// <summary>
+        /// The id of the LuxDSP player the app controls
+        /// </summary>
+        public const string REMOTE_PLAYER = "remotePlayer";
+
+        /// <summary>
+        /// The name of the LuxDSP player the app controls
+        /// </summary>
+        public const string REMOTE_PLAYER_NAME = "remotePlayerName";
     }
 
     #endregion

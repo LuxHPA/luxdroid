@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
+using LuxHPA.Api;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -150,6 +151,18 @@ public sealed partial class Formats
     public string Rate(uint hz)
     {
         return DsdName(hz) ?? this._texts["formats.kilohertz", Grouped(hz / 1000.0, 3, 1)];
+    }
+
+    /// <summary>
+    /// The output backend of a LuxDSP player: the provider of an external one, or the name of a native one
+    /// </summary>
+    /// <param name="backend">The backend</param>
+    /// <returns>The label</returns>
+    public string Backend(OutputBackend backend)
+    {
+        return backend.Kind == OutputBackendKind.External
+            ? this._texts["formats.externalBackend", backend.Provider ?? string.Empty]
+            : backend.Kind.ToString().ToLowerInvariant();
     }
 
     /// <summary>

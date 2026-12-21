@@ -26,6 +26,24 @@ public sealed record SourceSettings(Uri? Server, bool AnyCertificate = false)
 }
 
 /// <summary>
+/// The LuxDSP player the app controls while the user stopped the player of the phone
+/// </summary>
+/// <param name="PlayerId">The id of the LuxDSP player; null while none is chosen</param>
+/// <param name="PlayerName">Its name as the music server listed it when it was chosen; null while none is chosen</param>
+public sealed record RemoteSettings(string? PlayerId, string? PlayerName)
+{
+    /// <summary>
+    /// No player chosen: the app controls the player of the phone
+    /// </summary>
+    public static RemoteSettings Default { get; } = new RemoteSettings(null, null);
+
+    /// <summary>
+    /// A player is chosen
+    /// </summary>
+    public bool Chosen => this.PlayerId is not null;
+}
+
+/// <summary>
 /// How DSD reaches a driver that carries it both ways
 /// </summary>
 public enum DsdMode

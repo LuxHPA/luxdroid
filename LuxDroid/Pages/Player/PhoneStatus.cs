@@ -6,6 +6,7 @@ using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Playback;
 using LuxDroid.Server;
+using LuxDroid.Settings;
 using LuxHPA.Output;
 using LuxHPA.Player.App;
 using LuxHPA.Protocol;
@@ -16,9 +17,11 @@ using LuxDroid.Design;
 namespace LuxDroid.Pages.Player;
 
 /// <summary>
-/// What the native pages say of the phone and of LuxDSP: the state of the player of the phone, the format of the
+/// What the native pages say of the phone and of LuxDSP: the state of the player the app controls, the format of the
 /// source in the indicator, why the music tabs cannot work, the position of the current track, and the step «This
-/// phone» of the signal path with the device, the driver, the access, the format, the volume and the underruns
+/// phone» of the signal path with the device, the driver, the access, the format, the volume and the underruns. While
+/// the app controls another player in place of the phone, the state, the indicator and the output are those of that
+/// player, and the state of the player of the phone does not keep the music tabs from working.
 /// </summary>
 public sealed class PhoneStatus
 {
@@ -38,6 +41,11 @@ public sealed class PhoneStatus
     /// LuxDSP as the phone sees it
     /// </summary>
     private readonly PhoneServer _server;
+
+    /// <summary>
+    /// The settings, with the player the app controls in place of the phone
+    /// </summary>
+    private readonly AppSettingsStore _settings;
 
     /// <summary>
     /// The labels of numbers and rates
@@ -69,13 +77,15 @@ public sealed class PhoneStatus
     /// <param name="host">The player of the phone and its outputs</param>
     /// <param name="player">The running player, with its open output</param>
     /// <param name="server">LuxDSP as the phone sees it</param>
+    /// <param name="settings">The settings, with the player the app controls in place of the phone</param>
     /// <param name="formats">The labels of numbers and rates</param>
     /// <param name="texts">The texts of the app</param>
-    public PhoneStatus(LuxDroidHost host, LuxDroidPlayer player, PhoneServer server, Formats formats, IStringLocalizer<AppTexts> texts)
+    public PhoneStatus(LuxDroidHost host, LuxDroidPlayer player, PhoneServer server, AppSettingsStore settings, Formats formats, IStringLocalizer<AppTexts> texts)
     {
         this._host = host;
         this._player = player;
         this._server = server;
+        this._settings = settings;
         this._formats = formats;
         this._texts = texts;
     }
@@ -161,32 +171,41 @@ public sealed class PhoneStatus
     #region Properties
 
     /// <summary>
-    /// The state of the player of the phone, as the player and the signal path show it
+    /// The state of the player the app controls, as the player and the signal path show it
     /// </summary>
-    public string State => this._host.State.State switch
-    {
-        PlayerState.NoSource => this._texts["status.noSource"],
-        PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
-        PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
-        PlayerState.WaitingForLocalNetwork => this._texts["status.waitingLocalNetwork"],
-        PlayerState.Starting => this._texts["status.starting"],
-        PlayerState.Stopped => this._texts["status.stopped"],
-        PlayerState.NotReaching => this._texts["server.unreachable"],
-        PlayerState.Playing => this._texts["status.playing"],
-        PlayerState.Paused => this._texts["status.paused"],
-        _ => this._texts["status.idle"],
-    };
+    public string State => this._server.Remote
+        ? this._server.Current?.Player.State switch
+        {
+            PlayState.Playing or PlayState.Loading => this._texts["status.playing"],
+            PlayState.Paused => this._texts["status.paused"],
+            _ => this._texts["status.idle"],
+        }
+        : this._host.State.State switch
+        {
+            PlayerState.NoSource => this._texts["status.noSource"],
+            PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
+            PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
+            PlayerState.WaitingForLocalNetwork => this._texts["status.waitingLocalNetwork"],
+            PlayerState.Starting => this._texts["status.starting"],
+            PlayerState.Stopped => this._texts["status.stopped"],
+            PlayerState.NotReaching => this._texts["server.unreachable"],
+            PlayerState.Playing => this._texts["status.playing"],
+            PlayerState.Paused => this._texts["status.paused"],
+            _ => this._texts["status.idle"],
+        };
 
     /// <summary>
     /// The colour of the dot of <see cref="State"/>
     /// </summary>
-    public StatusTone StateTone => this._host.State.State switch
-    {
-        PlayerState.Playing => StatusTone.Good,
-        PlayerState.Paused or PlayerState.Idle or PlayerState.Starting => StatusTone.On,
-        PlayerState.NotReaching or PlayerState.NoSource => StatusTone.Error,
-        _ => StatusTone.Warning,
-    };
+    public StatusTone StateTone => this._server.Remote
+        ? this._server.Current?.Player.State is PlayState.Playing or PlayState.Loading ? StatusTone.Good : StatusTone.On
+        : this._host.State.State switch
+        {
+            PlayerState.Playing => StatusTone.Good,
+            PlayerState.Paused or PlayerState.Idle or PlayerState.Starting => StatusTone.On,
+            PlayerState.NotReaching or PlayerState.NoSource => StatusTone.Error,
+            _ => StatusTone.Warning,
+        };
 
     /// <summary>
     /// The hub dropped and is opening again
@@ -194,7 +213,7 @@ public sealed class PhoneStatus
     public bool Reconnecting => this._server.Link == ServerLink.Reconnecting;
 
     /// <summary>
-    /// The text of the indicator: the format of the source, as «FLAC 24/96» or «DSF · DSD64»; the state of the phone
+    /// The text of the indicator: the format of the source, as «FLAC 24/96» or «DSF · DSD64»; the state of the player
     /// without a signal path; «Reconnecting…» while the hub is down
     /// </summary>
     public string Indicator
@@ -207,7 +226,7 @@ public sealed class PhoneStatus
             if (this.Reconnecting)
                 return this._texts["signalPath.reconnecting"];
 
-            source = this._server.PhoneStatus?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Source);
+            source = this._server.TargetStatus?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Source);
             if (source is null)
                 return this.State;
 
@@ -221,20 +240,23 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The format the player of the phone receives, the device it plays on and the short name of its driver, as
-    /// «32/192», «DAC name» and «USB LuxDroid»; null without a signal path or while the hub is down
+    /// The format the player the app controls receives, the device it plays on and the short name of its driver, as
+    /// «32/192», «DAC name» and «USB LuxDroid»: for a player other than the phone, the device and the backend LuxDSP
+    /// knows of it; null without a signal path or while the hub is down
     /// </summary>
     public SignalOutput? SignalOutput
     {
         get
         {
+            PlayerStatus? status;
             SignalStep? transport;
             OutputChoice? chosen;
             string format;
 
             if (this.Reconnecting)
                 return null;
-            transport = this._server.PhoneStatus?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Transport);
+            status = this._server.TargetStatus;
+            transport = status?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Transport);
             if (transport is null)
                 return null;
 
@@ -244,6 +266,8 @@ public sealed class PhoneStatus
                 StepFormat.Pcm pcm => this._formats.Source(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
                 _ => string.Empty,
             };
+            if (this._server.Remote)
+                return new SignalOutput(format.Length > 0 ? format : null, status!.Info.Device.Name, this._formats.Backend(status.Info.Device.Backend));
             chosen = this._host.OutputList.ChosenOutput();
             return new SignalOutput(format.Length > 0 ? format : null, chosen is null ? null : this._texts.DeviceName(chosen.Value.Output),
                 chosen is null ? null : this._texts.ShortDriver(chosen.Value.Driver));
@@ -288,6 +312,8 @@ public sealed class PhoneStatus
                     return this.State;
                 case PhoneProblem.PhoneMissing:
                     return this._texts["server.phoneMissing", this._server.Info!.MusicServerName];
+                case PhoneProblem.TargetMissing:
+                    return this._texts["server.targetMissing", this._settings.Remote.PlayerName!, this._server.Info!.MusicServerName];
                 default:
                     return this._texts["server.connecting"];
             }
@@ -295,19 +321,20 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// Why the music tabs cannot work, as <see cref="Cause"/> words it
+    /// Why the music tabs cannot work, as <see cref="Cause"/> words it; while the app controls another player, the
+    /// state of the player of the phone does not count
     /// </summary>
     public PhoneProblem Problem
     {
         get
         {
             ControlSnapshot? control;
-            PlayerState state;
+            bool remote = this._server.Remote;
 
             if (this._server.Ready)
                 return PhoneProblem.None;
             // Without the permission of the local network, where LuxDSP is, the app reaches neither LuxDSP nor its player
-            if (this._host.State.State == PlayerState.WaitingForLocalNetwork)
+            if (!remote && this._host.State.State == PlayerState.WaitingForLocalNetwork)
                 return PhoneProblem.WaitingForLocalNetwork;
 
             switch (this._server.Link)
@@ -327,7 +354,7 @@ public sealed class PhoneStatus
             control = this._server.Control;
             if (control is null)
                 return PhoneProblem.Connecting;
-            if (control.RejectedPlayers.Exists(player => player.Id == this._player.PlayerId))
+            if (!remote && control.RejectedPlayers.Exists(player => player.Id == this._player.PlayerId))
                 return PhoneProblem.Rejected;
             if (control.Control == ControlState.None)
                 return PhoneProblem.NoControl;
@@ -336,23 +363,25 @@ public sealed class PhoneStatus
             if (control.Control != ControlState.Connected)
                 return PhoneProblem.ControlUnreachable;
 
-            state = this._host.State.State;
-            switch (state)
+            if (!remote)
             {
-                case PlayerState.Stopped:
-                    return PhoneProblem.PlayerStopped;
-                case PlayerState.WaitingForOutput:
-                    return PhoneProblem.WaitingForOutput;
-                case PlayerState.WaitingForAccess:
-                    return PhoneProblem.WaitingForAccess;
-                case PlayerState.NoSource:
-                    return PhoneProblem.NoSource;
-                case PlayerState.Starting:
-                    return PhoneProblem.PlayerStarting;
+                switch (this._host.State.State)
+                {
+                    case PlayerState.Stopped:
+                        return PhoneProblem.PlayerStopped;
+                    case PlayerState.WaitingForOutput:
+                        return PhoneProblem.WaitingForOutput;
+                    case PlayerState.WaitingForAccess:
+                        return PhoneProblem.WaitingForAccess;
+                    case PlayerState.NoSource:
+                        return PhoneProblem.NoSource;
+                    case PlayerState.Starting:
+                        return PhoneProblem.PlayerStarting;
+                }
             }
 
             if (this._server.MusicServerPlayerId is null && this._server.Info is not null)
-                return PhoneProblem.PhoneMissing;
+                return remote ? PhoneProblem.TargetMissing : PhoneProblem.PhoneMissing;
             return PhoneProblem.Connecting;
         }
     }
@@ -370,10 +399,10 @@ public sealed class PhoneStatus
     }
 
     /// <summary>
-    /// The player of the phone plays on a driver of Android: the music volume of Android attenuates, and LuxDSP and
-    /// the player stay at full scale
+    /// The app controls the player of the phone, which plays on a driver of Android: the music volume of Android
+    /// attenuates, and LuxDSP and the player stay at full scale
     /// </summary>
-    public bool AndroidVolume => this._player.Setup?.Driver.AndroidDevice is not null;
+    public bool AndroidVolume => !this._server.Remote && this._player.Setup?.Driver.AndroidDevice is not null;
 
     /// <summary>
     /// The underruns of the open output; null while none is open

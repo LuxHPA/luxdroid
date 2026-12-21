@@ -84,7 +84,10 @@ public sealed class MainActivity : MauiAppCompatActivity
         this.VolumeControlStream = Android.Media.Stream.Music;
         Platform.PlaybackService.HandKeys(this);
         this._host = services.GetRequiredService<LuxDroidHost>();
-        this._host.Created(this, savedInstanceState?.GetBoolean(STOPPED_BY_USER_KEY) == true);
+        // A new run starts the player unless the app controls another player in place of the phone
+        this._host.Created(this, savedInstanceState is null
+            ? services.GetRequiredService<AppSettingsStore>().Remote.Chosen
+            : savedInstanceState.GetBoolean(STOPPED_BY_USER_KEY));
         this._host.RequestPermissions(this);
     }
 

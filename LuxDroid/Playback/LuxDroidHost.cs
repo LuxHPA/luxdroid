@@ -280,7 +280,7 @@ public sealed class LuxDroidHost
     /// </summary>
     /// <param name="activity">The activity</param>
     /// <param name="stoppedByUser">Whether the user had stopped the player before the activity was created
-    /// again</param>
+    /// again; on a new run, whether the app controls another player in place of the phone</param>
     public void Created(Activity activity, bool stoppedByUser)
     {
         this._activity = activity;
@@ -601,7 +601,7 @@ public sealed class LuxDroidHost
 
     /// <summary>
     /// Stops the player, then the playback service unless a test file plays; the player starts again only with
-    /// <see cref="StartAsync"/> or a new run of the app
+    /// <see cref="StartAsync"/> or a new run of the app that does not control another player in place of the phone
     /// </summary>
     /// <returns>A task that completes once the player stopped</returns>
     public async Task StopAsync()
@@ -941,6 +941,7 @@ public sealed class LuxDroidHost
 
     /// <summary>
     /// The user stopped the player: it starts again only with <see cref="StartAsync"/>, or with a new run of the app
+    /// that does not control another player in place of the phone
     /// </summary>
     public bool StoppedByUser { get; private set; }
 

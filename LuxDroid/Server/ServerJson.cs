@@ -8,11 +8,13 @@ using System.Text.Json.Serialization;
 namespace LuxDroid.Server;
 
 /// <summary>
-/// A player of the music server: an LMS player or a Roon zone
+/// A LuxDSP player as the music server lists it: an LMS player or a Roon zone
 /// </summary>
 /// <param name="Id">The id of the player on the music server</param>
+/// <param name="Name">The name of the player</param>
+/// <param name="Playing">Whether the player plays</param>
 /// <param name="LuxDspPlayerId">The LuxDSP player this player of the music server is</param>
-public sealed record MusicServerPlayer(string Id, [property: JsonPropertyName("luxdsp_player_id")] string? LuxDspPlayerId = null);
+public sealed record MusicServerPlayer(string Id, string Name, bool Playing, [property: JsonPropertyName("luxdsp_player_id")] string LuxDspPlayerId);
 
 /// <summary>
 /// The state of the control of a control plane, read alone from a message of the hub

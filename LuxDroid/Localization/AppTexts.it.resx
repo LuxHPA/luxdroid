@@ -123,6 +123,7 @@
   <data name="formats.compact.millions" xml:space="preserve"><value>{0} Mln</value></data>
   <data name="formats.compact.thousands" xml:space="preserve"><value>{0}K</value></data>
   <data name="formats.compact.trillions" xml:space="preserve"><value>{0} Bln</value></data>
+  <data name="formats.externalBackend" xml:space="preserve"><value>Esterna · {0}</value></data>
   <data name="formats.float" xml:space="preserve"><value>float {0} bit</value></data>
   <data name="formats.kilohertz" xml:space="preserve"><value>{0} kHz</value></data>
   <data name="formats.megahertz" xml:space="preserve"><value>{0} MHz</value></data>
@@ -307,6 +308,7 @@
   <data name="server.connecting" xml:space="preserve"><value>Connessione a LuxDSP…</value></data>
   <data name="server.noControl" xml:space="preserve"><value>Nessun server musicale collegato</value></data>
   <data name="server.phoneMissing" xml:space="preserve"><value>Il telefono non compare su {0}</value></data>
+  <data name="server.targetMissing" xml:space="preserve"><value>{0} non compare su {1}</value></data>
   <data name="server.unreachable" xml:space="preserve"><value>LuxDSP non raggiungibile</value></data>
   <data name="server.updateApp" xml:space="preserve"><value>LuxDSP ha rifiutato il telefono: aggiorna LuxDroid (protocollo {0}, LuxDSP {1})</value></data>
   <data name="server.updateServer" xml:space="preserve"><value>LuxDSP ha rifiutato il telefono: aggiorna LuxDSP (protocollo {0}, LuxDSP {1})</value></data>
@@ -324,6 +326,7 @@
   <data name="settings.releaseCalls" xml:space="preserve"><value>chiamate</value></data>
   <data name="settings.releaseHome" xml:space="preserve"><value>Home</value></data>
   <data name="settings.releaseOtherApps" xml:space="preserve"><value>altre app</value></data>
+  <data name="settings.remotePlayer" xml:space="preserve"><value>Player comandato</value></data>
   <data name="settings.source" xml:space="preserve"><value>Sorgente</value></data>
   <data name="settings.sourceZone" xml:space="preserve"><value>{0} · zona {1}</value></data>
   <data name="settings.support" xml:space="preserve"><value>Supporta lo sviluppatore</value></data>
@@ -343,6 +346,7 @@
   <data name="signIn.title" xml:space="preserve"><value>Accedi a LuxDSP</value></data>
   <data name="signIn.unavailable" xml:space="preserve"><value>L'accesso remoto è chiuso: imposta la password e la verifica in due passaggi, o riaprilo, da casa</value></data>
   <data name="signIn.wrongCredentials" xml:space="preserve"><value>Password o codice errati</value></data>
+  <data name="signalPath.access" xml:space="preserve"><value>Accesso</value></data>
   <data name="signalPath.align" xml:space="preserve"><value>Allineamento dei canali</value></data>
   <data name="signalPath.allChannels" xml:space="preserve"><value>tutti</value></data>
   <data name="signalPath.auto" xml:space="preserve"><value>automatico</value></data>
@@ -359,11 +363,14 @@
   <data name="signalPath.cutoff" xml:space="preserve"><value>Taglio</value></data>
   <data name="signalPath.decode" xml:space="preserve"><value>Decodifica</value></data>
   <data name="signalPath.defaultModulator" xml:space="preserve"><value>SDM</value></data>
+  <data name="signalPath.device" xml:space="preserve"><value>Dispositivo</value></data>
+  <data name="signalPath.deviceDelay" xml:space="preserve"><value>Ritardo</value></data>
   <data name="signalPath.dither" xml:space="preserve"><value>Dither</value></data>
   <data name="signalPath.exclusive" xml:space="preserve"><value>esclusivo</value></data>
   <data name="signalPath.finished" xml:space="preserve"><value>terminato</value></data>
   <data name="signalPath.frequency" xml:space="preserve"><value>Frequenza</value></data>
   <data name="signalPath.gain" xml:space="preserve"><value>Guadagno</value></data>
+  <data name="signalPath.hardwareRate" xml:space="preserve"><value>Frequenza dell'hardware</value></data>
   <data name="signalPath.headroom" xml:space="preserve"><value>Headroom</value></data>
   <data name="signalPath.held" xml:space="preserve"><value>{0} su {1}</value></data>
   <data name="signalPath.latency" xml:space="preserve"><value>Latenza dei FIR</value></data>
@@ -394,6 +401,7 @@
   <data name="signalPath.resample" xml:space="preserve"><value>Frequenza</value></data>
   <data name="signalPath.routes" xml:space="preserve"><value>Percorsi</value></data>
   <data name="signalPath.running" xml:space="preserve"><value>in corso</value></data>
+  <data name="signalPath.sampleFormat" xml:space="preserve"><value>Campioni</value></data>
   <data name="signalPath.samples" xml:space="preserve"><value>{0} campioni</value></data>
   <data name="signalPath.shape" xml:space="preserve"><value>Forma</value></data>
   <data name="signalPath.shared" xml:space="preserve"><value>condiviso</value></data>
@@ -406,6 +414,7 @@
   <data name="signalPath.transport" xml:space="preserve"><value>Server → player</value></data>
   <data name="signalPath.trellis" xml:space="preserve"><value>Trellis</value></data>
   <data name="signalPath.trellisValue" xml:space="preserve"><value>ordine {0}, {1} percorsi, latenza {2}</value></data>
+  <data name="signalPath.undeclared" xml:space="preserve"><value>Non dichiarato</value></data>
   <data name="signalPath.underruns" xml:space="preserve"><value>Underrun {0}</value></data>
   <data name="signalPath.variant" xml:space="preserve"><value>Variante</value></data>
   <data name="signalPath.volume.fixed" xml:space="preserve"><value>Fisso</value></data>

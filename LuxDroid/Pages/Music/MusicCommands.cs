@@ -13,7 +13,7 @@ namespace LuxDroid.Pages.Music;
 
 /// <summary>
 /// What the rows of the music tabs and the player do on the music server: they play items on the player of the music
-/// server that is the phone, create, rename, delete and fill the playlists, and show the information of an album. A
+/// server the app controls, create, rename, delete and fill the playlists, and show the information of an album. A
 /// failure comes as a Snackbar, in the words of the app.
 /// </summary>
 public sealed class MusicCommands
@@ -237,11 +237,11 @@ public sealed class MusicCommands
     #region Properties
 
     /// <summary>
-    /// The player of the music server that is the phone
+    /// The player of the music server the app controls
     /// </summary>
     public string PlayerId
     {
-        get { return this._server.MusicServerPlayerId ?? throw new InvalidOperationException("The music server does not list the phone"); }
+        get { return this._server.MusicServerPlayerId ?? throw new InvalidOperationException("The music server does not list the target"); }
     }
 
     #endregion
