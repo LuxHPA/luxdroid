@@ -125,15 +125,20 @@ public sealed class SignalChip : NativeView
     private void Show()
     {
         string text = this._format is null ? this._indicator : $"{this._indicator} → {this._format}";
+        ViewStates dot = this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
 
         if (this._text is null)
             return;
 
         // A text set again lays the chip out again, and a text that scrolls starts again from its start: the text is set
         // only when it changes
+        if (this._text.Text == text && this._dot!.Visibility == dot)
+            return;
         if (this._text.Text != text)
             this._text.Text = text;
-        this._dot!.Visibility = this._reconnecting ? ViewStates.Visible : ViewStates.Gone;
+        this._dot!.Visibility = dot;
+        // MAUI keeps the width it measured before: a new text or dot asks it to measure the chip again
+        this.InvalidateMeasure();
     }
 
     #endregion
