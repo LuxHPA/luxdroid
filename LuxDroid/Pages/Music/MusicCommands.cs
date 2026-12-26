@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxDroid.Design;
-using LuxHPA.Design.Icons;
+using LuxHPA.Design.Player;
 using LuxHPA.Api;
 using LuxHPA.Api.Presentation;
 
@@ -117,27 +117,15 @@ public sealed class MusicCommands
     /// <param name="action">The action</param>
     /// <param name="itemRef">The item</param>
     /// <returns>The row</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The action neither plays nor adds to a playlist</exception>
     public RowAction ItemRow(MusicAction action, string itemRef)
     {
-        LuxIcon icon = action switch
-        {
-            MusicAction.PlayNow => LuxIcons.Play,
-            MusicAction.PlayShuffled => LuxIcons.Shuffle,
-            MusicAction.PlayNext => LuxIcons.PlayNext,
-            MusicAction.AddToQueue => LuxIcons.AddToQueue,
-            MusicAction.StartRadio => LuxIcons.StartRadio,
-            MusicAction.AddToPlaylist => LuxIcons.AddToPlaylist,
-            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
-        };
-
         return new RowAction(this._texts[MusicActions.TextKey(action)], () =>
         {
             if (MusicActions.Plays(action) is ItemAction played)
                 return this.PlayAsync(itemRef, played);
             PlaylistSheet.Show(this._services, itemRef, () => TabsPage.Shown.ReloadFront());
             return Task.CompletedTask;
-        }, Icon: icon);
+        }, Icon: MusicIcons.Of(action));
     }
 
     /// <summary>
@@ -156,7 +144,7 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => TabsPage.Shown.ReloadFront());
-        }, Icon: LuxIcons.Edit);
+        }, Icon: MusicIcons.Of(MusicAction.Rename));
     }
 
     /// <summary>
@@ -178,7 +166,7 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Delete(), deleted);
-        }, Icon: LuxIcons.Delete, Danger: true);
+        }, Icon: MusicIcons.Of(MusicAction.Delete), Danger: true);
     }
 
     /// <summary>
@@ -227,7 +215,7 @@ public sealed class MusicCommands
     public RowAction AlbumInfoRow(Album album)
     {
         return new RowAction(this._texts[MusicActions.TextKey(MusicAction.Info)], () => this.RunAsync("player.browseFailed", async () =>
-            AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), Icon: LuxIcons.Info);
+            AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), Icon: MusicIcons.Of(MusicAction.Info));
     }
 
     #endregion

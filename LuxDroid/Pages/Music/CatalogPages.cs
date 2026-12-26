@@ -8,6 +8,7 @@ using LuxHPA.Api;
 using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Icons;
+using LuxHPA.Design.Player;
 
 namespace LuxDroid.Pages.Music;
 
@@ -83,12 +84,11 @@ public sealed class CatalogPages
 
             foreach (Service service in page.Items)
             {
-                string path = $"services/{Uri.EscapeDataString(service.Ref)}";
                 rows.Add(new MediaItem(service.Name)
                 {
                     Icon = LuxIcons.Services,
                     Opens = true,
-                    Open = () => this.OpenCatalogAsync(service.Name, path),
+                    Open = () => this.OpenCatalogAsync(service.Name, MusicCatalogs.Service(service.Ref)),
                 });
             }
             return new MediaPage(rows, page.Total);
@@ -96,11 +96,11 @@ public sealed class CatalogPages
     }
 
     /// <summary>
-    /// Opens the top of a catalog: the favorites, a service or the radio, without a search field, as the tab Search
+    /// Opens a catalog: the favorites, a service, the radio or a folder of them, without a search field, as the tab Search
     /// searches the services merged in the library
     /// </summary>
     /// <param name="title">The title</param>
-    /// <param name="path">The path of its top</param>
+    /// <param name="path">The path of the catalog, of <see cref="MusicCatalogs"/></param>
     /// <returns>A task that completes once the page opened</returns>
     public Task OpenCatalogAsync(string title, string path)
     {
@@ -108,10 +108,7 @@ public sealed class CatalogPages
 
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, token) =>
         {
-            // The favorites are a plain page of items, a service or the radio a detail that holds one
-            Page<CatalogItem> page = path == "favorites"
-                ? await this._client.BrowseAsync(playerId, path, null, offset, count, ApiJsonContext.Tolerant.PageCatalogItem, token)
-                : (await this._client.BrowseAsync(playerId, path, null, offset, count, ApiJsonContext.Tolerant.CatalogDetail, token)).Items;
+            Page<CatalogItem> page = await this._client.CatalogAsync(playerId, path, offset, count, token);
             return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
         }));
     }
@@ -119,20 +116,6 @@ public sealed class CatalogPages
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// Opens a folder of a catalog
-    /// </summary>
-    /// <param name="folder">The folder</param>
-    /// <returns>A task that completes once the page opened</returns>
-    private Task OpenFolderAsync(CatalogItem folder)
-    {
-        return TabsPage.Shown.OpenAsync(new ListPage(this._services, folder.Title, async (offset, count, _, token) =>
-        {
-            CatalogFolder page = await this._client.BrowseAsync(this._commands.PlayerId, $"folders/{Uri.EscapeDataString(folder.Ref)}", null, offset, count, ApiJsonContext.Tolerant.CatalogFolder, token);
-            return new MediaPage(page.Items.Items.Select(this.Row).ToList(), page.Items.Total);
-        }));
-    }
 
     /// <summary>
     /// The row of an item of a catalog: a folder opens, a content or a station plays, a section is a heading;
@@ -143,7 +126,6 @@ public sealed class CatalogPages
     private MediaItem Row(CatalogItem item)
     {
         bool folder;
-        LuxIcon icon;
 
         if (item.Kind == CatalogKind.Section)
             return new MediaItem(item.Title) { Heading = true };
@@ -151,24 +133,12 @@ public sealed class CatalogPages
             return this._navigator.Row(item.Album);
 
         folder = item.Kind == CatalogKind.Folder;
-        switch (item.Kind)
-        {
-            case CatalogKind.Folder:
-                icon = LuxIcons.Folder;
-                break;
-            case CatalogKind.Station:
-                icon = LuxIcons.Radio;
-                break;
-            default:
-                icon = LuxIcons.TrackPlaceholder;
-                break;
-        }
         return new MediaItem(item.Title, item.Subtitle)
         {
             ImageKey = item.ImageKey,
-            Icon = icon,
+            Icon = MusicIcons.Of(item.Kind),
             Opens = folder,
-            Open = folder ? () => this.OpenFolderAsync(item) : () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNow),
+            Open = folder ? () => this.OpenCatalogAsync(item.Title, MusicCatalogs.Folder(item.Ref)) : () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNow),
             Actions = [.. MusicActions.Of(item).Select(action => this._commands.ItemRow(action, item.Ref))],
         };
     }

@@ -170,11 +170,11 @@ public sealed class LibraryPages
         return section switch
         {
             LibrarySection.Library => this.Root(section, LuxIcons.Library, this.OpenLibraryAsync),
-            LibrarySection.Favorites => this.Root(section, LuxIcons.Favorite, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], "favorites")),
+            LibrarySection.Favorites => this.Root(section, LuxIcons.Favorite, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.FAVORITES)),
             LibrarySection.RecentlyAdded => this.Root(section, LuxIcons.RecentlyAdded, () => this.OpenAlbumsAsync(section)),
             LibrarySection.RecentlyPlayed => this.Root(section, LuxIcons.RecentlyPlayed, () => this.OpenAlbumsAsync(section)),
             LibrarySection.Services => this.Root(section, LuxIcons.Services, this._catalogs.OpenServicesAsync),
-            LibrarySection.Radio => this.Root(section, LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], "radio")),
+            LibrarySection.Radio => this.Root(section, LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.RADIO)),
             LibrarySection.Artists => this.Root(section, LuxIcons.Artist, () => this.OpenLibraryListAsync(section, "artists", ApiJsonContext.Tolerant.PageArtist, this._navigator.Row)),
             LibrarySection.Albums => this.Root(section, LuxIcons.Album, () => this.OpenLibraryListAsync(section, "albums", ApiJsonContext.Tolerant.PageAlbum, this._navigator.Row)),
             LibrarySection.Tracks => this.Root(section, LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync(section, "tracks", ApiJsonContext.Tolerant.PageTrack, track => this._navigator.Row(track))),

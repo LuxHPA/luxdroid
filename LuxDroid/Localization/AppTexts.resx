@@ -98,8 +98,6 @@
   <data name="home.seeAll" xml:space="preserve"><value>See all</value></data>
   <data name="luxdsp.language" xml:space="preserve"><value>en</value><comment>The language of the pages of LuxDSP in the app: the one of these texts.</comment></data>
   <data name="music.letters" xml:space="preserve"><value>Alphabetical index</value></data>
-  <data name="music.moreFrom" xml:space="preserve"><value>More from {0}</value></data>
-  <data name="music.similarAlbums" xml:space="preserve"><value>Similar albums</value></data>
   <data name="output.android" xml:space="preserve"><value>Android · {0}</value></data>
   <data name="output.automatic" xml:space="preserve"><value>Automatic</value></data>
   <data name="output.driver" xml:space="preserve"><value>Driver</value></data>
@@ -172,7 +170,6 @@
   <data name="player.clearQueueText.other" xml:space="preserve"><value>The other {0} tracks leave the queue of {1}; the one playing stays.</value></data>
   <data name="player.clearQueueTitle" xml:space="preserve"><value>Clear the queue?</value></data>
   <data name="player.close" xml:space="preserve"><value>Close the player</value></data>
-  <data name="player.disc" xml:space="preserve"><value>Disc {0}</value></data>
   <data name="player.failed" xml:space="preserve"><value>Player ended: {0}</value></data>
   <data name="player.hoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
   <data name="player.minutes" xml:space="preserve"><value>{0} min</value></data>
@@ -186,7 +183,6 @@
   <data name="player.queueSaved" xml:space="preserve"><value>Queue saved as «{0}»</value></data>
   <data name="player.queueSummary" xml:space="preserve"><value>{0} · {1} left</value></data>
   <data name="player.radio" xml:space="preserve"><value>Auto radio</value></data>
-  <data name="player.remove" xml:space="preserve"><value>Remove</value></data>
   <data name="player.saveQueue" xml:space="preserve"><value>Save as a playlist</value></data>
   <data name="player.saveQueueTitle" xml:space="preserve"><value>Save the queue as a playlist</value></data>
   <data name="player.startFailed" xml:space="preserve"><value>Player not started: {0}</value></data>

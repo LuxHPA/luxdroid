@@ -13,6 +13,7 @@ using LuxHPA.Api;
 using LuxHPA.Api.Presentation;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
+using LuxHPA.Design.Player;
 using LuxHPA.Design.Tokens;
 
 namespace LuxDroid.Pages.Player;
@@ -428,8 +429,8 @@ public sealed class PlayerView : ContentView
         {
             actions.AddRange(MusicActions.Of(track).Select(action => action switch
             {
-                MusicAction.GoToAlbum => new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track), Icon: LuxIcons.GoToAlbum),
-                MusicAction.GoToArtist => new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: LuxIcons.GoToArtist, Detail: track.Line2),
+                MusicAction.GoToAlbum => new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track), Icon: MusicIcons.Of(action)),
+                MusicAction.GoToArtist => new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: MusicIcons.Of(action), Detail: track.Line2),
                 _ => this._commands.ItemRow(action, track.Ref!),
             }));
         }

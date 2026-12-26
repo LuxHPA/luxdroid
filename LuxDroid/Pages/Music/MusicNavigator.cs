@@ -10,6 +10,7 @@ using LuxHPA.Api.Presentation;
 using System.Globalization;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
+using LuxHPA.Design.Player;
 
 namespace LuxDroid.Pages.Music;
 
@@ -327,30 +328,16 @@ public sealed class MusicNavigator
     /// <returns>The shelves, in their order</returns>
     private async Task<IReadOnlyList<ShelfItems>> AlbumShelvesAsync(Album album, CancellationToken token)
     {
-        Task<ArtistDetail>? others = album.ArtistRef is null
-            ? null
-            : this._client.AlbumListAsync(album.Ref, "artist-albums", 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.ArtistDetail, token);
-        Task<Page<Album>> similar = this._client.AlbumListAsync(album.Ref, "similar", 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, token);
-        string similarTitle = this._texts["music.similarAlbums"];
-        List<ShelfItems> shelves = new List<ShelfItems>();
-
-        await Task.WhenAll(others ?? Task.CompletedTask, similar);
-        if (others is not null)
+        return (await this._client.ShelvesAsync(album, token)).Select(shelf =>
         {
-            string title = this._texts["music.moreFrom", (await others).Artist.Name];
+            string title = shelf.Title(this._texts);
 
-            shelves.Add(new ShelfItems(title, [.. (await others).Albums.Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, reading) =>
+            return new ShelfItems(title, [.. shelf.Albums.Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, reading) =>
             {
-                Page<Album> page = (await this._client.AlbumListAsync(album.Ref, "artist-albums", offset, count, ApiJsonContext.Tolerant.ArtistDetail, reading)).Albums;
+                Page<Album> page = (await this._client.ShelfAsync(album.Ref, shelf.List, offset, count, reading)).Albums;
                 return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
-            }, albums: true))));
-        }
-        shelves.Add(new ShelfItems(similarTitle, [.. (await similar).Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, similarTitle, async (offset, count, _, reading) =>
-        {
-            Page<Album> page = await this._client.AlbumListAsync(album.Ref, "similar", offset, count, ApiJsonContext.Tolerant.PageAlbum, reading);
-            return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
-        }, albums: true))));
-        return shelves;
+            }, albums: true)));
+        }).ToList();
     }
 
     /// <summary>
@@ -439,17 +426,9 @@ public sealed class MusicNavigator
     /// <returns>The data</returns>
     private async Task<DetailFacts> AlbumFactsAsync(string albumRef, bool head, CancellationToken cancellationToken)
     {
-        AlbumInfo info = await this._client.AlbumInfoAsync(albumRef, cancellationToken);
-        List<string> facts = new List<string>();
-        string format = this._formats.AlbumLabel(info.Codec, info.SampleRate, info.BitDepth, info.MixedFormats, !head);
+        AlbumHeading heading = AlbumHeading.Of(await this._client.AlbumInfoAsync(albumRef, cancellationToken), this._formats, !head);
 
-        if (!head && info.Year is int year)
-            facts.Add(year.ToString(CultureInfo.CurrentCulture));
-        if (info.Tracks is int tracks)
-            facts.Add(this._formats.TracksLabel(tracks));
-        if (!head && info.Duration is double duration)
-            facts.Add(Formats.TrackTimeLabel(duration));
-        return new DetailFacts(facts, string.IsNullOrEmpty(format) ? null : format);
+        return new DetailFacts([.. new[] { head ? null : heading.Year, heading.Tracks, head ? null : heading.Duration }.OfType<string>()], heading.Format);
     }
 
     /// <summary>
@@ -543,7 +522,7 @@ public sealed class MusicNavigator
         return [.. MusicActions.Of(album, this._server.Info).Select(action => action switch
         {
             MusicAction.GoToArtist => new RowAction(
-                this._texts[MusicActions.TextKey(action)], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), Icon: LuxIcons.GoToArtist, Detail: album.Artist),
+                this._texts[MusicActions.TextKey(action)], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), Icon: MusicIcons.Of(action), Detail: album.Artist),
             MusicAction.Info => this._commands.AlbumInfoRow(album),
             _ => this._commands.ItemRow(action, album.Ref),
         })];
@@ -560,9 +539,9 @@ public sealed class MusicNavigator
         {
             MusicAction.GoToAlbum => new RowAction(
                 this._texts[MusicActions.TextKey(action)],
-                () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), Icon: LuxIcons.GoToAlbum),
+                () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), Icon: MusicIcons.Of(action)),
             MusicAction.GoToArtist => new RowAction(
-                this._texts[MusicActions.TextKey(action)], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), Icon: LuxIcons.GoToArtist, Detail: track.Artist),
+                this._texts[MusicActions.TextKey(action)], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), Icon: MusicIcons.Of(action), Detail: track.Artist),
             _ => this._commands.ItemRow(action, track.Ref),
         })];
     }

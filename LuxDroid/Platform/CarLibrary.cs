@@ -182,11 +182,6 @@ public sealed class CarLibrary
                 items.AddRange((await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items
                     .Select(album => this.Item(album, added)));
                 break;
-            case CarNode.Favorites:
-                if (playerId is not null)
-                    this.AddCatalog(items, await ReadFirstAsync((offset, count) =>
-                        this._client.BrowseAsync(playerId, "favorites", null, offset, count, ApiJsonContext.Tolerant.PageCatalogItem, cancellationToken)));
-                break;
             case CarNode.ServicesAndRadio:
                 if (playerId is not null && info?.Services == true)
                 {
@@ -197,20 +192,20 @@ public sealed class CarLibrary
                 if (playerId is not null && info?.Radio == true)
                     items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], LuxIcons.Radio));
                 break;
+            case CarNode.Favorites:
             case CarNode.Service:
             case CarNode.Radio:
-                if (playerId is not null)
-                {
-                    string path = parent.Node == CarNode.Radio ? "radio" : $"services/{Uri.EscapeDataString(parent.Ref!)}";
-                    this.AddCatalog(items, await ReadFirstAsync(async (offset, count) =>
-                        (await this._client.BrowseAsync(playerId, path, null, offset, count, ApiJsonContext.Tolerant.CatalogDetail, cancellationToken)).Items));
-                }
-                break;
             case CarNode.Folder:
                 if (playerId is not null)
                 {
-                    this.AddCatalog(items, await ReadFirstAsync(async (offset, count) => (await this._client.BrowseAsync(
-                        playerId, $"folders/{Uri.EscapeDataString(parent.Ref!)}", null, offset, count, ApiJsonContext.Tolerant.CatalogFolder, cancellationToken)).Items));
+                    string path = parent.Node switch
+                    {
+                        CarNode.Favorites => MusicCatalogs.FAVORITES,
+                        CarNode.Service => MusicCatalogs.Service(parent.Ref!),
+                        CarNode.Radio => MusicCatalogs.RADIO,
+                        _ => MusicCatalogs.Folder(parent.Ref!),
+                    };
+                    this.AddCatalog(items, await ReadFirstAsync((offset, count) => this._client.CatalogAsync(playerId, path, offset, count, cancellationToken)));
                 }
                 break;
         }
