@@ -7,7 +7,6 @@ using LuxDroid.Settings;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
 using System.Net;
-using System.Text.Json;
 
 namespace LuxDroid.Server;
 
@@ -213,7 +212,7 @@ public sealed class LuxDspClient : MusicClient
         }
         catch (Exception error)
         {
-            bool unanswered = error is HttpRequestException || error is JsonException || error is TaskCanceledException;
+            bool unanswered = error is HttpRequestException || error is TaskCanceledException;
             if (!unanswered || cancellationToken.IsCancellationRequested)
                 throw;
             this._logger.LogDebug("LuxDSP sign-in not done: {Error}", error.Message);
@@ -381,7 +380,7 @@ public sealed class LuxDspClient : MusicClient
         }
         catch (Exception error)
         {
-            bool unanswered = error is HttpRequestException || error is ApiException || error is JsonException || error is TaskCanceledException;
+            bool unanswered = error is HttpRequestException || error is ApiException || error is TaskCanceledException;
             if (!unanswered || cancellationToken.IsCancellationRequested)
                 throw;
             this._logger.LogDebug("LuxDSP session not opened: {Error}", error.Message);

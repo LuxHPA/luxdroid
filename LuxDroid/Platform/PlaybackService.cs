@@ -24,7 +24,6 @@ using LuxDroid.Settings;
 using LuxHPA.Player.Configuration;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
-using System.Text.Json;
 using CarItem = Android.Support.V4.Media.MediaBrowserCompat.MediaItem;
 using PlayState = LuxHPA.Api.PlayState;
 using PlayerState = LuxDroid.Playback.PlayerState;
@@ -959,7 +958,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             {
                 if (token.IsCancellationRequested)
                     return;
-                if (error is ApiException || error is HttpRequestException || error is TaskCanceledException || error is JsonException)
+                if (error is ApiException || error is HttpRequestException || error is TaskCanceledException)
                     this._logger.LogWarning("queue for the car not read: {Error}", error.Message);
                 else
                     this._logger.LogError(error, "queue for the car not read");

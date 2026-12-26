@@ -49,6 +49,8 @@ public static class Snackbars
 
         return refused.Status switch
         {
+            // A success that fails holds no model of LuxDSP: something else answered at its address, as a proxy
+            >= HttpStatusCode.OK and < HttpStatusCode.Ambiguous => texts["errors.unreachable"].Value,
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => texts["errors.denied"].Value,
             HttpStatusCode.NotFound => texts["errors.notFound"].Value,
             HttpStatusCode.UnprocessableEntity or HttpStatusCode.NotImplemented => texts["errors.notSupported"].Value,
