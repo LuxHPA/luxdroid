@@ -63,6 +63,7 @@
     <ProjectReference Include="..\..\luxoutput\LuxHPA.Output\LuxHPA.Output.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
     <ProjectReference Include="..\..\luxplayer\LuxHPA.Player\LuxHPA.Player.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
     <ProjectReference Include="..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
+    <ProjectReference Include="..\..\luxapi\LuxHPA.Api.Client\LuxHPA.Api.Client.csproj" />
     <ProjectReference Include="..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
     <ProjectReference Include="..\LuxDroid.Core\LuxDroid.Core.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
   </ItemGroup>

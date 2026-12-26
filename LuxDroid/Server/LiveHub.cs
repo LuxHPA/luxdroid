@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Host;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 
 namespace LuxDroid.Server;
 
@@ -283,7 +284,7 @@ public sealed class LiveHub
         {
             if (this._connection != created)
                 return Task.CompletedTask;
-            if (LiveRetryPolicy.IsRefusal(error))
+            if (LiveRetry.IsRefusal(error))
             {
                 this._logger.LogWarning("live connection to LuxDSP refused: {Error}", error!.Message);
                 this.Refused?.Invoke();
@@ -300,7 +301,7 @@ public sealed class LiveHub
     }
 
     /// <summary>
-    /// Opens <paramref name="connection"/>, retrying with the delays of <see cref="LiveRetryPolicy"/> while it is the
+    /// Opens <paramref name="connection"/>, retrying with the delays of <see cref="LiveRetry"/> while it is the
     /// current one; a refusal raises <see cref="Refused"/>
     /// </summary>
     /// <param name="connection">The connection</param>
@@ -319,7 +320,7 @@ public sealed class LiveHub
             }
             catch (Exception error)
             {
-                if (LiveRetryPolicy.IsRefusal(error))
+                if (LiveRetry.IsRefusal(error))
                 {
                     this._logger.LogWarning("live connection to LuxDSP refused: {Error}", error.Message);
                     if (this._connection == connection)
@@ -331,7 +332,7 @@ public sealed class LiveHub
                 // The retries go on while LuxDSP is unreachable: the first failure says why
                 if (attempts == 0)
                     this._logger.LogInformation("live connection to LuxDSP not open, retrying: {Error}", error.Message);
-                await Task.Delay(LiveRetryPolicy.Delay(attempts), cancellationToken);
+                await Task.Delay(LiveRetry.Delay(attempts), cancellationToken);
             }
         }
     }

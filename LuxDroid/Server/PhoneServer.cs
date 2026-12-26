@@ -8,6 +8,7 @@ using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 using System.Runtime.InteropServices;
 using SourceSettings = LuxDroid.Settings.SourceSettings;
 
@@ -593,7 +594,7 @@ public sealed class PhoneServer
 
         try
         {
-            await Task.Delay(LiveRetryPolicy.Delay(this._refusals), cancellationToken);
+            await Task.Delay(LiveRetry.Delay(this._refusals), cancellationToken);
         }
         catch (TaskCanceledException)
         {
@@ -658,7 +659,7 @@ public sealed class PhoneServer
             }
             try
             {
-                await Task.Delay(LiveRetryPolicy.Delay(attempts), cancellationToken);
+                await Task.Delay(LiveRetry.Delay(attempts), cancellationToken);
             }
             catch (TaskCanceledException)
             {

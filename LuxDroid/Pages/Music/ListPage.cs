@@ -7,6 +7,7 @@ using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 using System.Collections.ObjectModel;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
@@ -731,7 +732,7 @@ public sealed class ListPage : AppPage, IReloadable
         {
             if (token.IsCancellationRequested && error is OperationCanceledException)
                 return;
-            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (!(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
                 throw;
 
             this._logger.LogWarning(error, "The formats of the albums could not be read");
@@ -768,7 +769,7 @@ public sealed class ListPage : AppPage, IReloadable
                 this._shelvesAsked = false;
                 return;
             }
-            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (!(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
                 throw;
 
             this._logger.LogWarning(error, "The shelves of the page could not be read");
@@ -914,7 +915,7 @@ public sealed class ListPage : AppPage, IReloadable
         {
             if (token.IsCancellationRequested && error is OperationCanceledException)
                 return;
-            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (!(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
                 throw;
 
             this._logger.LogWarning(error, "The data of the heading could not be read");
@@ -937,7 +938,7 @@ public sealed class ListPage : AppPage, IReloadable
         {
             if (token.IsCancellationRequested && error is OperationCanceledException)
                 return null;
-            if (!(error is ServerException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (!(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
                 throw;
 
             this._logger.LogWarning(error, "The letters of the list could not be read");

@@ -8,6 +8,7 @@ using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 using System.Collections.ObjectModel;
 using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
@@ -306,7 +307,7 @@ public sealed class QueueSheet : Grid
 
         try
         {
-            QueueEntries page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, token);
+            QueueEntries page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, ServerJsonContext.Default.QueueEntries, token);
             int? current;
             bool editable;
 
@@ -323,7 +324,7 @@ public sealed class QueueSheet : Grid
         }
         catch (Exception error)
         {
-            bool serverError = error is ServerException || error is HttpRequestException;
+            bool serverError = error is ApiException || error is HttpRequestException;
 
             if (error is OperationCanceledException && token.IsCancellationRequested)
                 return;

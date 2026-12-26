@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 using System.Collections.ObjectModel;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
@@ -163,7 +164,7 @@ public sealed class PlaylistSheet : Grid
         {
             if (error is OperationCanceledException && token.IsCancellationRequested)
                 return;
-            if (!(error is ServerException || error is HttpRequestException) || token.IsCancellationRequested)
+            if (!(error is ApiException || error is HttpRequestException) || token.IsCancellationRequested)
                 throw;
             Snackbars.Failure(this._texts, this._texts["player.browseFailed"], error, this._logger);
         }

@@ -7,6 +7,7 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using System.Net;
 using LuxDroid.Design;
+using LuxHPA.Api.Client;
 
 namespace LuxDroid.Pages;
 
@@ -43,7 +44,7 @@ public static class Snackbars
     {
         if (error is HttpRequestException || error is TaskCanceledException)
             return texts["errors.unreachable"].Value;
-        if (error is not ServerException refused)
+        if (error is not ApiException refused)
             return null;
 
         return refused.Status switch
