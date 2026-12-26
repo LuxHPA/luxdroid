@@ -464,7 +464,7 @@ public sealed class ListPage : AppPage, IReloadable
     /// </summary>
     private void Mark()
     {
-        CurrentTrack? now = this._server.NowPlaying?.NowPlaying;
+        NowPlaying? now = this._server.NowPlaying?.NowPlaying;
 
         for (int index = 0; index < this._items.Count; index++)
         {
@@ -481,7 +481,7 @@ public sealed class ListPage : AppPage, IReloadable
     /// <param name="item">The item</param>
     /// <param name="now">The track of the player; null for none</param>
     /// <returns><paramref name="item"/> itself when its mark stays</returns>
-    private MediaItem Marked(MediaItem item, CurrentTrack? now)
+    private MediaItem Marked(MediaItem item, NowPlaying? now)
     {
         bool current = now is not null && item.Plays?.Invoke(now) == true;
 
@@ -677,7 +677,7 @@ public sealed class ListPage : AppPage, IReloadable
             this.ShowHeader(page.Header);
             this.Header.Title = page.Header.Title;
         }
-        CurrentTrack? now = this._server.NowPlaying?.NowPlaying;
+        NowPlaying? now = this._server.NowPlaying?.NowPlaying;
 
         foreach (MediaItem item in page.Items)
             this._items.Add(this.Marked(this.Choosable(item), now));
@@ -819,7 +819,7 @@ public sealed class ListPage : AppPage, IReloadable
             if (token.IsCancellationRequested)
                 return;
 
-            CurrentTrack? now = this._server.NowPlaying?.NowPlaying;
+            NowPlaying? now = this._server.NowPlaying?.NowPlaying;
 
             for (int index = 0; index < page.Items.Count; index++)
                 this._items.Insert(index, this.Marked(this.Choosable(page.Items[index]), now));

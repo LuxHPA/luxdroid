@@ -106,7 +106,7 @@ public sealed class FootPlayer
     /// </summary>
     private void Show()
     {
-        CurrentTrack? track = this._server.Current?.NowPlaying;
+        NowPlaying? track = this._server.Current?.NowPlaying;
         double length = track?.Duration ?? 0;
 
         this._frame.Foot = new FootTrack(

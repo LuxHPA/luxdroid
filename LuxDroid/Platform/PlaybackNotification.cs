@@ -6,7 +6,6 @@ using Android.Content;
 using Android.Graphics;
 using Android.Graphics.Drawables;
 using Android.Media.Session;
-using LuxDroid.Server;
 using LuxHPA.Api;
 using System.Numerics;
 using PlayState = LuxHPA.Api.PlayState;
@@ -166,8 +165,8 @@ internal sealed class PlaybackNotification
     /// <returns>The content of the notification</returns>
     private NotificationContent Content(RunningPlayer? attached, NowPlayingFeed? feed)
     {
-        Followed? snapshot = attached is null ? null : feed?.Snapshot;
-        CurrentTrack? track;
+        PlayerSnapshot? snapshot = attached is null ? null : feed?.Snapshot;
+        NowPlaying? track;
         List<TransportCommand> takes;
         NotificationButtons buttons = NotificationButtons.None;
         string text;

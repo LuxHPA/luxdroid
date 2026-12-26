@@ -124,7 +124,7 @@ internal sealed class NowPlayingFeed : IDisposable
     /// </summary>
     private void OnChanged()
     {
-        CurrentTrack? playing = this.Snapshot?.NowPlaying;
+        NowPlaying? playing = this.Snapshot?.NowPlaying;
         string? key = playing?.ImageKey;
         string? track = playing?.Ref ?? playing?.Line1;
 
@@ -168,7 +168,7 @@ internal sealed class NowPlayingFeed : IDisposable
     /// <summary>
     /// The state of the player of the phone; null while the music server does not list it
     /// </summary>
-    public Followed? Snapshot => this._server.NowPlaying;
+    public PlayerSnapshot? Snapshot => this._server.NowPlaying;
 
     /// <summary>
     /// <c>SystemClock.ElapsedRealtime</c> when <see cref="Snapshot"/> arrived, the time of its position

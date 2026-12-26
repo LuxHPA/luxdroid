@@ -916,7 +916,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     /// one when it is past <see cref="CAR_QUEUE_SIZE"/>, up to that many
     /// </summary>
     /// <param name="snapshot">The player followed</param>
-    private void FollowQueue(Followed snapshot)
+    private void FollowQueue(PlayerSnapshot snapshot)
     {
         string version = snapshot.Queue.Version;
         string? playerId = this._server.MusicServerPlayerId;
@@ -931,13 +931,13 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         {
             try
             {
-                QueueEntries page = await this._client.QueueAsync(playerId, offset, CAR_QUEUE_SIZE, ServerJsonContext.Default.QueueEntries, token);
+                QueuePage page = await this._client.QueueAsync(playerId, offset, CAR_QUEUE_SIZE, ServerJsonContext.Default.QueuePage, token);
                 List<MediaSession.QueueItem> queue = new List<MediaSession.QueueItem>(page.Items.Count);
                 Dictionary<long, string> ids = new Dictionary<long, string>(page.Items.Count);
 
                 for (int index = 0; index < page.Items.Count; index++)
                 {
-                    QueueEntry entry = page.Items[index];
+                    QueueItem entry = page.Items[index];
                     long at = page.Offset + index;
                     MediaDescription.Builder description = new MediaDescription.Builder().SetMediaId(entry.Id)!.SetTitle(entry.Line1)!.SetSubtitle(entry.Line2)!;
 
@@ -1093,7 +1093,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     /// </summary>
     private void FeedChanged()
     {
-        Followed? snapshot = this._feed?.Snapshot;
+        PlayerSnapshot? snapshot = this._feed?.Snapshot;
 
         if (snapshot?.Player.State == PlayState.Playing && !this._focus.Held)
             this._focus.Request();
@@ -1286,7 +1286,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         public override void OnCustomAction(string action, Bundle? extras)
         {
             NowPlayingFeed? feed = this._owner._feed;
-            Followed? snapshot = feed?.Snapshot;
+            PlayerSnapshot? snapshot = feed?.Snapshot;
 
             if (snapshot is null)
                 return;

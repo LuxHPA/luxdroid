@@ -94,21 +94,21 @@ public sealed class MusicNavigator
     #region Public methods
 
     /// <summary>
-    /// Opens the album of a track of the player or of the queue, or the search for it
+    /// Opens the album of the current track of the player, or the search for it
     /// </summary>
     /// <param name="track">The track</param>
     /// <returns>A task that completes once the page opened</returns>
-    public Task GoToAlbumAsync(PlayerTrack track)
+    public Task GoToAlbumAsync(NowPlaying track)
     {
         return this.GoToAlbumAsync(track.AlbumRef, track.Line3 ?? track.Line1, track.Line2, track.ImageKey, track.ArtistRef);
     }
 
     /// <summary>
-    /// Opens the artist of a track of the player or of the queue, or the search for it
+    /// Opens the artist of the current track of the player, or the search for it
     /// </summary>
     /// <param name="track">The track</param>
     /// <returns>A task that completes once the page opened</returns>
-    public Task GoToArtistAsync(PlayerTrack track)
+    public Task GoToArtistAsync(NowPlaying track)
     {
         return this.GoToArtistAsync(track.ArtistRef, track.Line2 ?? track.Line1);
     }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxDroid.Design;
-using LuxDroid.Server;
+using LuxHPA.Api;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
@@ -65,7 +65,7 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
     /// Tells whether the track of the player is the item, or is on it, as the album of a track; null for an item the
     /// player does not mark
     /// </summary>
-    public Func<CurrentTrack, bool>? Plays { get; init; }
+    public Func<NowPlaying, bool>? Plays { get; init; }
 
     /// <summary>
     /// The time played of the track, shown before its duration while the item is current; null for an item whose datum is

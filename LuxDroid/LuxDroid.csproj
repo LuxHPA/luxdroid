@@ -45,7 +45,6 @@
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
     <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <!-- The media browser service Android Auto binds to, over the media session of the framework. -->
     <PackageReference Include="Xamarin.AndroidX.Media" Version="1.7.0.12" />
     <!-- The connection of the phone to Android Auto, which the car state of the media browser service follows; the
@@ -64,6 +63,7 @@
     <ProjectReference Include="..\..\luxplayer\LuxHPA.Player\LuxHPA.Player.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
     <ProjectReference Include="..\..\luxapi\LuxHPA.Api\LuxHPA.Api.csproj" />
     <ProjectReference Include="..\..\luxapi\LuxHPA.Api.Client\LuxHPA.Api.Client.csproj" />
+    <ProjectReference Include="..\..\luxapi\LuxHPA.Api.Live\LuxHPA.Api.Live.csproj" />
     <ProjectReference Include="..\..\luxdesign\LuxHPA.Design\LuxHPA.Design.csproj" />
     <ProjectReference Include="..\LuxDroid.Core\LuxDroid.Core.csproj" AdditionalProperties="$(LuxLibraryProperties)" />
   </ItemGroup>

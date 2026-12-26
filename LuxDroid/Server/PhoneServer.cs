@@ -9,7 +9,7 @@ using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
-using System.Runtime.InteropServices;
+using LuxHPA.Api.Live;
 using SourceSettings = LuxDroid.Settings.SourceSettings;
 
 namespace LuxDroid.Server;
@@ -74,12 +74,6 @@ public sealed class PhoneServer
     /// </summary>
     private const long HUB_PERIOD_MS = 250;
 
-    /// <summary>
-    /// How far, in seconds, the position of the track can be from the one the previous state moves on to, for the new
-    /// state to be the same playback going on
-    /// </summary>
-    private const double PROGRESS_TOLERANCE_SECONDS = 1.0;
-
     #endregion
 
     #region Class fields
@@ -98,6 +92,11 @@ public sealed class PhoneServer
     /// The live hub of LuxDSP
     /// </summary>
     private readonly LiveHub _hub;
+
+    /// <summary>
+    /// The player of the music server the hub follows, used on the main thread
+    /// </summary>
+    private readonly FollowedPlayer _followed;
 
     /// <summary>
     /// The LuxDSP player of the phone
@@ -151,20 +150,9 @@ public sealed class PhoneServer
     private ulong _seenControl;
 
     /// <summary>
-    /// The revision of the players taken last
-    /// </summary>
-    private ulong _seenPlayers;
-
-    /// <summary>
     /// Counts the readings of the state: the answer of a reading overtaken by another one is dropped
     /// </summary>
     private int _readings;
-
-    /// <summary>
-    /// The hub opened again since the target was last followed: LuxDSP follows a player for each connection, so the
-    /// player is followed again also when it is the same, and its state stays until the answer
-    /// </summary>
-    private bool _followAgain;
 
     /// <summary>
     /// The LuxDSP player <see cref="MusicServerPlayerId"/> was looked for last
@@ -184,7 +172,7 @@ public sealed class PhoneServer
     /// <summary>
     /// The latest players of the hub not taken yet
     /// </summary>
-    private MusicServerPlayersLive? _hubPlayers;
+    private PlayerListLive? _hubPlayers;
 
     /// <summary>
     /// The latest state of the followed player not taken yet, with the time it arrived
@@ -208,14 +196,14 @@ public sealed class PhoneServer
 
     /// <summary>
     /// The sessions in a row LuxDSP refused right after they opened: each one waits the delay of
-    /// <see cref="LiveRetryPolicy"/> before the session opens again
+    /// <see cref="LiveRetry"/> before the session opens again
     /// </summary>
     private long _refusals;
 
     /// <summary>
     /// <see cref="NowPlaying"/> as <see cref="NowPlayingChanged"/> last told it
     /// </summary>
-    private Followed? _nowPlaying;
+    private PlayerSnapshot? _nowPlaying;
 
     /// <summary>
     /// <see cref="ReceivedAt"/> of <see cref="_nowPlaying"/>, the time its position is measured from
@@ -255,6 +243,8 @@ public sealed class PhoneServer
         this._logger = logger;
         this._source = settings.Source;
         this._takeHub = new Java.Lang.Runnable(this.TakeHub);
+        this._followed = new FollowedPlayer(hub, MainThread.BeginInvokeOnMainThread, SystemClock.ElapsedRealtime, logger);
+        this._followed.Answered += this.Raise;
         hub.ReadWholeControl(visibility.Visible);
         hub.Opened += () => MainThread.BeginInvokeOnMainThread(() =>
         {
@@ -427,7 +417,7 @@ public sealed class PhoneServer
     /// Keeps the players of the hub in place of those not taken yet. A thread of the hub
     /// </summary>
     /// <param name="players">The players with their revision</param>
-    private void KeepPlayers(MusicServerPlayersLive players)
+    private void KeepPlayers(PlayerListLive players)
     {
         lock (this._hubGate)
             this._hubPlayers = players;
@@ -438,13 +428,12 @@ public sealed class PhoneServer
     /// Keeps a state of the followed player of the hub in place of the one not taken yet, with the time it arrived. A
     /// thread of the hub
     /// </summary>
-    /// <param name="snapshot">The state; null when the player is not followed</param>
-    /// <param name="revision">The revision of the players</param>
-    private void KeepFollowed(Followed? snapshot, ulong revision)
+    /// <param name="live">The state with the revision of the players</param>
+    private void KeepFollowed(PlayerLive live)
     {
         long at = SystemClock.ElapsedRealtime();
         lock (this._hubGate)
-            this._hubFollowed = new HubFollowed(snapshot, revision, at);
+            this._hubFollowed = new HubFollowed(live, at);
         this.QueueHub();
     }
 
@@ -472,7 +461,7 @@ public sealed class PhoneServer
     {
         HubControl? control;
         HubControlState? controlState;
-        MusicServerPlayersLive? players;
+        PlayerListLive? players;
         HubFollowed? followed;
         bool changed = false;
 
@@ -494,30 +483,30 @@ public sealed class PhoneServer
         if (controlState.HasValue && this.Control is not null && controlState.Value.Revision > this._seenControl
             && controlState.Value.State != this.Control.Control)
             this.Read();
-        if (followed.HasValue && players is not null && followed.Value.Revision < players.Revision)
+        if (followed.HasValue && players is not null && followed.Value.Live.Revision < players.Revision)
         {
-            changed |= this.TakeFollowed(followed.Value.Snapshot, followed.Value.Revision, followed.Value.At);
+            changed |= this._followed.Take(followed.Value.Live, followed.Value.At);
             followed = null;
         }
         if (players is not null)
             changed |= this.TakePlayers(players);
         if (followed.HasValue)
-            changed |= this.TakeFollowed(followed.Value.Snapshot, followed.Value.Revision, followed.Value.At);
+            changed |= this._followed.Take(followed.Value.Live, followed.Value.At);
         if (changed)
             this.Raise();
     }
 
     /// <summary>
     /// Tells the change of the state: to the media session when <see cref="NowPlaying"/> changed other than by the
-    /// progress of the playback since it was last told, as <see cref="Progressed"/> measures it, and when the link
-    /// changed; to the pages while one is on the screen, and once a page is back otherwise
+    /// progress of the playback since it was last told, as <see cref="TrackProgress.MovedOn"/> measures it, and when the
+    /// link changed; to the pages while one is on the screen, and once a page is back otherwise
     /// </summary>
     private void Raise()
     {
-        Followed? nowPlaying = this.NowPlaying;
+        PlayerSnapshot? nowPlaying = this.NowPlaying;
 
         if (!ReferenceEquals(nowPlaying, this._nowPlaying)
-            && (nowPlaying is null || this._nowPlaying is null || !Progressed(this._nowPlaying, (this.ReceivedAt - this._nowPlayingAt) / 1000.0, nowPlaying)))
+            && (nowPlaying is null || this._nowPlaying is null || !TrackProgress.MovedOn(this._nowPlaying, (this.ReceivedAt - this._nowPlayingAt) / 1000.0, nowPlaying)))
         {
             this._nowPlaying = nowPlaying;
             this._nowPlayingAt = this.ReceivedAt;
@@ -572,8 +561,7 @@ public sealed class PhoneServer
         this._readings++;
         this.Control = null;
         this.Info = null;
-        this.MusicServerPlayerId = null;
-        this.Current = null;
+        this._followed.Clear();
         this.Link = this._settings.Source.Chosen ? ServerLink.Connecting : ServerLink.NoSource;
         this.Raise();
         _ = this._hub.StopAsync();
@@ -678,16 +666,14 @@ public sealed class PhoneServer
         int reading = ++this._readings;
         CancellationToken token = this._run.Token;
 
-        if (this.Link != ServerLink.Live)
-            this._followAgain = true;
+        this._followed.ReadAgain(reopened: this.Link != ServerLink.Live);
         this._seenControl = 0;
-        this._seenPlayers = 0;
         _ = Task.Run(async () =>
         {
             try
             {
                 LiveSnapshot snapshot = await this._hub.SnapshotAsync(token);
-                MusicServerPlayersLive players = await this._hub.PlayersAsync(token);
+                PlayerListLive players = await this._hub.PlayersAsync(token);
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
                     if (reading != this._readings)
@@ -766,11 +752,10 @@ public sealed class PhoneServer
     /// </summary>
     /// <param name="players">The players with their revision</param>
     /// <returns>True when the state changed</returns>
-    private bool TakePlayers(MusicServerPlayersLive players)
+    private bool TakePlayers(PlayerListLive players)
     {
-        if (players.Revision <= this._seenPlayers)
+        if (!this._followed.See(players))
             return false;
-        this._seenPlayers = players.Revision;
         this.Players = players.Players;
         return this.Follow();
     }
@@ -789,19 +774,16 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Follows the player of the music server that is the target, also when it is the same, as
-    /// <see cref="_followAgain"/> says
+    /// Follows the player of the music server that is the target
     /// </summary>
     /// <returns>True when the state changed</returns>
     private bool Follow()
     {
         string target = this.Target;
         string? followed = null;
-        int reading;
-        CancellationToken token;
 
         this._followedTarget = target;
-        foreach (MusicServerPlayer entry in this.Players)
+        foreach (PlayerEntry entry in this.Players)
         {
             if (entry.LuxDspPlayerId == target)
             {
@@ -809,107 +791,7 @@ public sealed class PhoneServer
                 break;
             }
         }
-        if (followed == this.MusicServerPlayerId && this.Current is not null && !this._followAgain)
-            return false;
-        if (followed != this.MusicServerPlayerId)
-            this.Current = null;
-        this.MusicServerPlayerId = followed;
-        reading = this._readings;
-        token = this._run.Token;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                FollowedLive live = await this._hub.FollowAsync(followed, token);
-                long at = SystemClock.ElapsedRealtime();
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    if (reading != this._readings || followed != this.MusicServerPlayerId)
-                        return;
-                    this._followAgain = false;
-                    if (this.TakeFollowed(live.Snapshot, live.Revision, at))
-                        this.Raise();
-                });
-            }
-            catch (Exception error)
-            {
-                if (token.IsCancellationRequested)
-                    throw;
-                this._logger.LogWarning(error, "target not followed");
-            }
-        }, token);
-        return true;
-    }
-
-    /// <summary>
-    /// Takes a state of the followed player newer than the one seen
-    /// </summary>
-    /// <param name="snapshot">The state; null when the player is not followed</param>
-    /// <param name="revision">The revision of the players</param>
-    /// <param name="at"><c>SystemClock.ElapsedRealtime</c> when it arrived</param>
-    /// <returns>True when the state changed</returns>
-    private bool TakeFollowed(Followed? snapshot, ulong revision, long at)
-    {
-        if ((revision <= this._seenPlayers && this.Current is not null)
-            || this.MusicServerPlayerId is null
-            || (snapshot is not null && snapshot.Player.Id != this.MusicServerPlayerId))
-            return false;
-        this._seenPlayers = Math.Max(this._seenPlayers, revision);
-        this.Current = snapshot;
-        this.ReceivedAt = at;
-        return true;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="next"/> is <paramref name="previous"/> with the playback moved on by
-    /// <paramref name="elapsed"/>: the same player, track and queue, the position where the previous one leads within
-    /// <see cref="PROGRESS_TOLERANCE_SECONDS"/>, and the remaining time of the queue whatever it is
-    /// </summary>
-    /// <param name="previous">The state the playback moved on from</param>
-    /// <param name="elapsed">The seconds between the arrivals of the two states</param>
-    /// <param name="next">The state taken now</param>
-    /// <returns>True when only the playback moved on</returns>
-    private static bool Progressed(Followed previous, double elapsed, Followed next)
-    {
-        ControlPlayer before = previous.Player;
-        ControlPlayer after = next.Player;
-        CurrentTrack? track = previous.NowPlaying;
-        CurrentTrack? nextTrack = next.NowPlaying;
-        double expected;
-
-        if (before.Id != after.Id || before.Name != after.Name || before.State != after.State || before.Shuffle != after.Shuffle
-            || before.Repeat != after.Repeat || before.Radio != after.Radio || !SameItems(before.Commands, after.Commands)
-            || before.Volume.Kind != after.Volume.Kind || before.Volume.Value != after.Volume.Value || before.Volume.Muted != after.Volume.Muted
-            || !SameItems(before.Volume.Scale, after.Volume.Scale))
-            return false;
-        if (previous.Queue.Count != next.Queue.Count || previous.Queue.CurrentIndex != next.Queue.CurrentIndex
-            || previous.Queue.Version != next.Queue.Version)
-            return false;
-        if (track is null || nextTrack is null)
-            return track is null && nextTrack is null;
-        if (track.Line1 != nextTrack.Line1 || track.Line2 != nextTrack.Line2 || track.Line3 != nextTrack.Line3
-            || track.Duration != nextTrack.Duration || track.ImageKey != nextTrack.ImageKey || track.Favorite != nextTrack.Favorite
-            || track.Ref != nextTrack.Ref || track.AlbumRef != nextTrack.AlbumRef || track.ArtistRef != nextTrack.ArtistRef
-            || track.StartsRadio != nextTrack.StartsRadio)
-            return false;
-        if (track.Position is null || nextTrack.Position is null)
-            return track.Position is null && nextTrack.Position is null;
-        expected = track.Position.Value + (before.State == PlayState.Playing ? elapsed : 0);
-        return Math.Abs(nextTrack.Position.Value - expected) <= PROGRESS_TOLERANCE_SECONDS;
-    }
-
-    /// <summary>
-    /// Whether two lists hold the same items in the same order
-    /// </summary>
-    /// <typeparam name="T">The type of the items</typeparam>
-    /// <param name="first">The first list</param>
-    /// <param name="second">The second list</param>
-    /// <returns>True when they hold the same items, or are both null</returns>
-    private static bool SameItems<T>(List<T>? first, List<T>? second)
-    {
-        if (first is null || second is null)
-            return first is null && second is null;
-        return CollectionsMarshal.AsSpan(first).SequenceEqual(CollectionsMarshal.AsSpan(second), null);
+        return this._followed.Follow(followed, this._run.Token);
     }
 
     #endregion
@@ -966,7 +848,7 @@ public sealed class PhoneServer
     /// <summary>
     /// The LuxDSP players the music server lists, as the hub told them last
     /// </summary>
-    public List<MusicServerPlayer> Players { get; private set; } = new List<MusicServerPlayer>();
+    public List<PlayerEntry> Players { get; private set; } = new List<PlayerEntry>();
 
     /// <summary>
     /// The control of the music server and what it offers, while one is connected
@@ -976,17 +858,17 @@ public sealed class PhoneServer
     /// <summary>
     /// The player of the music server that is <see cref="Target"/>, while the music server lists it
     /// </summary>
-    public string? MusicServerPlayerId { get; private set; }
+    public string? MusicServerPlayerId => this._followed.Id;
 
     /// <summary>
     /// The state of <see cref="MusicServerPlayerId"/>, once the music server told it
     /// </summary>
-    public Followed? Current { get; private set; }
+    public PlayerSnapshot? Current => this._followed.Current;
 
     /// <summary>
     /// <c>SystemClock.ElapsedRealtime</c> when <see cref="Current"/> arrived, the time of its position
     /// </summary>
-    public long ReceivedAt { get; private set; }
+    public long ReceivedAt => this._followed.ReceivedAt;
 
     /// <summary>
     /// The music server can be browsed and played: the hub is open, the control connected and the music server lists
@@ -999,7 +881,7 @@ public sealed class PhoneServer
     /// <summary>
     /// The state of the target, while the music server can be browsed and played
     /// </summary>
-    public Followed? NowPlaying => this.Ready ? this.Current : null;
+    public PlayerSnapshot? NowPlaying => this.Ready ? this.Current : null;
 
     #endregion
 
@@ -1022,10 +904,9 @@ public sealed class PhoneServer
     /// <summary>
     /// A state of the followed player of the hub not taken yet
     /// </summary>
-    /// <param name="Snapshot">The state; null when the player is not followed</param>
-    /// <param name="Revision">The revision of the players</param>
+    /// <param name="Live">The state with the revision of the players</param>
     /// <param name="At"><c>SystemClock.ElapsedRealtime</c> when it arrived</param>
-    private readonly record struct HubFollowed(Followed? Snapshot, ulong Revision, long At);
+    private readonly record struct HubFollowed(PlayerLive Live, long At);
 
     #endregion
 }

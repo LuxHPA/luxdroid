@@ -247,7 +247,7 @@ public sealed class PlayerView : ContentView
         };
         this._layout.ArtistTapped += () =>
         {
-            CurrentTrack? track = this._server.Current?.NowPlaying;
+            NowPlaying? track = this._server.Current?.NowPlaying;
             if (track is not null)
                 _ = this._navigator.GoToArtistAsync(track);
         };
@@ -321,8 +321,8 @@ public sealed class PlayerView : ContentView
     /// </summary>
     private void Update()
     {
-        Followed? current;
-        CurrentTrack? track;
+        PlayerSnapshot? current;
+        NowPlaying? track;
         List<TransportCommand>? commands;
         RepeatMode? repeat;
         RadioState? radio;
@@ -390,8 +390,8 @@ public sealed class PlayerView : ContentView
     /// </summary>
     private void ShowPosition()
     {
-        Followed? current = this._server.Current;
-        CurrentTrack? track = current?.NowPlaying;
+        PlayerSnapshot? current = this._server.Current;
+        NowPlaying? track = current?.NowPlaying;
         List<TransportCommand>? commands = current?.Player.Commands;
         double at = 0;
         double length = 0;
@@ -425,8 +425,8 @@ public sealed class PlayerView : ContentView
     private void ShowMenu()
     {
         List<RowAction> actions = new List<RowAction>();
-        Followed? current = this._server.Current;
-        CurrentTrack? track = current?.NowPlaying;
+        PlayerSnapshot? current = this._server.Current;
+        NowPlaying? track = current?.NowPlaying;
         RadioState? radio = current?.Player.Radio;
 
         if (track is not null)

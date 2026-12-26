@@ -307,7 +307,7 @@ public sealed class QueueSheet : Grid
 
         try
         {
-            QueueEntries page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, ServerJsonContext.Default.QueueEntries, token);
+            QueuePage page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, ServerJsonContext.Default.QueuePage, token);
             int? current;
             bool editable;
 
@@ -347,7 +347,7 @@ public sealed class QueueSheet : Grid
     /// <param name="current">The index of the current item; null for none</param>
     /// <param name="editable">Whether the queue is editable</param>
     /// <returns>The row</returns>
-    private MediaItem Row(QueueEntry entry, int at, int? current, bool editable)
+    private MediaItem Row(QueueItem entry, int at, int? current, bool editable)
     {
         string?[] lines = new string?[] { entry.Line2, entry.Line3 };
 

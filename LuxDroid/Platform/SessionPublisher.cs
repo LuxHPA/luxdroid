@@ -8,7 +8,6 @@ using Android.Media.Session;
 using Android.OS;
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
-using LuxDroid.Server;
 using LuxHPA.Api;
 using MediaPlaybackState = Android.Media.Session.PlaybackState;
 using PlayState = LuxHPA.Api.PlayState;
@@ -101,7 +100,7 @@ internal sealed class SessionPublisher
     /// <summary>
     /// The state in the control of LuxDSP last published
     /// </summary>
-    private Followed? _publishedSnapshot;
+    private PlayerSnapshot? _publishedSnapshot;
 
     /// <summary>
     /// The cover last published
@@ -153,7 +152,7 @@ internal sealed class SessionPublisher
     /// <returns>Whether anything was published</returns>
     public bool Publish(RunningPlayer? attached, NowPlayingFeed? feed, CarStatus? car)
     {
-        Followed? snapshot = attached is null || car?.Problem is not null ? null : feed?.Snapshot;
+        PlayerSnapshot? snapshot = attached is null || car?.Problem is not null ? null : feed?.Snapshot;
         Bitmap? cover = snapshot is null ? null : feed!.Cover;
         MediaPlaybackState.Builder state;
         SessionMetadata metadata;
@@ -167,7 +166,7 @@ internal sealed class SessionPublisher
 
         if (snapshot is not null)
         {
-            CurrentTrack? track = snapshot.NowPlaying;
+            NowPlaying? track = snapshot.NowPlaying;
             string? art = track?.ImageKey is null ? null : CarArt.Address(track.ImageKey, this._library.ArtPixels).ToString();
 
             metadata = new SessionMetadata(true, track?.Line1 ?? attached!.Name, track?.Line2, track?.Line3, track?.Duration, cover, art);
@@ -214,10 +213,10 @@ internal sealed class SessionPublisher
     /// <param name="car">Android Auto is connected, which also takes stop, seek, the queue, items, searches, shuffle,
     /// repeat and favorite</param>
     /// <returns>The state of the session</returns>
-    private MediaPlaybackState.Builder FollowedState(Followed snapshot, NowPlayingFeed feed, bool car)
+    private MediaPlaybackState.Builder FollowedState(PlayerSnapshot snapshot, NowPlayingFeed feed, bool car)
     {
         MediaPlaybackState.Builder state = new MediaPlaybackState.Builder();
-        CurrentTrack? track = snapshot.NowPlaying;
+        NowPlaying? track = snapshot.NowPlaying;
         List<TransportCommand> takes = snapshot.Player.Commands;
         long actions = 0;
         PlaybackStateCode code = snapshot.Player.State switch

@@ -12,6 +12,7 @@ using LuxHPA.Player.App;
 using LuxHPA.Protocol;
 using LuxHPA.Api;
 using LuxHPA.Api.Json;
+using LuxHPA.Api.Live;
 using PlayerState = LuxDroid.Playback.PlayerState;
 using LuxDroid.Design;
 
@@ -421,7 +422,7 @@ public sealed class PhoneStatus
     {
         get
         {
-            Followed? current = this._server.Current;
+            PlayerSnapshot? current = this._server.Current;
 
             if (this.Problem == PhoneProblem.Unreachable)
                 return FootState.Unreachable;
@@ -445,7 +446,7 @@ public sealed class PhoneStatus
     {
         get
         {
-            Followed? current = this._server.Current;
+            PlayerSnapshot? current = this._server.Current;
             double length = current?.NowPlaying?.Duration ?? 0;
 
             if (current?.Waveform is not { } waveform || length <= 0)
@@ -467,16 +468,9 @@ public sealed class PhoneStatus
     {
         get
         {
-            Followed? current = this._server.Current;
-            double at;
+            PlayerSnapshot? current = this._server.Current;
 
-            if (current?.NowPlaying is null)
-                return 0;
-
-            at = current.NowPlaying.Position ?? 0;
-            if (current.Player.State == PlayState.Playing)
-                at += (Android.OS.SystemClock.ElapsedRealtime() - this._server.ReceivedAt) / 1000.0;
-            return at;
+            return current is null ? 0 : TrackProgress.Position(current, (Android.OS.SystemClock.ElapsedRealtime() - this._server.ReceivedAt) / 1000.0);
         }
     }
 
