@@ -8,6 +8,7 @@ using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxDroid.Settings;
 using LuxDroid.Design;
+using LuxHPA.Api.Presentation;
 
 namespace LuxDroid.Pages.Settings;
 
@@ -20,11 +21,6 @@ namespace LuxDroid.Pages.Settings;
 public sealed class SettingsPage : AppPage
 {
     #region Constants
-
-    /// <summary>
-    /// The page that takes the donations for the development of Lux
-    /// </summary>
-    private const string SUPPORT_PAGE = "https://buymeacoffee.com/simonefil";
 
     /// <summary>
     /// The privacy policy of the app
@@ -172,7 +168,7 @@ public sealed class SettingsPage : AppPage
                 {
                     new GroupHeader(texts["settings.phone"]),
                     this._player, this._remoteForm, this._source, this._output, this._volume, this._usb, this._dac, this._behavior, this._advanced,
-                    new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(SUPPORT_PAGE), SettingsRowEnd.Outside),
+                    new SettingsRow(texts["settings.support"], () => Launcher.Default.OpenAsync(WebPages.SUPPORT), SettingsRowEnd.Outside),
                     new SettingsRow(texts["settings.privacy"], () => Launcher.Default.OpenAsync(PRIVACY_PAGE), SettingsRowEnd.Outside),
                     this.Opens<DiagnosticsPage>(texts["diagnostics.title"], services),
                     new SettingsRow(texts["settings.exit"], () =>

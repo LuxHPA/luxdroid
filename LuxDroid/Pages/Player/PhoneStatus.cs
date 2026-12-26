@@ -61,14 +61,9 @@ public sealed class PhoneStatus
     private readonly IStringLocalizer<AppTexts> _texts;
 
     /// <summary>
-    /// The envelope of the state of the player taken last, the one <see cref="_envelope"/> is decoded from
+    /// Decodes the envelope of the current track
     /// </summary>
-    private Waveform? _waveform;
-
-    /// <summary>
-    /// The envelope of the current track, decoded from <see cref="_waveform"/>
-    /// </summary>
-    private TrackEnvelope? _envelope;
+    private readonly EnvelopeDecoder _envelopes = new EnvelopeDecoder();
 
     #endregion
 
@@ -443,23 +438,7 @@ public sealed class PhoneStatus
     /// its step as a share of the duration of the track; null for a track without a duration or while LuxDSP measures
     /// none
     /// </summary>
-    public TrackEnvelope? Envelope
-    {
-        get
-        {
-            PlayerSnapshot? current = this._server.Current;
-            double length = current?.NowPlaying?.Duration ?? 0;
-
-            if (current?.Waveform is not { } waveform || length <= 0)
-                return null;
-            if (!ReferenceEquals(waveform, this._waveform))
-            {
-                this._waveform = waveform;
-                this._envelope = new TrackEnvelope(Convert.FromBase64String(waveform.Left), Convert.FromBase64String(waveform.Right), waveform.Step / length);
-            }
-            return this._envelope;
-        }
-    }
+    public TrackEnvelope? Envelope => this._envelopes.Decode(this._server.Current);
 
     /// <summary>
     /// The position of the current track in seconds, moved on from the one of the last state while the track plays;

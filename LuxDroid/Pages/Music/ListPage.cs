@@ -600,7 +600,7 @@ public sealed class ListPage : AppPage, IReloadable
                 throw;
 
             this._status.Message = this._items.Count == 0 ? this._texts["player.browseFailed"].Value : null;
-            this._status.Cause = Snackbars.Cause(this._texts, error);
+            this._status.Cause = this._texts.Cause(error);
             this._status.Retry = this._items.Count == 0;
             this.Header.ActionsShown = this._items.Count > 0;
             Snackbars.Failure(

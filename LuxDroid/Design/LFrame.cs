@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxHPA.Api.Live;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
 
@@ -89,15 +90,6 @@ public sealed record FootTrack(
     double Progress = 0,
     bool Reconnecting = false,
     TrackEnvelope? Envelope = null);
-
-/// <summary>
-/// The envelope of the current track, as LuxDSP measured it so far: the peaks of each channel along the whole track,
-/// one point every <paramref name="Step"/>, 0 where a peak is not known
-/// </summary>
-/// <param name="Left">The peaks of the left channel</param>
-/// <param name="Right">The peaks of the right channel</param>
-/// <param name="Step">The length of a point, as a share of the track</param>
-public sealed record TrackEnvelope(byte[] Left, byte[] Right, double Step);
 
 /// <summary>
 /// The L frame of the window: the stem on the left with the way back and the destinations, bending at the bottom into

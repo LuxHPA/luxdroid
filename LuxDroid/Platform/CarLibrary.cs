@@ -10,6 +10,7 @@ using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Client;
 using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Text.Json.Serialization.Metadata;
@@ -425,19 +426,8 @@ public sealed class CarLibrary
     /// <param name="cancellationToken">Stops the reading</param>
     /// <typeparam name="T">The items of the list</typeparam>
     /// <returns>The items</returns>
-    private async Task<List<T>> ReadRangeAsync<T>(string kind, JsonTypeInfo<Page<T>> type, LibrarySort? sort, int offset, int count, CancellationToken cancellationToken)
-    {
-        List<T> read = new List<T>();
-
-        while (read.Count < count)
-        {
-            Page<T> page = await this._client.LibraryAsync(kind, null, offset + read.Count, Math.Min(PAGE_SIZE, count - read.Count), type, cancellationToken, sort);
-            read.AddRange(page.Items);
-            if (page.Items.Count == 0 || offset + read.Count >= page.Total)
-                break;
-        }
-        return read;
-    }
+    private ValueTask<List<T>> ReadRangeAsync<T>(string kind, JsonTypeInfo<Page<T>> type, LibrarySort? sort, int offset, int count, CancellationToken cancellationToken) =>
+        PagedList.ReadAsync((from, size) => this._client.LibraryAsync(kind, null, from, size, type, cancellationToken, sort), PAGE_SIZE, offset, count).ToListAsync();
 
     /// <summary>
     /// Reads a list from its start up to <see cref="LIST_LIMIT"/> items, a page after the other
@@ -445,18 +435,8 @@ public sealed class CarLibrary
     /// <param name="page">Reads the page of a list from an offset, with the items asked</param>
     /// <typeparam name="T">The items of the list</typeparam>
     /// <returns>The items</returns>
-    private static async Task<List<T>> ReadFirstAsync<T>(Func<int, int, Task<Page<T>>> page)
-    {
-        List<T> read = new List<T>();
-
-        while (true)
-        {
-            Page<T> next = await page(read.Count, Math.Min(PAGE_SIZE, LIST_LIMIT - read.Count));
-            read.AddRange(next.Items);
-            if (next.Items.Count == 0 || read.Count >= next.Total || read.Count >= LIST_LIMIT)
-                return read;
-        }
-    }
+    private static ValueTask<List<T>> ReadFirstAsync<T>(Func<int, int, Task<Page<T>>> page) =>
+        PagedList.ReadAsync(page, PAGE_SIZE, count: LIST_LIMIT).ToListAsync();
 
     /// <summary>
     /// The order of a list of the library, the one the app keeps for it

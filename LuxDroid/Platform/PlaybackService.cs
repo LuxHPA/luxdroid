@@ -25,6 +25,7 @@ using LuxHPA.Player.Configuration;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
 using LuxHPA.Api.Json;
+using LuxHPA.Api.Presentation;
 using CarItem = Android.Support.V4.Media.MediaBrowserCompat.MediaItem;
 using PlayState = LuxHPA.Api.PlayState;
 using PlayerState = LuxDroid.Playback.PlayerState;
@@ -1297,12 +1298,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
                     _ = this._owner.SendAsync(feed!, new PlayerCommand.SetShuffle(!snapshot.Player.Shuffle));
                     break;
                 case SessionPublisher.ACTION_REPEAT_OFF or SessionPublisher.ACTION_REPEAT_ALL or SessionPublisher.ACTION_REPEAT_ONE:
-                    _ = this._owner.SendAsync(feed!, new PlayerCommand.SetRepeat(snapshot.Player.Repeat switch
-                    {
-                        RepeatMode.Off => RepeatMode.All,
-                        RepeatMode.All => RepeatMode.One,
-                        _ => RepeatMode.Off,
-                    }));
+                    _ = this._owner.SendAsync(feed!, new PlayerCommand.SetRepeat(snapshot.Player.Repeat.Next()));
                     break;
                 case SessionPublisher.ACTION_FAVORITE:
                     _ = this._owner.SendAsync(feed!, snapshot.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite());

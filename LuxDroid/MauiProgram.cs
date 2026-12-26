@@ -45,7 +45,8 @@ public static class MauiProgram
             (activity, requestCode, resultCode, data) =>
                 IPlatformApplication.Current?.Services.GetRequiredService<DocumentSaver>().Picked(requestCode, resultCode, data))));
         builder.Services.AddLocalization();
-        builder.Services.AddSingleton<IStringLocalizer<PresentationTexts>, AppPresentationTexts>();
+        builder.Services.AddSingleton<IStringLocalizer<AppTexts>, ApplicationTexts<AppTexts, AppTexts>>();
+        builder.Services.AddSingleton<IStringLocalizer<PresentationTexts>, ApplicationTexts<AppTexts, PresentationTexts>>();
         builder.Services.AddLuxDroidPlatform();
         builder.Services.AddSingleton(Preferences.Default);
         builder.Services.AddSingleton(SecureStorage.Default);

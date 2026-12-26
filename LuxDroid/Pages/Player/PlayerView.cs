@@ -211,12 +211,7 @@ public sealed class PlayerView : ContentView
         this._shuffle = new IconButton(LuxIcons.Shuffle, this._texts["car.shuffleOff"], () => this.Send(new PlayerCommand.SetShuffle(this._server.Current?.Player.Shuffle != true)));
         this._previous = new IconButton(LuxIcons.Previous, this._texts["player.previous"], () => this.Send(new PlayerCommand.Previous())) { Main = true };
         this._next = new IconButton(LuxIcons.Next, this._texts["player.next"], () => this.Send(new PlayerCommand.Next())) { Main = true };
-        this._repeat = new IconButton(LuxIcons.Repeat, this._texts["car.repeatOff"], () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat switch
-        {
-            RepeatMode.Off => RepeatMode.All,
-            RepeatMode.All => RepeatMode.One,
-            _ => RepeatMode.Off,
-        })));
+        this._repeat = new IconButton(LuxIcons.Repeat, this._texts["car.repeatOff"], () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat.Next() ?? RepeatMode.Off)));
         this._favorite = new IconButton(LuxIcons.Favorite, this._texts["car.favorite"], () => this.Send(
             this._server.Current?.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite()));
         this._more = new IconButton(LuxIcons.More, this._texts["player.more"], this.ShowMenu);

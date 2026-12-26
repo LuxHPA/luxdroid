@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using LuxDroid.Design;
 using LuxDroid.Localization;
+using LuxHPA.Api.Presentation;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Player;
 using LuxDroid.Server;
@@ -223,7 +224,7 @@ public sealed class HomePage : AppPage, IReloadable
             return;
 
         this._status.Message = failure is null ? this._texts["player.listEmpty"].Value : this._texts["player.browseFailed"].Value;
-        this._status.Cause = failure is null ? null : Snackbars.Cause(this._texts, failure);
+        this._status.Cause = failure is null ? null : this._texts.Cause(failure);
         this._status.Retry = failure is not null;
     }
 

@@ -139,28 +139,23 @@ public sealed class PlaylistSheet : Grid
     private async Task LoadAsync()
     {
         CancellationToken token = this._reading.Token;
-        int offset = 0;
-        Page<Playlist> page;
 
         try
         {
-            do
+            await foreach (Playlist playlist in PagedList.ReadAsync(
+                (offset, count) => this._client.LibraryAsync("playlists", null, offset, count, ApiJsonContext.Tolerant.PagePlaylist, token), PAGE_SIZE))
             {
-                page = await this._client.LibraryAsync("playlists", null, offset, PAGE_SIZE, ApiJsonContext.Tolerant.PagePlaylist, token);
-                foreach (Playlist playlist in page.Items.Where(playlist => playlist.Editable && !playlist.FromService))
+                if (!playlist.Editable || playlist.FromService)
+                    continue;
+                this._items.Add(new MediaItem(
+                    playlist.Name,
+                    playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null)
                 {
-                    this._items.Add(new MediaItem(
-                        playlist.Name,
-                        playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null)
-                    {
-                        ImageKey = playlist.ImageKey,
-                        Icon = LuxIcons.Playlist,
-                        Open = () => this._commands.RunAsync("player.playlistFailed", () => this.AddAsync(playlist)),
-                    });
-                }
-                offset += page.Items.Count;
+                    ImageKey = playlist.ImageKey,
+                    Icon = LuxIcons.Playlist,
+                    Open = () => this._commands.RunAsync("player.playlistFailed", () => this.AddAsync(playlist)),
+                });
             }
-            while (page.Items.Count > 0 && offset < page.Total);
         }
         catch (Exception error)
         {
