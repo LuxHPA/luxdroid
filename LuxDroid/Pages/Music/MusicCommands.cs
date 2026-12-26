@@ -8,7 +8,6 @@ using LuxDroid.Server;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 using LuxHPA.Api;
-using LuxHPA.Api.Client;
 using LuxHPA.Api.Presentation;
 
 namespace LuxDroid.Pages.Music;
@@ -106,7 +105,7 @@ public sealed class MusicCommands
         }
         catch (Exception error)
         {
-            if (!(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (!PhoneServer.IsUnavailable(error))
                 throw;
             Snackbars.Failure(this._texts, this._texts[failure], error, this._logger);
         }

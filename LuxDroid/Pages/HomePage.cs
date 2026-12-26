@@ -8,7 +8,6 @@ using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Player;
 using LuxDroid.Server;
-using LuxHPA.Api.Client;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages;
@@ -211,7 +210,7 @@ public sealed class HomePage : AppPage, IReloadable
             {
                 if (token.IsCancellationRequested && error is OperationCanceledException)
                     return;
-                if (token.IsCancellationRequested || !(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+                if (token.IsCancellationRequested || !PhoneServer.IsUnavailable(error))
                     throw;
                 failure ??= error;
             }

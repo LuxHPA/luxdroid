@@ -12,24 +12,15 @@ using LuxHPA.Design.Tokens;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// An album cell of a grid: the square cover as wide as the cell, the title under it, and under the title the artist in
-/// <c>type.secondary</c> with the format in <c>type.mono</c> at the end. The cell of the album that plays, and the chosen cell of a master, whose page stands in the
-/// detail, have a light 3 dp thick at the base of their cover. The title and the artist that do not fit scroll while the
-/// album plays, and are cut with «…» otherwise. A tap and a long press do what the cell is given.
+/// An album cell of a grid: the square cover as wide as the cell, the title under it in <c>type.item</c>, and under the
+/// title the artist in <c>type.secondary</c> with the format in <c>type.mono</c> at the end. The cell of the album that
+/// plays, and the chosen cell of a master, whose page stands in the detail, have a light 3 dp thick at the base of their
+/// cover. The title and the artist that do not fit scroll while the album plays, and are cut with «…» otherwise. A tap
+/// and a long press do what the cell is given.
 /// </summary>
 public sealed class AlbumCellView : LinearLayout
 {
     #region Constants
-
-    /// <summary>
-    /// The room between the cover and the title
-    /// </summary>
-    private const double TITLE_GAP = 9;
-
-    /// <summary>
-    /// The title of a cell
-    /// </summary>
-    private static readonly LuxTypeStyle TITLE = new LuxTypeStyle("cell.title", LuxFontFamily.Sans, 14, 19, 550);
 
     /// <summary>
     /// The thickness of the light under the cover of a lit cell
@@ -107,10 +98,10 @@ public sealed class AlbumCellView : LinearLayout
 
         this._cover = new CoverView(context, covers, coverSide);
         this.AddView(this._cover, new LayoutParams(ViewGroup.LayoutParams.MatchParent, 0));
-        this._title = context.RowText(TITLE);
+        this._title = context.RowText(LuxType.Item);
         this._artist = context.RowText(LuxType.Secondary);
         this._format = context.Text(LuxType.Mono);
-        this.AddView(this._title, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = context.Px(TITLE_GAP) });
+        this.AddView(this._title, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = context.Px(LuxSizes.CellTitleGap) });
         LinearLayout line = new LinearLayout(context) { Orientation = Orientation.Horizontal };
         line.SetGravity(GravityFlags.CenterVertical);
         line.AddView(this._artist, new LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
@@ -270,7 +261,7 @@ public sealed class CellGrid : GridItemsLayout
             WindowClass.PhonePortrait => PHONE_PORTRAIT_COLUMNS,
             WindowClass.PhoneLandscape => PHONE_LANDSCAPE_COLUMNS,
             WindowClass.TabletPortrait => TABLET_PORTRAIT_COLUMNS + (this._metrics.Width >= TABLET_PORTRAIT_WIDE ? 1 : 0),
-            _ => Math.Max(1, (int)((width + gap) / (LuxSizes.GridCellMinTablet + gap))),
+            _ => CoverGrid.Fit(width).Columns,
         };
 
         double gapY = tablet ? LuxSizes.GridGapYTablet : LuxSizes.GridGapY;

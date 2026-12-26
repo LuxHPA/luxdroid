@@ -8,7 +8,6 @@ using Android.Views;
 using Android.Widget;
 using AndroidX.Core.Widget;
 using LuxDroid.Server;
-using LuxHPA.Api.Client;
 using LuxHPA.Design.Icons;
 using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Tokens;
@@ -343,7 +342,7 @@ public sealed class ActionSheet : NativeView
         {
             if (this._reading.IsCancellationRequested && error is OperationCanceledException)
                 return;
-            if (!(error is ApiException || error is HttpRequestException || error is InvalidOperationException || error is TaskCanceledException))
+            if (!PhoneServer.IsUnavailable(error))
                 throw;
 
             IPlatformApplication.Current!.Services.GetRequiredService<ILogger<ActionSheet>>().LogWarning(error, "The data of the head could not be read");

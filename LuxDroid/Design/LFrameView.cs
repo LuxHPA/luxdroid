@@ -27,25 +27,9 @@ internal sealed class LFrameView : ViewGroup
     #region Constants
 
     /// <summary>
-    /// How far above the axis of the foot the outer edge of the stem turns into the curve
-    /// </summary>
-    private const double OUTER_STRAIGHT_END = 86;
-
-    /// <summary>
-    /// How far above the axis of the foot the inner edge of the stem turns into the curve
-    /// </summary>
-    private const double INNER_STRAIGHT_END = 92;
-
-    /// <summary>
     /// How far right of the outer edge of the stem the curve thins into the thread
     /// </summary>
     private const double CURVE_REACH = 130;
-
-    /// <summary>
-    /// The control points of the outer curve: the first under the end of the straight edge, as high as this above the
-    /// axis
-    /// </summary>
-    private const double OUTER_PULL_DOWN = 20;
 
     /// <summary>
     /// The control points of the outer curve: the second right of the outer edge by this
@@ -56,21 +40,6 @@ internal sealed class LFrameView : ViewGroup
     /// The control points of the inner curve: the first right of the outer edge by this
     /// </summary>
     private const double INNER_PULL_RIGHT = 88;
-
-    /// <summary>
-    /// The control points of the inner curve: the second on the inner edge, as high as this above the axis
-    /// </summary>
-    private const double INNER_PULL_UP = 22;
-
-    /// <summary>
-    /// How far under the axis the ribbon ends where it becomes the thread
-    /// </summary>
-    private const double THREAD_BELOW = 1.6;
-
-    /// <summary>
-    /// How far above the axis the ribbon ends where it becomes the thread
-    /// </summary>
-    private const double THREAD_ABOVE = 1.4;
 
     /// <summary>
     /// How far under the gradient of the ribbon ends below the axis of the foot
@@ -249,7 +218,7 @@ internal sealed class LFrameView : ViewGroup
         stemTop = this._edges.Bars.Top + shoulder.Top;
         axis = height - this._edges.Bars.Bottom - LFrame.FOOT_AXIS;
         railTop = stemTop + shoulder.Height;
-        railBottom = axis - INNER_STRAIGHT_END;
+        railBottom = axis - StemBend.InnerStart;
 
         this.Outline(context, shoulder, x0, x1, stemTop, axis);
         this._ribbon = LuxPaint.Ribbon(context.Px(stemTop), context.Px(axis + GRADIENT_BELOW));
@@ -268,7 +237,7 @@ internal sealed class LFrameView : ViewGroup
                      (frame.StemWidth / 2 - chip.PinPitch, chip.PinWidth / 2, frame.NavChip / 2 + chip.PinOffset + chip.PinLength - chip.PinWidth / 2),
                  })
         {
-            double edge = axis + THREAD_BELOW - radius;
+            double edge = axis + StemBend.Below - radius;
 
             low = 0;
             high = 1;
@@ -277,7 +246,7 @@ internal sealed class LFrameView : ViewGroup
                 double t = (low + high) / 2;
                 double u = 1 - t;
                 double dx = 6 * u * t * OUTER_PULL_RIGHT + 3 * t * t * (CURVE_REACH - OUTER_PULL_RIGHT);
-                double dy = 3 * u * u * (OUTER_STRAIGHT_END - OUTER_PULL_DOWN) + 6 * u * t * (OUTER_PULL_DOWN + THREAD_BELOW);
+                double dy = 3 * u * u * (StemBend.OuterStart - StemBend.OuterPullDown) + 6 * u * t * (StemBend.OuterPullDown + StemBend.Below);
                 double normal = Math.Sqrt(dx * dx + dy * dy);
 
                 if (3 * u * t * t * OUTER_PULL_RIGHT + t * t * t * CURVE_REACH + radius * dy / normal < x)
@@ -287,8 +256,8 @@ internal sealed class LFrameView : ViewGroup
                 else
                 {
                     high = t;
-                    edge = axis - OUTER_STRAIGHT_END + 3 * u * u * t * (OUTER_STRAIGHT_END - OUTER_PULL_DOWN)
-                        + (3 * u * t * t + t * t * t) * (OUTER_STRAIGHT_END + THREAD_BELOW) - radius * dx / normal;
+                    edge = axis - StemBend.OuterStart + 3 * u * u * t * (StemBend.OuterStart - StemBend.OuterPullDown)
+                        + (3 * u * t * t + t * t * t) * (StemBend.OuterStart + StemBend.Below) - radius * dx / normal;
                 }
             }
             lowestDestination = Math.Min(lowestDestination, edge - drop);
@@ -383,12 +352,12 @@ internal sealed class LFrameView : ViewGroup
         this._stem.MoveTo(context.Px(x1), context.Px(top));
         this._stem.CubicTo(context.Px(x1 - shoulder.InnerPull), context.Px(top + shoulder.TopDrop), context.Px(x0), context.Px(top + shoulder.OuterDrop),
             context.Px(x0), context.Px(top + shoulder.Height));
-        this._stem.LineTo(context.Px(x0), context.Px(axis - OUTER_STRAIGHT_END));
-        this._stem.CubicTo(context.Px(x0), context.Px(axis - OUTER_PULL_DOWN), context.Px(x0 + OUTER_PULL_RIGHT), context.Px(axis + THREAD_BELOW),
-            context.Px(end), context.Px(axis + THREAD_BELOW));
-        this._stem.LineTo(context.Px(end), context.Px(axis - THREAD_ABOVE));
-        this._stem.CubicTo(context.Px(x0 + INNER_PULL_RIGHT), context.Px(axis - THREAD_ABOVE), context.Px(x1), context.Px(axis - INNER_PULL_UP),
-            context.Px(x1), context.Px(axis - INNER_STRAIGHT_END));
+        this._stem.LineTo(context.Px(x0), context.Px(axis - StemBend.OuterStart));
+        this._stem.CubicTo(context.Px(x0), context.Px(axis - StemBend.OuterPullDown), context.Px(x0 + OUTER_PULL_RIGHT), context.Px(axis + StemBend.Below),
+            context.Px(end), context.Px(axis + StemBend.Below));
+        this._stem.LineTo(context.Px(end), context.Px(axis - StemBend.Above));
+        this._stem.CubicTo(context.Px(x0 + INNER_PULL_RIGHT), context.Px(axis - StemBend.Above), context.Px(x1), context.Px(axis - StemBend.InnerPullUp),
+            context.Px(x1), context.Px(axis - StemBend.InnerStart));
         this._stem.Close();
     }
 

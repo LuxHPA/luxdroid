@@ -385,6 +385,14 @@ public sealed class PhoneServer
         return this._client.CommandAsync(playerId, command, this._run.Token);
     }
 
+    /// <summary>
+    /// Whether a request about the music failed because LuxDSP does not answer it, or because the music server does not
+    /// list the target
+    /// </summary>
+    /// <param name="error">The failure</param>
+    /// <returns>True for a failure the page tells; a request the page stopped looks the same</returns>
+    public static bool IsUnavailable(Exception error) => SessionClient.IsUnanswered(error) || error is InvalidOperationException;
+
     #endregion
 
     #region Private methods
