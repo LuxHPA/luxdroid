@@ -113,11 +113,6 @@ public sealed class QueueSheet : Grid
     private int _total;
 
     /// <summary>
-    /// The items but the current one, which clearing removes: all of them without a current item
-    /// </summary>
-    private int _others;
-
-    /// <summary>
     /// Cancels the reading of the pages of the rows shown, when the queue changes or the sheet closes
     /// </summary>
     private CancellationTokenSource _reading = new CancellationTokenSource();
@@ -234,9 +229,9 @@ public sealed class QueueSheet : Grid
     /// <returns>A task that completes once the music server answered</returns>
     private async Task ClearAsync()
     {
-        if (await ConfirmDialog.AskAsync(
+        if (this._server.Current is PlayerSnapshot current && await ConfirmDialog.AskAsync(
                 this._texts["player.clearQueueTitle"],
-                this._texts[this._others == 1 ? "player.clearQueueText.one" : "player.clearQueueText.other", this._others, this._server.Current?.Player.Name ?? string.Empty],
+                current.Queue.ClearText(current.Player.Name, this._texts),
                 this._texts["player.clear"], this._texts["common.cancel"], destructive: true))
             await this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.ClearQueue()));
     }
@@ -247,25 +242,11 @@ public sealed class QueueSheet : Grid
     private void Follow()
     {
         QueueSummary? queue = this._server.Current?.Queue;
-        string tracks;
 
         this._total = queue?.Count ?? 0;
-        this._others = queue?.CurrentIndex is >= 0 && queue.CurrentIndex < this._total ? this._total - 1 : this._total;
-        tracks = this._formats.TracksLabel(this._total);
-        if (queue?.RemainingSeconds is null)
-        {
-            this._title.Summary = tracks;
-        }
-        else
-        {
-            double seconds = queue.RemainingSeconds.Value;
-            string left = seconds >= 3600
-                ? this._texts["player.hoursMinutes", (int)(seconds / 3600), (int)(seconds % 3600 / 60)]
-                : this._texts["player.minutes", (int)Math.Round(seconds / 60)];
-            this._title.Summary = this._texts["player.queueSummary", tracks, left];
-        }
+        this._title.Summary = queue?.Label(this._formats, this._texts) ?? this._formats.TracksLabel(0);
         this._save.IsEnabled = this._total > 0;
-        this._title.ActionEnabled = this._others > 0;
+        this._title.ActionEnabled = queue?.Others() > 0;
         this._empty.Message = this._total == 0 ? this._texts["player.queueEmpty"].Value : null;
 
         if (queue?.Version != this._version || queue?.CurrentIndex != this._currentIndex)

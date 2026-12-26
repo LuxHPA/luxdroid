@@ -20,7 +20,6 @@
   <data name="behavior.releaseOnOtherApp" xml:space="preserve"><value>Release the DAC when another app plays</value></data>
   <data name="behavior.startOnAttach" xml:space="preserve"><value>Start when the DAC is plugged in</value></data>
   <data name="behavior.stopOnTaskRemoval" xml:space="preserve"><value>Stop when removed from recents</value></data>
-  <data name="car.favorite" xml:space="preserve"><value>Favorite</value></data>
   <data name="car.openApp" xml:space="preserve"><value>Open LuxDroid</value></data>
   <data name="car.repeatAll" xml:space="preserve"><value>Repeat all</value></data>
   <data name="car.repeatOff" xml:space="preserve"><value>Repeat off</value></data>
@@ -165,26 +164,14 @@
   <data name="output.shortDrivers.opensles" xml:space="preserve"><value>OpenSL ES</value></data>
   <data name="output.shortDrivers.usb" xml:space="preserve"><value>USB LuxDroid</value></data>
   <data name="output.warmUp" xml:space="preserve"><value>DAC warm-up</value></data>
-  <data name="player.clear" xml:space="preserve"><value>Clear</value></data>
-  <data name="player.clearQueueText.one" xml:space="preserve"><value>The other track leaves the queue of {1}; the one playing stays.</value></data>
-  <data name="player.clearQueueText.other" xml:space="preserve"><value>The other {0} tracks leave the queue of {1}; the one playing stays.</value></data>
-  <data name="player.clearQueueTitle" xml:space="preserve"><value>Clear the queue?</value></data>
   <data name="player.close" xml:space="preserve"><value>Close the player</value></data>
   <data name="player.failed" xml:space="preserve"><value>Player ended: {0}</value></data>
-  <data name="player.hoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
-  <data name="player.minutes" xml:space="preserve"><value>{0} min</value></data>
   <data name="player.next" xml:space="preserve"><value>Next</value></data>
   <data name="player.pause" xml:space="preserve"><value>Pause</value></data>
   <data name="player.play" xml:space="preserve"><value>Play</value></data>
   <data name="player.position" xml:space="preserve"><value>Position</value></data>
   <data name="player.previous" xml:space="preserve"><value>Previous</value></data>
-  <data name="player.queueEmpty" xml:space="preserve"><value>The queue is empty</value></data>
   <data name="player.queueFailed" xml:space="preserve"><value>Queue not read</value></data>
-  <data name="player.queueSaved" xml:space="preserve"><value>Queue saved as «{0}»</value></data>
-  <data name="player.queueSummary" xml:space="preserve"><value>{0} · {1} left</value></data>
-  <data name="player.radio" xml:space="preserve"><value>Auto radio</value></data>
-  <data name="player.saveQueue" xml:space="preserve"><value>Save as a playlist</value></data>
-  <data name="player.saveQueueTitle" xml:space="preserve"><value>Save the queue as a playlist</value></data>
   <data name="player.startFailed" xml:space="preserve"><value>Player not started: {0}</value></data>
   <data name="server.phoneMissing" xml:space="preserve"><value>The phone does not appear on {0}</value></data>
   <data name="server.updateApp" xml:space="preserve"><value>LuxDSP refused this phone: update LuxDroid (protocol {0}, LuxDSP {1})</value></data>
@@ -242,9 +229,7 @@
   <data name="source.address" xml:space="preserve"><value>Address</value></data>
   <data name="source.anyCertificate" xml:space="preserve"><value>Accept self-signed certificates</value></data>
   <data name="source.luxdsp" xml:space="preserve"><value>LuxDSP</value></data>
-  <data name="status.idle" xml:space="preserve"><value>Idle</value></data>
   <data name="status.noSource" xml:space="preserve"><value>No source</value></data>
-  <data name="status.paused" xml:space="preserve"><value>Paused</value></data>
   <data name="status.starting" xml:space="preserve"><value>Starting</value></data>
   <data name="status.stopped" xml:space="preserve"><value>Stopped</value></data>
   <data name="status.waitingAccess" xml:space="preserve"><value>Waiting for the access to the DAC</value></data>

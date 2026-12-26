@@ -228,21 +228,15 @@ public sealed class CarLibrary
         string albumsGroup = this._texts["player.library.albums"];
         string tracksGroup = this._texts["player.library.tracks"];
         string playlistsGroup = this._texts["player.library.playlists"];
-        Task<Page<Artist>> artists;
-        Task<Page<Album>> albums;
-        Task<Page<Track>> tracks;
-        Task<Page<Playlist>> playlists;
+        SearchMatches matches;
 
         if (playerId is null)
             return items;
-        artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageArtist, cancellationToken);
-        albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken);
-        tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageTrack, cancellationToken);
-        playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken);
-        items.AddRange((await artists).Items.Select(artist => this.Item(artist, artistsGroup)));
-        items.AddRange((await albums).Items.Select(album => this.Item(album, albumsGroup)));
-        items.AddRange((await tracks).Items.Select(track => this.Item(track, tracksGroup)));
-        items.AddRange((await playlists).Items.Select(playlist => this.Item(playlist, playlistsGroup)));
+        matches = await this._client.SearchAsync(playerId, text, cancellationToken);
+        items.AddRange(matches.Artists.Select(artist => this.Item(artist, artistsGroup)));
+        items.AddRange(matches.Albums.Select(album => this.Item(album, albumsGroup)));
+        items.AddRange(matches.Tracks.Select(track => this.Item(track, tracksGroup)));
+        items.AddRange(matches.Playlists.Select(playlist => this.Item(playlist, playlistsGroup)));
         return items;
     }
 
@@ -263,15 +257,15 @@ public sealed class CarLibrary
         string? artist = extras?.GetString(Android.Provider.MediaStore.ExtraMediaArtist);
 
         if (!string.IsNullOrEmpty(title))
-            return (await this._client.BrowseAsync(playerId, "search/tracks", title, 0, 1, ApiJsonContext.Tolerant.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref;
+            return (await this._client.SearchAsync(playerId, "tracks", title, 0, 1, ApiJsonContext.Tolerant.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref;
         if (!string.IsNullOrEmpty(album))
-            return (await this._client.BrowseAsync(playerId, "search/albums", album, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref;
+            return (await this._client.SearchAsync(playerId, "albums", album, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref;
         if (!string.IsNullOrEmpty(artist))
-            return (await this._client.BrowseAsync(playerId, "search/artists", artist, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref;
-        return (await this._client.BrowseAsync(playerId, "search/artists", query, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref
-            ?? (await this._client.BrowseAsync(playerId, "search/albums", query, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref
-            ?? (await this._client.BrowseAsync(playerId, "search/tracks", query, 0, 1, ApiJsonContext.Tolerant.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref
-            ?? (await this._client.BrowseAsync(playerId, "search/playlists", query, 0, 1, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken)).Items.FirstOrDefault()?.Ref;
+            return (await this._client.SearchAsync(playerId, "artists", artist, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref;
+        return (await this._client.SearchAsync(playerId, "artists", query, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref
+            ?? (await this._client.SearchAsync(playerId, "albums", query, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref
+            ?? (await this._client.SearchAsync(playerId, "tracks", query, 0, 1, ApiJsonContext.Tolerant.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref
+            ?? (await this._client.SearchAsync(playerId, "playlists", query, 0, 1, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken)).Items.FirstOrDefault()?.Ref;
     }
 
     #endregion

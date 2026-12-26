@@ -267,7 +267,7 @@ internal sealed class SessionPublisher
         if (snapshot.NowPlaying?.Favorite is not null && feed.Favorites)
         {
             state.AddCustomAction(new MediaPlaybackState.CustomAction.Builder(
-                ACTION_FAVORITE, this._texts["car.favorite"], Icons.Drawable(snapshot.NowPlaying.Favorite.Value ? LuxIcons.FavoriteSelected : LuxIcons.Favorite)).Build());
+                ACTION_FAVORITE, this._texts["player.favorite"], Icons.Drawable(snapshot.NowPlaying.Favorite.Value ? LuxIcons.FavoriteSelected : LuxIcons.Favorite)).Build());
         }
         return state;
     }

@@ -22,15 +22,6 @@ namespace LuxDroid.Pages.Music;
 /// </summary>
 public sealed class MusicNavigator
 {
-    #region Constants
-
-    /// <summary>
-    /// The matches of each group of the search
-    /// </summary>
-    public const int SEARCH_GROUP_SIZE = 50;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -124,17 +115,13 @@ public sealed class MusicNavigator
     /// <returns>The rows, with the heading of each group</returns>
     public async Task<MediaPage> SearchAsync(string text, CancellationToken cancellationToken)
     {
-        string playerId = this._commands.PlayerId;
-        Task<Page<Artist>> artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageArtist, cancellationToken);
-        Task<Page<Album>> albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken);
-        Task<Page<Track>> tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageTrack, cancellationToken);
-        Task<Page<Playlist>> playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken);
+        SearchMatches matches = await this._client.SearchAsync(this._commands.PlayerId, text, cancellationToken);
         List<MediaItem> rows = new List<MediaItem>();
 
-        this.AddGroup(rows, "player.library.artists", (await artists).Items.Select(this.Row));
-        this.AddGroup(rows, "player.library.albums", (await albums).Items.Select(this.Row));
-        this.AddGroup(rows, "player.library.tracks", (await tracks).Items.Select(track => this.Row(track)));
-        this.AddGroup(rows, "player.library.playlists", (await playlists).Items.Select(this.Row));
+        this.AddGroup(rows, "player.library.artists", matches.Artists.Select(this.Row));
+        this.AddGroup(rows, "player.library.albums", matches.Albums.Select(this.Row));
+        this.AddGroup(rows, "player.library.tracks", matches.Tracks.Select(track => this.Row(track)));
+        this.AddGroup(rows, "player.library.playlists", matches.Playlists.Select(this.Row));
         return new MediaPage(rows, rows.Count);
     }
 

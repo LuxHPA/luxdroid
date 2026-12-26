@@ -20,7 +20,6 @@
   <data name="behavior.releaseOnOtherApp" xml:space="preserve"><value>Rilascia il DAC quando suona un'altra app</value></data>
   <data name="behavior.startOnAttach" xml:space="preserve"><value>Avvia al collegamento del DAC</value></data>
   <data name="behavior.stopOnTaskRemoval" xml:space="preserve"><value>Ferma alla rimozione dalle recenti</value></data>
-  <data name="car.favorite" xml:space="preserve"><value>Preferito</value></data>
   <data name="car.openApp" xml:space="preserve"><value>Apri LuxDroid</value></data>
   <data name="car.repeatAll" xml:space="preserve"><value>Ripeti tutto</value></data>
   <data name="car.repeatOff" xml:space="preserve"><value>Ripeti disattivato</value></data>
@@ -165,26 +164,14 @@
   <data name="output.shortDrivers.opensles" xml:space="preserve"><value>OpenSL ES</value></data>
   <data name="output.shortDrivers.usb" xml:space="preserve"><value>USB LuxDroid</value></data>
   <data name="output.warmUp" xml:space="preserve"><value>Riscaldamento del DAC</value></data>
-  <data name="player.clear" xml:space="preserve"><value>Svuota</value></data>
-  <data name="player.clearQueueText.one" xml:space="preserve"><value>L'altro brano esce dalla coda di {1}; quello in riproduzione resta.</value></data>
-  <data name="player.clearQueueText.other" xml:space="preserve"><value>Gli altri {0} brani escono dalla coda di {1}; quello in riproduzione resta.</value></data>
-  <data name="player.clearQueueTitle" xml:space="preserve"><value>Svuotare la coda?</value></data>
   <data name="player.close" xml:space="preserve"><value>Chiudi il player</value></data>
   <data name="player.failed" xml:space="preserve"><value>Il player si è fermato: {0}</value></data>
-  <data name="player.hoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
-  <data name="player.minutes" xml:space="preserve"><value>{0} min</value></data>
   <data name="player.next" xml:space="preserve"><value>Successivo</value></data>
   <data name="player.pause" xml:space="preserve"><value>Pausa</value></data>
   <data name="player.play" xml:space="preserve"><value>Riproduci</value></data>
   <data name="player.position" xml:space="preserve"><value>Posizione</value></data>
   <data name="player.previous" xml:space="preserve"><value>Precedente</value></data>
-  <data name="player.queueEmpty" xml:space="preserve"><value>La coda è vuota</value></data>
   <data name="player.queueFailed" xml:space="preserve"><value>Coda non letta</value></data>
-  <data name="player.queueSaved" xml:space="preserve"><value>Coda salvata come «{0}»</value></data>
-  <data name="player.queueSummary" xml:space="preserve"><value>{0} · {1} rimanenti</value></data>
-  <data name="player.radio" xml:space="preserve"><value>Radio automatica</value></data>
-  <data name="player.saveQueue" xml:space="preserve"><value>Salva come playlist</value></data>
-  <data name="player.saveQueueTitle" xml:space="preserve"><value>Salva la coda come playlist</value></data>
   <data name="player.startFailed" xml:space="preserve"><value>Player non avviato: {0}</value></data>
   <data name="server.phoneMissing" xml:space="preserve"><value>Il telefono non compare su {0}</value></data>
   <data name="server.updateApp" xml:space="preserve"><value>LuxDSP ha rifiutato il telefono: aggiorna LuxDroid (protocollo {0}, LuxDSP {1})</value></data>
@@ -242,9 +229,7 @@
   <data name="source.address" xml:space="preserve"><value>Indirizzo</value></data>
   <data name="source.anyCertificate" xml:space="preserve"><value>Accetta certificati self-signed</value></data>
   <data name="source.luxdsp" xml:space="preserve"><value>LuxDSP</value></data>
-  <data name="status.idle" xml:space="preserve"><value>Inattivo</value></data>
   <data name="status.noSource" xml:space="preserve"><value>Nessuna sorgente</value></data>
-  <data name="status.paused" xml:space="preserve"><value>In pausa</value></data>
   <data name="status.starting" xml:space="preserve"><value>Avvio</value></data>
   <data name="status.stopped" xml:space="preserve"><value>Fermo</value></data>
   <data name="status.waitingAccess" xml:space="preserve"><value>In attesa dell'accesso al DAC</value></data>

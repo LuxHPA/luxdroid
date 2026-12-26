@@ -213,7 +213,7 @@ public sealed class PlayerView : ContentView
         this._previous = new IconButton(LuxIcons.Previous, this._texts["player.previous"], () => this.Send(new PlayerCommand.Previous())) { Main = true };
         this._next = new IconButton(LuxIcons.Next, this._texts["player.next"], () => this.Send(new PlayerCommand.Next())) { Main = true };
         this._repeat = new IconButton(LuxIcons.Repeat, this._texts["car.repeatOff"], () => this.Send(new PlayerCommand.SetRepeat(this._server.Current?.Player.Repeat.Next() ?? RepeatMode.Off)));
-        this._favorite = new IconButton(LuxIcons.Favorite, this._texts["car.favorite"], () => this.Send(
+        this._favorite = new IconButton(LuxIcons.Favorite, this._texts["player.favorite"], () => this.Send(
             this._server.Current?.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite()));
         this._more = new IconButton(LuxIcons.More, this._texts["player.more"], this.ShowMenu);
         this._volumeRow = new PlayerVolumeRow(

@@ -172,12 +172,7 @@ public sealed class PhoneStatus
     /// The state of the player the app controls, as the player and the signal path show it
     /// </summary>
     public string State => this._server.Remote
-        ? this._server.Current?.Player.State switch
-        {
-            PlayState.Playing or PlayState.Loading => this._texts["status.playing"],
-            PlayState.Paused => this._texts["status.paused"],
-            _ => this._texts["status.idle"],
-        }
+        ? this._formats.PlayStateLabel(this._server.Current?.Player.State)
         : this._host.State.State switch
         {
             PlayerState.NoSource => this._texts["status.noSource"],
@@ -219,7 +214,6 @@ public sealed class PhoneStatus
         get
         {
             SignalStep? source;
-            string container;
 
             if (this.Reconnecting)
                 return this._texts["signalPath.reconnecting"];
@@ -227,13 +221,7 @@ public sealed class PhoneStatus
             source = this._server.TargetStatus?.SignalPath?.Steps.FirstOrDefault(step => step.Kind == StepKind.Source);
             if (source is null)
                 return this.State;
-
-            container = source.Params["container"]?.ToString().ToUpperInvariant() ?? string.Empty;
-            if (source.Output is StepFormat.Dsd dsd)
-                return this._formats.SourceLabel(container, dsd.BitRateHz, 0, true);
-            if (source.Output is StepFormat.Pcm pcm)
-                return this._formats.SourceLabel(container, pcm.SampleRateHz, pcm.Bits, false);
-            return container;
+            return this._formats.SourceLabel(source.Params["container"]?.ToString().ToUpperInvariant() ?? string.Empty, source.Output);
         }
     }
 
@@ -258,12 +246,7 @@ public sealed class PhoneStatus
             if (transport is null)
                 return null;
 
-            format = transport.Output switch
-            {
-                StepFormat.Dsd dsd => this._formats.SourceLabel(string.Empty, dsd.BitRateHz, 0, true),
-                StepFormat.Pcm pcm => this._formats.SourceLabel(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
-                _ => string.Empty,
-            };
+            format = this._formats.SourceLabel(string.Empty, transport.Output);
             // A player LuxDSP configures has no device until its configuration applies
             if (this._server.Remote)
                 return status!.Info.Device is { } device
