@@ -299,7 +299,7 @@ public sealed class CarLibrary
         LibrarySort? sort = this.Sort(kind, info);
         IReadOnlyList<CarLetter>? letters = null;
 
-        if (this.Indexed(list, info))
+        if (LibraryTools.Of(kind, info).Indexed)
         {
             int total = await this.TotalAsync(list, sort, cancellationToken);
             if (total > LIST_LIMIT)
@@ -344,7 +344,7 @@ public sealed class CarLibrary
         LibrarySort? sort = this.Sort(kind, info);
         IReadOnlyList<CarLetter> letters;
 
-        if (!this.Indexed(list, info) && list == CarNode.Genres)
+        if (!LibraryTools.Of(kind, info).Indexed && list == CarNode.Genres)
         {
             List<Genre> genres = await this.ReadRangeAsync(kind, ApiJsonContext.Tolerant.PageGenre, sort, 0, int.MaxValue, cancellationToken);
             letters = CarLetter.Split(CarLetter.IndexOf(genres.Select(genre => genre.Name).ToList()), genres.Count, 0) ?? Array.Empty<CarLetter>();
@@ -446,36 +446,7 @@ public sealed class CarLibrary
     /// <returns>The order; null for the one of the music server</returns>
     private LibrarySort? Sort(string kind, ControlInfo? info)
     {
-        LibrarySorts? sorts = info?.Sorts;
-        List<LibrarySort>? offered = kind switch
-        {
-            "artists" => sorts?.Artists,
-            "albums" => sorts?.Albums,
-            "tracks" => sorts?.Tracks,
-            "genres" => sorts?.Genres,
-            _ => sorts?.Playlists,
-        };
-
-        return new SortChoice(this._preferences, kind, offered ?? new List<LibrarySort>()).Current;
-    }
-
-    /// <summary>
-    /// Whether the server tells where each letter starts in a list of the library
-    /// </summary>
-    /// <param name="list">The list</param>
-    /// <param name="info">The control of the music server, with the indexes of the lists</param>
-    /// <returns>True for the artists, the albums and the genres of a server that indexes them</returns>
-    private bool Indexed(CarNode list, ControlInfo? info)
-    {
-        LibraryIndexes? indexes = info?.Indexes;
-
-        return list switch
-        {
-            CarNode.Artists => indexes?.Artists == true,
-            CarNode.Albums => indexes?.Albums == true,
-            CarNode.Genres => indexes?.Genres == true,
-            _ => false,
-        };
+        return new SortChoice(this._preferences, kind, LibraryTools.Of(kind, info)).Current;
     }
 
     /// <summary>

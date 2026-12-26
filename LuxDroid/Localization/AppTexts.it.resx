@@ -95,38 +95,11 @@
   <data name="formats.bits" xml:space="preserve"><value>{0} bit</value></data>
   <data name="formats.bitsInSlot" xml:space="preserve"><value>{0} bit in {1}</value></data>
   <data name="formats.float" xml:space="preserve"><value>float {0} bit</value></data>
-  <data name="home.favoriteAlbums" xml:space="preserve"><value>Album preferiti</value></data>
   <data name="home.seeAll" xml:space="preserve"><value>Mostra tutto</value></data>
   <data name="luxdsp.language" xml:space="preserve"><value>it</value><comment>The language of the pages of LuxDSP in the app: the one of these texts.</comment></data>
-  <data name="music.goToAlbum" xml:space="preserve"><value>Vai all'album</value></data>
-  <data name="music.goToArtist" xml:space="preserve"><value>Vai all'artista</value></data>
-  <data name="music.info" xml:space="preserve"><value>Info</value></data>
-  <data name="music.info.added" xml:space="preserve"><value>Aggiunto il</value></data>
-  <data name="music.info.discs" xml:space="preserve"><value>Dischi</value></data>
-  <data name="music.info.duration" xml:space="preserve"><value>Durata</value></data>
-  <data name="music.info.dynamicRange" xml:space="preserve"><value>Dynamic range</value></data>
-  <data name="music.info.format" xml:space="preserve"><value>Formato</value></data>
-  <data name="music.info.path" xml:space="preserve"><value>Percorso</value></data>
-  <data name="music.info.tracks" xml:space="preserve"><value>Brani</value></data>
-  <data name="music.info.year" xml:space="preserve"><value>Anno</value></data>
   <data name="music.letters" xml:space="preserve"><value>Indice alfabetico</value></data>
   <data name="music.moreFrom" xml:space="preserve"><value>Altro di {0}</value></data>
-  <data name="music.played.AddToQueue" xml:space="preserve"><value>Aggiunto alla coda</value></data>
-  <data name="music.played.PlayNext" xml:space="preserve"><value>Riprodotto subito dopo</value></data>
-  <data name="music.playFailed.AddToQueue" xml:space="preserve"><value>Impossibile aggiungere alla coda</value></data>
-  <data name="music.playFailed.PlayNext" xml:space="preserve"><value>Impossibile aggiungere come successivo</value></data>
-  <data name="music.playFailed.PlayNow" xml:space="preserve"><value>Impossibile riprodurre</value></data>
-  <data name="music.playFailed.PlayShuffled" xml:space="preserve"><value>Impossibile riprodurre in ordine casuale</value></data>
-  <data name="music.playFailed.StartRadio" xml:space="preserve"><value>Impossibile avviare la radio</value></data>
   <data name="music.similarAlbums" xml:space="preserve"><value>Album simili</value></data>
-  <data name="music.sort" xml:space="preserve"><value>Ordina</value></data>
-  <data name="music.sort.added" xml:space="preserve"><value>Data di aggiunta</value></data>
-  <data name="music.sort.album" xml:space="preserve"><value>Album</value></data>
-  <data name="music.sort.artist" xml:space="preserve"><value>Artista</value></data>
-  <data name="music.sort.most_played" xml:space="preserve"><value>Più ascoltati</value></data>
-  <data name="music.sort.name" xml:space="preserve"><value>Nome</value></data>
-  <data name="music.sort.title" xml:space="preserve"><value>Titolo</value></data>
-  <data name="music.sort.year" xml:space="preserve"><value>Anno</value></data>
   <data name="output.android" xml:space="preserve"><value>Android · {0}</value></data>
   <data name="output.automatic" xml:space="preserve"><value>Automatico</value></data>
   <data name="output.driver" xml:space="preserve"><value>Driver</value></data>
@@ -194,33 +167,18 @@
   <data name="output.shortDrivers.opensles" xml:space="preserve"><value>OpenSL ES</value></data>
   <data name="output.shortDrivers.usb" xml:space="preserve"><value>USB LuxDroid</value></data>
   <data name="output.warmUp" xml:space="preserve"><value>Riscaldamento del DAC</value></data>
-  <data name="player.actions.add_to_queue" xml:space="preserve"><value>Aggiungi alla coda</value></data>
-  <data name="player.actions.play_next" xml:space="preserve"><value>Riproduci dopo</value></data>
-  <data name="player.actions.play_shuffled" xml:space="preserve"><value>Riproduzione casuale</value></data>
-  <data name="player.actions.play_now" xml:space="preserve"><value>Riproduci ora</value></data>
-  <data name="player.actions.start_radio" xml:space="preserve"><value>Avvia la radio</value></data>
-  <data name="player.addToPlaylist" xml:space="preserve"><value>Aggiungi a playlist</value></data>
-  <data name="player.addedToPlaylist" xml:space="preserve"><value>Aggiunto a «{0}»</value></data>
   <data name="player.clear" xml:space="preserve"><value>Svuota</value></data>
   <data name="player.clearQueueText.one" xml:space="preserve"><value>L'altro brano esce dalla coda di {1}; quello in riproduzione resta.</value></data>
   <data name="player.clearQueueText.other" xml:space="preserve"><value>Gli altri {0} brani escono dalla coda di {1}; quello in riproduzione resta.</value></data>
   <data name="player.clearQueueTitle" xml:space="preserve"><value>Svuotare la coda?</value></data>
   <data name="player.close" xml:space="preserve"><value>Chiudi il player</value></data>
-  <data name="player.createPlaylist" xml:space="preserve"><value>Crea</value></data>
-  <data name="player.deletePlaylist" xml:space="preserve"><value>Elimina</value></data>
-  <data name="player.deletePlaylistText" xml:space="preserve"><value>La playlist viene eliminata da {0} per sempre.</value></data>
-  <data name="player.deletePlaylistTitle" xml:space="preserve"><value>Eliminare «{0}»?</value></data>
   <data name="player.disc" xml:space="preserve"><value>Disco {0}</value></data>
   <data name="player.failed" xml:space="preserve"><value>Il player si è fermato: {0}</value></data>
   <data name="player.hoursMinutes" xml:space="preserve"><value>{0} h {1} min</value></data>
   <data name="player.minutes" xml:space="preserve"><value>{0} min</value></data>
-  <data name="player.more" xml:space="preserve"><value>Altre opzioni</value></data>
-  <data name="player.name" xml:space="preserve"><value>Nome</value></data>
-  <data name="player.newPlaylist" xml:space="preserve"><value>Nuova playlist</value></data>
   <data name="player.next" xml:space="preserve"><value>Successivo</value></data>
   <data name="player.pause" xml:space="preserve"><value>Pausa</value></data>
   <data name="player.play" xml:space="preserve"><value>Riproduci</value></data>
-  <data name="player.playlistFailed" xml:space="preserve"><value>Playlist non modificata</value></data>
   <data name="player.position" xml:space="preserve"><value>Posizione</value></data>
   <data name="player.previous" xml:space="preserve"><value>Precedente</value></data>
   <data name="player.queueEmpty" xml:space="preserve"><value>La coda è vuota</value></data>
@@ -229,11 +187,8 @@
   <data name="player.queueSummary" xml:space="preserve"><value>{0} · {1} rimanenti</value></data>
   <data name="player.radio" xml:space="preserve"><value>Radio automatica</value></data>
   <data name="player.remove" xml:space="preserve"><value>Rimuovi</value></data>
-  <data name="player.renamePlaylist" xml:space="preserve"><value>Rinomina</value></data>
-  <data name="player.renamePlaylistTitle" xml:space="preserve"><value>Rinomina la playlist</value></data>
   <data name="player.saveQueue" xml:space="preserve"><value>Salva come playlist</value></data>
   <data name="player.saveQueueTitle" xml:space="preserve"><value>Salva la coda come playlist</value></data>
-  <data name="player.searchEmpty" xml:space="preserve"><value>Nessun risultato</value></data>
   <data name="player.startFailed" xml:space="preserve"><value>Player non avviato: {0}</value></data>
   <data name="server.phoneMissing" xml:space="preserve"><value>Il telefono non compare su {0}</value></data>
   <data name="server.updateApp" xml:space="preserve"><value>LuxDSP ha rifiutato il telefono: aggiorna LuxDroid (protocollo {0}, LuxDSP {1})</value></data>

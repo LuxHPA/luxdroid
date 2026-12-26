@@ -162,15 +162,12 @@ public sealed class MusicNavigator
     /// <returns>The row</returns>
     public MediaItem Row(Album album)
     {
-        // A row shows one format: an album of mixed formats shows none, and its details tell them
-        string format = album.MixedFormats ? string.Empty : this._formats.AlbumLabel(album.Codec, album.SampleRate, album.BitDepth, false, false);
-
         return new MediaItem(album.Title, album.Artist)
         {
             ImageKey = album.ImageKey,
             Icon = LuxIcons.Album,
-            Trailing = string.IsNullOrEmpty(format) ? null : format,
-            FormatRef = string.IsNullOrEmpty(format) && !album.MixedFormats && !album.FromService && this._server.Info?.AlbumFormats == true ? album.Ref : null,
+            Trailing = this._formats.AlbumLabel(album),
+            FormatRef = album.LacksFormat(this._server.Info) ? album.Ref : null,
             Opens = true,
             Open = () => this.OpenAlbumAsync(album.Ref, this.Header(album)),
             Actions = this.Actions(album),
@@ -411,7 +408,7 @@ public sealed class MusicNavigator
     /// <returns>The heading</returns>
     private DetailHeader Header(Artist artist)
     {
-        return new DetailHeader(artist.Name, null, artist.ImageKey, LuxIcons.Artist, this._texts["player.actions.play_now"],
+        return new DetailHeader(artist.Name, null, artist.ImageKey, LuxIcons.Artist, this._texts[MusicActions.TextKey(MusicAction.PlayNow)],
             () => this._commands.PlayAsync(artist.Ref, ItemAction.PlayNow), this.Actions(artist), Person: true);
     }
 
@@ -424,7 +421,7 @@ public sealed class MusicNavigator
     private DetailHeader Header(Album album)
     {
         return new DetailHeader(
-            album.Title, album.Artist, album.ImageKey, LuxIcons.Album, this._texts["player.actions.play_now"],
+            album.Title, album.Artist, album.ImageKey, LuxIcons.Album, this._texts[MusicActions.TextKey(MusicAction.PlayNow)],
             () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow), this.Actions(album))
         {
             Facts = album.FromService ? null : token => this.AlbumFactsAsync(album.Ref, false, token),
@@ -462,7 +459,7 @@ public sealed class MusicNavigator
     /// <returns>The heading</returns>
     private DetailHeader Header(Genre genre)
     {
-        return new DetailHeader(genre.Name, null, null, LuxIcons.Genre, this._texts["player.actions.play_now"],
+        return new DetailHeader(genre.Name, null, null, LuxIcons.Genre, this._texts[MusicActions.TextKey(MusicAction.PlayNow)],
             () => this._commands.PlayAsync(genre.Ref, ItemAction.PlayNow), this.Actions(genre));
     }
 
@@ -480,7 +477,7 @@ public sealed class MusicNavigator
             TabsPage.Shown.ReloadFront();
         });
         return new DetailHeader(playlist.Name, playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null, playlist.ImageKey, LuxIcons.Playlist,
-            this._texts["player.actions.play_now"], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow), actions);
+            this._texts[MusicActions.TextKey(MusicAction.PlayNow)], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow), actions);
     }
 
     /// <summary>
@@ -546,7 +543,7 @@ public sealed class MusicNavigator
         return [.. MusicActions.Of(album, this._server.Info).Select(action => action switch
         {
             MusicAction.GoToArtist => new RowAction(
-                this._texts["music.goToArtist"], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), Icon: LuxIcons.GoToArtist, Detail: album.Artist),
+                this._texts[MusicActions.TextKey(action)], () => this.GoToArtistAsync(album.ArtistRef, album.Artist ?? album.Title), Icon: LuxIcons.GoToArtist, Detail: album.Artist),
             MusicAction.Info => this._commands.AlbumInfoRow(album),
             _ => this._commands.ItemRow(action, album.Ref),
         })];
@@ -562,10 +559,10 @@ public sealed class MusicNavigator
         return [.. MusicActions.Of(track, this._server.Info).Select(action => action switch
         {
             MusicAction.GoToAlbum => new RowAction(
-                this._texts["music.goToAlbum"],
+                this._texts[MusicActions.TextKey(action)],
                 () => this.GoToAlbumAsync(track.AlbumRef, track.Album ?? track.Title, track.Artist, track.ImageKey, track.ArtistRef), Icon: LuxIcons.GoToAlbum),
             MusicAction.GoToArtist => new RowAction(
-                this._texts["music.goToArtist"], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), Icon: LuxIcons.GoToArtist, Detail: track.Artist),
+                this._texts[MusicActions.TextKey(action)], () => this.GoToArtistAsync(track.ArtistRef, track.Artist ?? track.Title), Icon: LuxIcons.GoToArtist, Detail: track.Artist),
             _ => this._commands.ItemRow(action, track.Ref),
         })];
     }

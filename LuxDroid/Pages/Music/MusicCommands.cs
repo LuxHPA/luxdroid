@@ -82,11 +82,11 @@ public sealed class MusicCommands
     {
         this._logger.LogDebug("command {Action} of {Item} from {From}", action, itemRef, from);
         // The action is confirmed, or refused, in the words of the app; what the music server says stays in the log of LuxDSP
-        return this.RunAsync("music.playFailed." + action, async () =>
+        return this.RunAsync(MusicActions.PlayFailedKey(action), async () =>
         {
             await this._client.PlayAsync(this.PlayerId, new ItemPlay(itemRef, action, from), CancellationToken.None);
-            if (action == ItemAction.PlayNext || action == ItemAction.AddToQueue)
-                Snackbar.Show(this._texts["music.played." + action].Value);
+            if (MusicActions.PlayedKey(action) is string played)
+                Snackbar.Show(this._texts[played].Value);
         });
     }
 
@@ -120,20 +120,24 @@ public sealed class MusicCommands
     /// <exception cref="ArgumentOutOfRangeException">The action neither plays nor adds to a playlist</exception>
     public RowAction ItemRow(MusicAction action, string itemRef)
     {
-        return action switch
+        LuxIcon icon = action switch
         {
-            MusicAction.PlayNow => new RowAction(this._texts["player.actions.play_now"], () => this.PlayAsync(itemRef, ItemAction.PlayNow), Icon: LuxIcons.Play),
-            MusicAction.PlayShuffled => new RowAction(this._texts["player.actions.play_shuffled"], () => this.PlayAsync(itemRef, ItemAction.PlayShuffled), Icon: LuxIcons.Shuffle),
-            MusicAction.PlayNext => new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext), Icon: LuxIcons.PlayNext),
-            MusicAction.AddToQueue => new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue),
-            MusicAction.StartRadio => new RowAction(this._texts["player.actions.start_radio"], () => this.PlayAsync(itemRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio),
-            MusicAction.AddToPlaylist => new RowAction(this._texts["player.addToPlaylist"], () =>
-            {
-                PlaylistSheet.Show(this._services, itemRef, () => TabsPage.Shown.ReloadFront());
-                return Task.CompletedTask;
-            }, Icon: LuxIcons.AddToPlaylist),
+            MusicAction.PlayNow => LuxIcons.Play,
+            MusicAction.PlayShuffled => LuxIcons.Shuffle,
+            MusicAction.PlayNext => LuxIcons.PlayNext,
+            MusicAction.AddToQueue => LuxIcons.AddToQueue,
+            MusicAction.StartRadio => LuxIcons.StartRadio,
+            MusicAction.AddToPlaylist => LuxIcons.AddToPlaylist,
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
         };
+
+        return new RowAction(this._texts[MusicActions.TextKey(action)], () =>
+        {
+            if (MusicActions.Plays(action) is ItemAction played)
+                return this.PlayAsync(itemRef, played);
+            PlaylistSheet.Show(this._services, itemRef, () => TabsPage.Shown.ReloadFront());
+            return Task.CompletedTask;
+        }, Icon: icon);
     }
 
     /// <summary>
@@ -143,7 +147,7 @@ public sealed class MusicCommands
     /// <returns>The row</returns>
     public RowAction RenamePlaylistRow(Playlist playlist)
     {
-        return new RowAction(this._texts["player.renamePlaylist"], async () =>
+        return new RowAction(this._texts[MusicActions.TextKey(MusicAction.Rename)], async () =>
         {
             string? name = await PromptDialog.AskAsync(
                 this._texts["player.renamePlaylistTitle"], this._texts["player.name"], this._texts["player.renamePlaylist"], this._texts["common.cancel"],
@@ -164,7 +168,7 @@ public sealed class MusicCommands
     /// <returns>The row</returns>
     public RowAction DeletePlaylistRow(Playlist playlist, string musicServerName, Action deleted)
     {
-        return new RowAction(this._texts["player.deletePlaylist"], async () =>
+        return new RowAction(this._texts[MusicActions.TextKey(MusicAction.Delete)], async () =>
         {
             bool confirmed = await ConfirmDialog.AskAsync(
                 this._texts["player.deletePlaylistTitle", playlist.Name],
@@ -222,7 +226,7 @@ public sealed class MusicCommands
     /// <returns>The row</returns>
     public RowAction AlbumInfoRow(Album album)
     {
-        return new RowAction(this._texts["music.info"], () => this.RunAsync("player.browseFailed", async () =>
+        return new RowAction(this._texts[MusicActions.TextKey(MusicAction.Info)], () => this.RunAsync("player.browseFailed", async () =>
             AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), Icon: LuxIcons.Info);
     }
 

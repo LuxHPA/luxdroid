@@ -7,7 +7,6 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
-using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxDroid.Design;
@@ -22,15 +21,6 @@ namespace LuxDroid.Pages.Music;
 /// </summary>
 public sealed class PlaylistSheet : Grid
 {
-    #region Constants
-
-    /// <summary>
-    /// The playlists read at a time
-    /// </summary>
-    private const int PAGE_SIZE = 200;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -142,11 +132,8 @@ public sealed class PlaylistSheet : Grid
 
         try
         {
-            await foreach (Playlist playlist in PagedList.ReadAsync(
-                (offset, count) => this._client.LibraryAsync("playlists", null, offset, count, ApiJsonContext.Tolerant.PagePlaylist, token), PAGE_SIZE))
+            await foreach (Playlist playlist in this._client.EditablePlaylistsAsync(token))
             {
-                if (!playlist.Editable || playlist.FromService)
-                    continue;
                 this._items.Add(new MediaItem(
                     playlist.Name,
                     playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null)

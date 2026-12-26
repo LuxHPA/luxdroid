@@ -550,7 +550,7 @@ public sealed class ListPage : AppPage, IReloadable
         IReadOnlyList<LibrarySort> offered = this._sort!.Offered;
 
         DropdownMenu.ShowFrom(
-            control, [.. offered.Select(sort => this._texts[this._sort.TextKey(sort)].Value)], offered.ToList().FindIndex(sort => sort == this._sort.Current),
+            control, [.. offered.Select(sort => this._texts[LibraryTools.TextKey(this._sort.List, sort)].Value)], offered.ToList().FindIndex(sort => sort == this._sort.Current),
             index =>
             {
                 if (this._sort.Current == offered[index])
@@ -718,11 +718,11 @@ public sealed class ListPage : AppPage, IReloadable
 
                 foreach (AlbumFormat album in read)
                 {
-                    string format = album.MixedFormats ? string.Empty : this._formats.AlbumLabel(album.Codec, album.SampleRate, album.BitDepth, false, false);
+                    string? format = this._formats.AlbumLabel(album);
                     for (int index = 0; index < this._items.Count; index++)
                     {
                         if (this._items[index].FormatRef == album.Ref)
-                            this._items[index] = this._items[index] with { Trailing = format.Length > 0 ? format : null, FormatRef = null };
+                            this._items[index] = this._items[index] with { Trailing = format, FormatRef = null };
                     }
                 }
             }
