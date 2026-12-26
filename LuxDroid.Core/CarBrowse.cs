@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxHPA.Api;
 using System.Globalization;
 using System.Text;
 
@@ -193,7 +194,7 @@ public readonly record struct CarLetter(char Letter, int Offset, int Count)
     /// <param name="limit">The items the car shows in a list</param>
     /// <returns>The letters, each with its items; null when the list goes whole, as it fits the limit or the server
     /// tells no letters</returns>
-    public static IReadOnlyList<CarLetter>? Split(IReadOnlyList<LetterOffset> index, int total, int limit)
+    public static IReadOnlyList<CarLetter>? Split(IReadOnlyList<IndexLetter> index, int total, int limit)
     {
         List<CarLetter> letters;
 
@@ -203,7 +204,7 @@ public readonly record struct CarLetter(char Letter, int Offset, int Count)
         for (int at = 0; at < index.Count; at++)
         {
             int end = at + 1 < index.Count ? index[at + 1].Offset : total;
-            letters.Add(new CarLetter(index[at].Letter, index[at].Offset, end - index[at].Offset));
+            letters.Add(new CarLetter(index[at].Letter[0], index[at].Offset, end - index[at].Offset));
         }
         return letters;
     }
@@ -216,9 +217,9 @@ public readonly record struct CarLetter(char Letter, int Offset, int Count)
     /// </summary>
     /// <param name="names">The names, in the order of the list</param>
     /// <returns>The letters with items and the index of the first item of each, in the order of the list</returns>
-    public static IReadOnlyList<LetterOffset> IndexOf(IReadOnlyList<string> names)
+    public static IReadOnlyList<IndexLetter> IndexOf(IReadOnlyList<string> names)
     {
-        List<LetterOffset> index = new List<LetterOffset>();
+        List<IndexLetter> index = new List<IndexLetter>();
 
         for (int at = 0; at < names.Count; at++)
         {
@@ -231,8 +232,8 @@ public readonly record struct CarLetter(char Letter, int Offset, int Count)
             Rune.DecodeFromUtf16(names[at].TrimStart(), out first, out _);
             initial = char.ToUpperInvariant(first.ToString().Normalize(NormalizationForm.FormD)[0]);
             letter = initial >= 'A' && initial <= 'Z' ? initial : '#';
-            if (index.Count == 0 || letter > index[index.Count - 1].Letter)
-                index.Add(new LetterOffset(letter, at));
+            if (index.Count == 0 || letter > index[index.Count - 1].Letter[0])
+                index.Add(new IndexLetter(letter.ToString(), at));
         }
         return index;
     }
@@ -248,31 +249,22 @@ public static class CarTree
     #region Public methods
 
     /// <summary>
-    /// The tabs, in their order: Home, Library, Favorites, Services and Radio
+    /// The tabs, in their order: Home, Library, Favorites, Services and Radio; the last one is left out for a music
+    /// server that has neither
     /// </summary>
+    /// <param name="info">The control of the music server; null while none is connected</param>
     /// <returns>The tabs</returns>
-    public static IReadOnlyList<CarNode> Tabs()
+    public static IReadOnlyList<CarNode> Tabs(ControlInfo? info)
     {
-        return new CarNode[] { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio };
-    }
-
-    /// <summary>
-    /// The lists of the tab Library, as the app shows them: the tracks and the playlists only with the control of the
-    /// music server
-    /// </summary>
-    /// <param name="control">The control of the music server is read</param>
-    /// <returns>The lists, in their order</returns>
-    public static IReadOnlyList<CarNode> LibraryLists(bool control)
-    {
-        return control
-            ? new CarNode[] { CarNode.Artists, CarNode.Albums, CarNode.Tracks, CarNode.Genres, CarNode.Playlists }
-            : new CarNode[] { CarNode.Artists, CarNode.Albums, CarNode.Genres };
+        return info is null || info.Services || info.Radio
+            ? new CarNode[] { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio }
+            : new CarNode[] { CarNode.Home, CarNode.Library, CarNode.Favorites };
     }
 
     /// <summary>
     /// The list of the library API a list of the tab Library reads
     /// </summary>
-    /// <param name="list">A list of <see cref="LibraryLists"/></param>
+    /// <param name="list">The artists, the albums, the tracks, the genres or the playlists</param>
     /// <returns>The list, as <c>api/library/{list}</c> names it</returns>
     /// <exception cref="ArgumentOutOfRangeException">The node is not a list of the library</exception>
     public static string ApiList(CarNode list)

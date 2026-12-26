@@ -10,6 +10,7 @@ using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Tokens;
@@ -220,8 +221,7 @@ public sealed class PlayerView : ContentView
             this._server.Current?.NowPlaying?.Favorite == true ? new PlayerCommand.RemoveFavorite() : new PlayerCommand.AddFavorite()));
         this._more = new IconButton(LuxIcons.More, this._texts["player.more"], this.ShowMenu);
         this._volumeRow = new PlayerVolumeRow(
-            services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, this._commands, services.GetRequiredService<Formats>(),
-            services.GetRequiredService<ILogger<PhoneVolume>>());
+            services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, this._commands, services.GetRequiredService<ILogger<PhoneVolume>>());
 
         this._layout = new PlayerLayout(this._serverless
             ? new PlayerParts(this._cover, this._signal, this._wings, Remedy: this._remedy)
@@ -406,8 +406,8 @@ public sealed class PlayerView : ContentView
             if (length > 0)
                 at = Math.Min(at, length);
         }
-        this._signal.Elapsed = track is null ? null : Formats.TrackTime(at);
-        this._signal.Duration = length > 0 ? Formats.TrackTime(length) : null;
+        this._signal.Elapsed = track is null ? null : Formats.TrackTimeLabel(at);
+        this._signal.Duration = length > 0 ? Formats.TrackTimeLabel(length) : null;
         this._wings?.Show(new WingsTrack(
             this._status.Playback,
             this._status.Reconnecting,
@@ -431,13 +431,12 @@ public sealed class PlayerView : ContentView
 
         if (track is not null)
         {
-            actions.Add(new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track), Icon: LuxIcons.GoToAlbum));
-            actions.Add(new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: LuxIcons.GoToArtist, Detail: track.Line2));
-            if (track.StartsRadio && track.Ref is not null)
+            actions.AddRange(MusicActions.Of(track).Select(action => action switch
             {
-                string trackRef = track.Ref;
-                actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this._commands.PlayAsync(trackRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio));
-            }
+                MusicAction.GoToAlbum => new RowAction(this._texts["music.goToAlbum"], () => this._navigator.GoToAlbumAsync(track), Icon: LuxIcons.GoToAlbum),
+                MusicAction.GoToArtist => new RowAction(this._texts["music.goToArtist"], () => this._navigator.GoToArtistAsync(track), Icon: LuxIcons.GoToArtist, Detail: track.Line2),
+                _ => this._commands.ItemRow(action, track.Ref!),
+            }));
         }
         if (radio == RadioState.On || radio == RadioState.Off)
         {

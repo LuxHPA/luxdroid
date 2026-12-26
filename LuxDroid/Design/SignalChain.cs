@@ -9,67 +9,11 @@ using Android.Views;
 using Android.Widget;
 using System.Text;
 using LuxHPA.Design.Icons;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
 
 namespace LuxDroid.Design;
-
-/// <summary>
-/// A live value next to a step
-/// </summary>
-/// <param name="Text">The value</param>
-/// <param name="Danger">Clipping or underruns, in <c>error</c></param>
-/// <param name="Pulse">A chain that runs, after a node that pulses</param>
-public sealed record SignalPathChip(string Text, bool Danger = false, bool Pulse = false);
-
-/// <summary>
-/// A parameter or a measurement of a step, shown in its details
-/// </summary>
-/// <param name="Label">What it is</param>
-/// <param name="Value">Its value</param>
-public sealed record SignalPathFact(string Label, string Value);
-
-/// <summary>
-/// The route of the path, as «FLAC 96 kHz 24 bit → PCM 96 kHz 24 bit»: the format at the source in <c>text.2</c> and
-/// the one at the player in <c>accent</c>, as on the signal line of the player
-/// </summary>
-/// <param name="From">The format at the source</param>
-/// <param name="To">The format at the player</param>
-public sealed record SignalRoute(string From, string To);
-
-/// <summary>
-/// A row of the path: a step, or the heading of the chain of SoX with the steps it runs
-/// </summary>
-/// <param name="Key">What keeps the details of the row open across updates</param>
-/// <param name="Title">The name of the step, or the engine of the chain</param>
-/// <param name="Fact">The one-line fact of the step; empty for a heading</param>
-/// <param name="Chips">The live values</param>
-/// <param name="Details">The parameters and measurements shown on demand</param>
-/// <param name="Code">The SoX command shown on demand; empty for none</param>
-/// <param name="Problem">A live value is a problem</param>
-/// <param name="Steps">The steps of the chain under a heading; empty for a step</param>
-/// <param name="Second">A second line under the fact; null for none</param>
-public sealed record SignalPathRow(
-    string Key,
-    string Title,
-    string Fact,
-    IReadOnlyList<SignalPathChip> Chips,
-    IReadOnlyList<SignalPathFact> Details,
-    string Code,
-    bool Problem,
-    IReadOnlyList<SignalPathRow> Steps,
-    string? Second = null)
-{
-    /// <summary>
-    /// The key of the heading of the chain of SoX
-    /// </summary>
-    public const string CHAIN_KEY = "chain";
-
-    /// <summary>
-    /// The row is the heading of the chain of SoX
-    /// </summary>
-    public bool Band => this.Key == CHAIN_KEY;
-}
 
 /// <summary>
 /// A signal path as LuxDSP draws it: the state with its dot, the clipping after its warning, the route, then the stages
@@ -364,7 +308,7 @@ public sealed class SignalChain : NativeView
         StringBuilder shape = new StringBuilder();
 
         foreach (SignalPathRow stage in stages)
-            shape.Append(stage.Band ? $"b{stage.Steps.Count}" : "s").Append('|');
+            shape.Append(stage.IsChainHeading ? $"b{stage.Steps.Count}" : "s").Append('|');
         foreach (SignalPathRow stage in Flat(stages))
         {
             shape.Append(stage.Key).Append(';').Append(stage.Problem).Append(';').Append(stage.Fact.Length > 0).Append(';').Append(stage.Second is not null)
@@ -390,7 +334,7 @@ public sealed class SignalChain : NativeView
         for (int index = 0; index < this._shown.Count; index++)
         {
             SignalPathRow stage = this._shown[index];
-            if (!stage.Band)
+            if (!stage.IsChainHeading)
             {
                 this._stages.AddView(this.Stage(context, stage, after ? RailTone.After : RailTone.Before, index == 0, index == this._shown.Count - 1));
                 continue;

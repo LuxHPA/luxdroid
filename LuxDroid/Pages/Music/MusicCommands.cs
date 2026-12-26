@@ -9,6 +9,7 @@ using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Presentation;
 
 namespace LuxDroid.Pages.Music;
 
@@ -112,56 +113,38 @@ public sealed class MusicCommands
     }
 
     /// <summary>
-    /// The actions that play an item: Play now, Shuffle where the music server plays the item shuffled, Play next, Add
-    /// to queue and, where it offers it, Start radio; Add to playlist for an item of the library whose music server
-    /// edits the playlists
+    /// The row of an action that plays an item or adds it to a playlist
     /// </summary>
+    /// <param name="action">The action</param>
     /// <param name="itemRef">The item</param>
-    /// <param name="startsRadio">The item starts a radio</param>
-    /// <param name="addsToPlaylist">The item is a track, an album, an artist or a playlist of the library</param>
-    /// <param name="shuffles">The item is an artist, an album, a genre or a playlist of the library</param>
-    /// <returns>The actions</returns>
-    public List<RowAction> PlayActions(string itemRef, bool startsRadio, bool addsToPlaylist = false, bool shuffles = false)
+    /// <returns>The row</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The action neither plays nor adds to a playlist</exception>
+    public RowAction ItemRow(MusicAction action, string itemRef)
     {
-        ControlInfo? info = this._server.Info;
-        List<RowAction> actions = new List<RowAction>
+        return action switch
         {
-            new RowAction(this._texts["player.actions.play_now"], () => this.PlayAsync(itemRef, ItemAction.PlayNow), Icon: LuxIcons.Play),
-        };
-
-        if (shuffles && info?.ShufflePlay == true)
-            actions.Add(new RowAction(this._texts["player.actions.play_shuffled"], () => this.PlayAsync(itemRef, ItemAction.PlayShuffled), Icon: LuxIcons.Shuffle));
-        actions.Add(new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext), Icon: LuxIcons.PlayNext));
-        actions.Add(new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue));
-
-        if (startsRadio)
-            actions.Add(new RowAction(this._texts["player.actions.start_radio"], () => this.PlayAsync(itemRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio));
-        if (addsToPlaylist && info is not null)
-        {
-            actions.Add(new RowAction(this._texts["player.addToPlaylist"], () =>
+            MusicAction.PlayNow => new RowAction(this._texts["player.actions.play_now"], () => this.PlayAsync(itemRef, ItemAction.PlayNow), Icon: LuxIcons.Play),
+            MusicAction.PlayShuffled => new RowAction(this._texts["player.actions.play_shuffled"], () => this.PlayAsync(itemRef, ItemAction.PlayShuffled), Icon: LuxIcons.Shuffle),
+            MusicAction.PlayNext => new RowAction(this._texts["player.actions.play_next"], () => this.PlayAsync(itemRef, ItemAction.PlayNext), Icon: LuxIcons.PlayNext),
+            MusicAction.AddToQueue => new RowAction(this._texts["player.actions.add_to_queue"], () => this.PlayAsync(itemRef, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue),
+            MusicAction.StartRadio => new RowAction(this._texts["player.actions.start_radio"], () => this.PlayAsync(itemRef, ItemAction.StartRadio), Icon: LuxIcons.StartRadio),
+            MusicAction.AddToPlaylist => new RowAction(this._texts["player.addToPlaylist"], () =>
             {
                 PlaylistSheet.Show(this._services, itemRef, () => TabsPage.Shown.ReloadFront());
                 return Task.CompletedTask;
-            }, Icon: LuxIcons.AddToPlaylist));
-        }
-        return actions;
+            }, Icon: LuxIcons.AddToPlaylist),
+            _ => throw new ArgumentOutOfRangeException(nameof(action), action, null),
+        };
     }
 
     /// <summary>
-    /// Adds to <paramref name="actions"/> Rename and Delete of a playlist the music server edits;
-    /// <paramref name="deleted"/> follows a deletion
+    /// Rename of a playlist, which asks for the new name
     /// </summary>
-    /// <param name="actions">The actions of the playlist</param>
     /// <param name="playlist">The playlist</param>
-    /// <param name="deleted">Runs once the playlist is deleted</param>
-    public void AddPlaylistEdits(List<RowAction> actions, Playlist playlist, Action deleted)
+    /// <returns>The row</returns>
+    public RowAction RenamePlaylistRow(Playlist playlist)
     {
-        ControlInfo? info = this._server.Info;
-
-        if (!playlist.Editable || info is null)
-            return;
-
-        actions.Add(new RowAction(this._texts["player.renamePlaylist"], async () =>
+        return new RowAction(this._texts["player.renamePlaylist"], async () =>
         {
             string? name = await PromptDialog.AskAsync(
                 this._texts["player.renamePlaylistTitle"], this._texts["player.name"], this._texts["player.renamePlaylist"], this._texts["common.cancel"],
@@ -170,18 +153,29 @@ public sealed class MusicCommands
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => TabsPage.Shown.ReloadFront());
-        }, Icon: LuxIcons.Edit));
-        actions.Add(new RowAction(this._texts["player.deletePlaylist"], async () =>
+        }, Icon: LuxIcons.Edit);
+    }
+
+    /// <summary>
+    /// Delete of a playlist, which asks for a confirmation
+    /// </summary>
+    /// <param name="playlist">The playlist</param>
+    /// <param name="musicServerName">The name of the music server the playlist is deleted from</param>
+    /// <param name="deleted">Runs once the playlist is deleted</param>
+    /// <returns>The row</returns>
+    public RowAction DeletePlaylistRow(Playlist playlist, string musicServerName, Action deleted)
+    {
+        return new RowAction(this._texts["player.deletePlaylist"], async () =>
         {
             bool confirmed = await ConfirmDialog.AskAsync(
                 this._texts["player.deletePlaylistTitle", playlist.Name],
-                this._texts["player.deletePlaylistText", info.MusicServerName],
+                this._texts["player.deletePlaylistText", musicServerName],
                 this._texts["player.deletePlaylist"], this._texts["common.cancel"], destructive: true);
             if (!confirmed)
                 return;
 
             await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Delete(), deleted);
-        }, Icon: LuxIcons.Delete, Danger: true));
+        }, Icon: LuxIcons.Delete, Danger: true);
     }
 
     /// <summary>
@@ -226,8 +220,8 @@ public sealed class MusicCommands
     /// Info of an album of the library, which opens its sheet of information once the music server tells it
     /// </summary>
     /// <param name="album">The album</param>
-    /// <returns>The action</returns>
-    public RowAction AlbumInfoAction(Album album)
+    /// <returns>The row</returns>
+    public RowAction AlbumInfoRow(Album album)
     {
         return new RowAction(this._texts["music.info"], () => this.RunAsync("player.browseFailed", async () =>
             AlbumInfoSheet.Show(this._services, album.Title, await this._client.AlbumInfoAsync(album.Ref, CancellationToken.None))), Icon: LuxIcons.Info);

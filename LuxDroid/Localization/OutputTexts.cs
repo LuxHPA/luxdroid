@@ -3,15 +3,19 @@
 
 using LuxDroid.Core;
 using LuxDroid.Settings;
+using LuxHPA.Api.Presentation;
 using Microsoft.Extensions.Localization;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace LuxDroid.Localization;
 
 /// <summary>
 /// The outputs of the phone and their drivers named in the language of the app: the output library gives the kind of
-/// each device and each driver as a code, and the names the devices report as they are
+/// each device and each driver as a code, the names the devices report as they are, and the verification of a playback in
+/// English
 /// </summary>
-public static class OutputTexts
+public static partial class OutputTexts
 {
     #region Public methods
 
@@ -80,9 +84,37 @@ public static class OutputTexts
         return texts[$"output.shortDrivers.{driver.Id}"];
     }
 
+    /// <summary>
+    /// The label of the verification of the output library: the certainty, then the gaps of the stream as the library
+    /// counts them, as «bit-exact path, 3 underruns»
+    /// </summary>
+    /// <param name="texts">The texts of the app</param>
+    /// <param name="formats">The labels of numbers</param>
+    /// <param name="label">The label of the library</param>
+    /// <returns>The label</returns>
+    public static string Verification(this IStringLocalizer<AppTexts> texts, Formats formats, string label)
+    {
+        string[] parts = label.Split(", ");
+
+        parts[0] = texts.Labelled("verification.", parts[0]);
+        for (int index = 1; index < parts.Length; index++)
+        {
+            Match gap = GapCount().Match(parts[index]);
+            if (gap.Success)
+                parts[index] = texts["verification.gap." + gap.Groups[2].Value, formats.NumberLabel(ulong.Parse(gap.Groups[1].Value, CultureInfo.InvariantCulture))];
+        }
+        return string.Join(", ", parts);
+    }
+
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// A gap the output library counts, as «3 underruns»
+    /// </summary>
+    [GeneratedRegex(@"^(\d+) (packets lost|underruns|frames of silence)$")]
+    private static partial Regex GapCount();
 
     /// <summary>
     /// The kind of <paramref name="device"/>, as «USB DAC»; a type of Android without a kind of its own by its number

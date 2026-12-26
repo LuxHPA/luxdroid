@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.LifecycleEvents;
 using LuxDroid.Design;
 using LuxDroid.Host;
+using LuxDroid.Localization;
 using LuxDroid.Pages;
 using LuxDroid.Pages.Music;
 using LuxDroid.Pages.Player;
@@ -12,6 +14,7 @@ using LuxDroid.Pages.Settings;
 using LuxDroid.Platform;
 using LuxDroid.Server;
 using LuxDroid.Settings;
+using LuxHPA.Api.Presentation;
 
 namespace LuxDroid;
 
@@ -42,6 +45,7 @@ public static class MauiProgram
             (activity, requestCode, resultCode, data) =>
                 IPlatformApplication.Current?.Services.GetRequiredService<DocumentSaver>().Picked(requestCode, resultCode, data))));
         builder.Services.AddLocalization();
+        builder.Services.AddSingleton<IStringLocalizer<PresentationTexts>, AppPresentationTexts>();
         builder.Services.AddLuxDroidPlatform();
         builder.Services.AddSingleton(Preferences.Default);
         builder.Services.AddSingleton(SecureStorage.Default);

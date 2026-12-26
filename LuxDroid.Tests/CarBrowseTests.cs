@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxDroid.Core;
+using LuxHPA.Api;
 
 namespace LuxDroid.Tests;
 
@@ -14,23 +15,19 @@ public class CarBrowseTests
     #region Public methods
 
     /// <summary>
-    /// The tabs are Home first, then Library, Favorites, and Services and Radio
+    /// The tabs are Home first, then Library, Favorites, and Services and Radio, which a music server that tells neither
+    /// does not have
     /// </summary>
     [Fact]
     public void TheTabsStartWithHome()
     {
-        Assert.Equal(new CarNode[] { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio }, CarTree.Tabs());
-    }
+        CarNode[] tabs = { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio };
+        ControlInfo info = new ControlInfo("LMS", ControlState.Connected, false, true, false);
 
-    /// <summary>
-    /// Library has the five lists with the control of the music server, without tracks and playlists otherwise, as the
-    /// app
-    /// </summary>
-    [Fact]
-    public void LibraryHasTheListsOfTheApp()
-    {
-        Assert.Equal(new CarNode[] { CarNode.Artists, CarNode.Albums, CarNode.Tracks, CarNode.Genres, CarNode.Playlists }, CarTree.LibraryLists(true));
-        Assert.Equal(new CarNode[] { CarNode.Artists, CarNode.Albums, CarNode.Genres }, CarTree.LibraryLists(false));
+        Assert.Equal(tabs, CarTree.Tabs(null));
+        Assert.Equal(tabs, CarTree.Tabs(info with { Services = true }));
+        Assert.Equal(tabs, CarTree.Tabs(info with { Radio = true }));
+        Assert.Equal(tabs.SkipLast(1), CarTree.Tabs(info));
     }
 
     /// <summary>
@@ -39,7 +36,9 @@ public class CarBrowseTests
     [Fact]
     public void EachListReadsItsListOfTheApi()
     {
-        Assert.Equal(new string[] { "artists", "albums", "tracks", "genres", "playlists" }, CarTree.LibraryLists(true).Select(CarTree.ApiList));
+        CarNode[] lists = { CarNode.Artists, CarNode.Albums, CarNode.Tracks, CarNode.Genres, CarNode.Playlists };
+
+        Assert.Equal(new string[] { "artists", "albums", "tracks", "genres", "playlists" }, lists.Select(CarTree.ApiList));
         Assert.Throws<ArgumentOutOfRangeException>(() => CarTree.ApiList(CarNode.Album));
     }
 
@@ -93,11 +92,11 @@ public class CarBrowseTests
     [Fact]
     public void AListUpToTheLimitGoesWhole()
     {
-        LetterOffset[] index = { new LetterOffset('A', 0), new LetterOffset('B', 300) };
+        IndexLetter[] index = { new IndexLetter("A", 0), new IndexLetter("B", 300) };
 
         Assert.Null(CarLetter.Split(index, 500, 500));
         Assert.Null(CarLetter.Split(index, 10, 500));
-        Assert.Null(CarLetter.Split(Array.Empty<LetterOffset>(), 5000, 500));
+        Assert.Null(CarLetter.Split(Array.Empty<IndexLetter>(), 5000, 500));
     }
 
     /// <summary>
@@ -106,7 +105,7 @@ public class CarBrowseTests
     [Fact]
     public void AListOverTheLimitOpensOnItsLetters()
     {
-        LetterOffset[] index = { new LetterOffset('#', 0), new LetterOffset('A', 4), new LetterOffset('M', 340), new LetterOffset('Z', 990) };
+        IndexLetter[] index = { new IndexLetter("#", 0), new IndexLetter("A", 4), new IndexLetter("M", 340), new IndexLetter("Z", 990) };
 
         Assert.Equal(
             new CarLetter[] { new CarLetter('#', 0, 4), new CarLetter('A', 4, 336), new CarLetter('M', 340, 650), new CarLetter('Z', 990, 11) },
@@ -123,7 +122,7 @@ public class CarBrowseTests
         string[] names = { "20th Century", "Acid Jazz", "Afrobeat", "Électronique", "Bebop", "Rock", "rap", "Zydeco", "Ålternative" };
 
         Assert.Equal(
-            new LetterOffset[] { new LetterOffset('#', 0), new LetterOffset('A', 1), new LetterOffset('E', 3), new LetterOffset('R', 5), new LetterOffset('Z', 7) },
+            new IndexLetter[] { new IndexLetter("#", 0), new IndexLetter("A", 1), new IndexLetter("E", 3), new IndexLetter("R", 5), new IndexLetter("Z", 7) },
             CarLetter.IndexOf(names));
         Assert.Empty(CarLetter.IndexOf(Array.Empty<string>()));
     }
@@ -137,7 +136,7 @@ public class CarBrowseTests
     {
         string[] names = { "🎄 Christmas", "\uD83C", "", "Blues", "𝐀 Bold" };
 
-        Assert.Equal(new LetterOffset[] { new LetterOffset('#', 0), new LetterOffset('B', 3) }, CarLetter.IndexOf(names));
+        Assert.Equal(new IndexLetter[] { new IndexLetter("#", 0), new IndexLetter("B", 3) }, CarLetter.IndexOf(names));
     }
 
     /// <summary>

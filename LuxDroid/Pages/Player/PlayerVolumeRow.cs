@@ -41,11 +41,6 @@ public sealed class PlayerVolumeRow : VolumeRow
     private readonly MusicCommands _commands;
 
     /// <summary>
-    /// The labels of levels
-    /// </summary>
-    private readonly Formats _formats;
-
-    /// <summary>
     /// The log of the volume shown
     /// </summary>
     private readonly ILogger<PhoneVolume> _logger;
@@ -71,15 +66,13 @@ public sealed class PlayerVolumeRow : VolumeRow
     /// <param name="host">The host of the player of the phone</param>
     /// <param name="server">LuxDSP as the phone sees it</param>
     /// <param name="commands">What the music tabs do on the music server</param>
-    /// <param name="formats">The labels of levels</param>
     /// <param name="logger">The log of the volume shown</param>
-    public PlayerVolumeRow(LuxDroidPlayer player, LuxDroidHost host, PhoneServer server, MusicCommands commands, Formats formats, ILogger<PhoneVolume> logger)
+    public PlayerVolumeRow(LuxDroidPlayer player, LuxDroidHost host, PhoneServer server, MusicCommands commands, ILogger<PhoneVolume> logger)
     {
         this._player = player;
         this._host = host;
         this._server = server;
         this._commands = commands;
-        this._formats = formats;
         this._logger = logger;
         this.Bar.DragStarted += (_, _) => this._sliding = true;
         this.Bar.ValueChanged += (_, change) =>
@@ -87,7 +80,7 @@ public sealed class PlayerVolumeRow : VolumeRow
             PhoneVolume? target = this._phoneVolume;
             List<double?>? scale = target?.Volume?.Scale;
             if (target is not null && scale is not null && scale.Count > 0)
-                this.Level = target.Level(scale[(int)Math.Round(Math.Clamp(change.NewValue, 0, scale.Count - 1))], this._formats);
+                this.Level = target.Level(scale[(int)Math.Round(Math.Clamp(change.NewValue, 0, scale.Count - 1))]);
         };
         this.Bar.DragCompleted += async (_, _) =>
         {
@@ -177,7 +170,7 @@ public sealed class PlayerVolumeRow : VolumeRow
         {
             this.Bar.Maximum = shown.Scale!.Count - 1;
             this.Bar.Value = Math.Max(0, shown.Scale.IndexOf(shown.Value));
-            this.Level = target.Level(shown.Value, this._formats);
+            this.Level = target.Level(shown.Value);
         }
     }
 

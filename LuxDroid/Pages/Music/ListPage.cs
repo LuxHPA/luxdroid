@@ -3,11 +3,11 @@
 
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
@@ -666,7 +666,7 @@ public sealed class ListPage : AppPage, IReloadable
     {
         if (letters is not null && letters.Count > 0)
         {
-            this._index!.Show([.. letters.Select(letter => new LetterOffset(letter.Letter[0], letter.Offset))]);
+            this._index!.Show(letters);
             this._index.Follow(this._first);
             this._index.Shown = true;
         }
@@ -719,7 +719,7 @@ public sealed class ListPage : AppPage, IReloadable
 
                 foreach (AlbumFormat album in read)
                 {
-                    string format = album.MixedFormats ? string.Empty : this._formats.Album(album.Codec, album.SampleRate, album.BitDepth, false, false);
+                    string format = album.MixedFormats ? string.Empty : this._formats.AlbumLabel(album.Codec, album.SampleRate, album.BitDepth, false, false);
                     for (int index = 0; index < this._items.Count; index++)
                     {
                         if (this._items[index].FormatRef == album.Ref)

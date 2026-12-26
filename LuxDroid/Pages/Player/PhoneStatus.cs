@@ -11,6 +11,7 @@ using LuxHPA.Output;
 using LuxHPA.Player.App;
 using LuxHPA.Protocol;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Api.Json;
 using LuxHPA.Api.Live;
 using PlayerState = LuxDroid.Playback.PlayerState;
@@ -125,7 +126,7 @@ public sealed class PhoneStatus
         }
         else if (this.AndroidVolume)
         {
-            string level = this._texts["signalPath.phoneAndroidVolume", volume.Level(volume.Volume?.Value, this._formats)];
+            string level = this._texts["signalPath.phoneAndroidVolume", volume.Level(volume.Volume?.Value)];
             volumeText = volume.Volume?.Muted == true ? $"{level} · {this._texts["signalPath.muted"]}" : level;
         }
         else
@@ -159,12 +160,12 @@ public sealed class PhoneStatus
         {
             case StreamEncoding.Pcm:
                 if (pcm is null)
-                    return this._formats.Rate(rate);
-                return $"{this._formats.Rate(rate)} · {this._texts["formats.bits", pcm.Value.Bits()]}";
+                    return this._formats.RateLabel(rate);
+                return $"{this._formats.RateLabel(rate)} · {this._texts["formats.bits", pcm.Value.Bits()]}";
             case StreamEncoding.Dop:
-                return $"DoP {Formats.DsdName(dsdRate) ?? this._formats.Rate(dsdRate)}";
+                return $"DoP {Formats.DsdName(dsdRate) ?? this._formats.RateLabel(dsdRate)}";
             default:
-                return Formats.DsdName(dsdRate) ?? this._formats.Rate(dsdRate);
+                return Formats.DsdName(dsdRate) ?? this._formats.RateLabel(dsdRate);
         }
     }
 
@@ -234,9 +235,9 @@ public sealed class PhoneStatus
 
             container = source.Params["container"]?.ToString().ToUpperInvariant() ?? string.Empty;
             if (source.Output is StepFormat.Dsd dsd)
-                return this._formats.Source(container, dsd.BitRateHz, 0, true);
+                return this._formats.SourceLabel(container, dsd.BitRateHz, 0, true);
             if (source.Output is StepFormat.Pcm pcm)
-                return this._formats.Source(container, pcm.SampleRateHz, pcm.Bits, false);
+                return this._formats.SourceLabel(container, pcm.SampleRateHz, pcm.Bits, false);
             return container;
         }
     }
@@ -264,14 +265,14 @@ public sealed class PhoneStatus
 
             format = transport.Output switch
             {
-                StepFormat.Dsd dsd => this._formats.Source(string.Empty, dsd.BitRateHz, 0, true),
-                StepFormat.Pcm pcm => this._formats.Source(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
+                StepFormat.Dsd dsd => this._formats.SourceLabel(string.Empty, dsd.BitRateHz, 0, true),
+                StepFormat.Pcm pcm => this._formats.SourceLabel(string.Empty, pcm.SampleRateHz, pcm.Bits, false),
                 _ => string.Empty,
             };
             // A player LuxDSP configures has no device until its configuration applies
             if (this._server.Remote)
                 return status!.Info.Device is { } device
-                    ? new SignalOutput(format.Length > 0 ? format : null, device.Name, this._formats.Backend(device.Backend))
+                    ? new SignalOutput(format.Length > 0 ? format : null, device.Name, this._formats.BackendLabel(device.Backend))
                     : new SignalOutput(format.Length > 0 ? format : null, "—", null);
             chosen = this._host.OutputList.ChosenOutput();
             return new SignalOutput(format.Length > 0 ? format : null, chosen is null ? null : this._texts.DeviceName(chosen.Value.Output),

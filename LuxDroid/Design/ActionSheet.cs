@@ -10,6 +10,7 @@ using AndroidX.Core.Widget;
 using LuxDroid.Server;
 using LuxHPA.Api.Client;
 using LuxHPA.Design.Icons;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Tokens;
 using Microsoft.Extensions.Logging;
 using Paint = Android.Graphics.Paint;
@@ -351,7 +352,7 @@ public sealed class ActionSheet : NativeView
         if (this._reading.IsCancellationRequested)
             return;
 
-        text = new SpannableStringBuilder(string.Join(" · ", facts.Facts.Prepend(this._head.Subtitle).Where(part => !string.IsNullOrEmpty(part))));
+        text = new SpannableStringBuilder(Formats.JoinedParts(facts.Facts.Prepend(this._head.Subtitle)));
         if (facts.Format is not null)
         {
             if (text.Length() > 0)

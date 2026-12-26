@@ -3,12 +3,12 @@
 
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxHPA.Design.Tokens;
 using LuxDroid.Design;
@@ -142,7 +142,7 @@ public sealed class QueueSheet : Grid
 
         this._server = services.GetRequiredService<PhoneServer>();
         PhoneStatus status = services.GetRequiredService<PhoneStatus>();
-        this._elapsed = () => Formats.TrackTime(status.TrackPosition);
+        this._elapsed = () => Formats.TrackTimeLabel(status.TrackPosition);
         this._client = services.GetRequiredService<LuxDspClient>();
         this._commands = services.GetRequiredService<MusicCommands>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
@@ -250,7 +250,7 @@ public sealed class QueueSheet : Grid
 
         this._total = queue?.Count ?? 0;
         this._others = queue?.CurrentIndex is >= 0 && queue.CurrentIndex < this._total ? this._total - 1 : this._total;
-        tracks = this._formats.Tracks(this._total);
+        tracks = this._formats.TracksLabel(this._total);
         if (queue?.RemainingSeconds is null)
         {
             this._title.Summary = tracks;
@@ -349,12 +349,10 @@ public sealed class QueueSheet : Grid
     /// <returns>The row</returns>
     private MediaItem Row(QueueItem entry, int at, int? current, bool editable)
     {
-        string?[] lines = new string?[] { entry.Line2, entry.Line3 };
-
-        return new MediaItem(entry.Line1, string.Join(" · ", lines.Where(part => !string.IsNullOrEmpty(part))))
+        return new MediaItem(entry.Line1, Formats.JoinedParts(entry.Line2, entry.Line3))
         {
             ImageKey = entry.ImageKey,
-            Trailing = entry.Duration is null ? null : Formats.TrackTime(entry.Duration.Value),
+            Trailing = entry.Duration is null ? null : Formats.TrackTimeLabel(entry.Duration.Value),
             Current = at == current,
             Played = at < current,
             Elapsed = this._elapsed,

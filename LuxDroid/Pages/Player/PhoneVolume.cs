@@ -11,6 +11,7 @@ using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 using AndroidSettings = Android.Provider.Settings;
 using ServerVolume = LuxHPA.Api.PlayerVolume;
 using Stream = Android.Media.Stream;
@@ -135,16 +136,16 @@ public sealed class PhoneVolume : IDisposable
 
     /// <summary>
     /// The text of <paramref name="value"/>, a level of <see cref="Volume"/>: «7/15» for a position of the music
-    /// volume of Android, a level in dB for a step of the player or the volume of the music server
+    /// volume of Android, a level in dB with one decimal for a step of the player or the volume of the music server,
+    /// minus infinity for silence
     /// </summary>
     /// <param name="value">The level</param>
-    /// <param name="formats">The labels of numbers</param>
     /// <returns>The text of the level</returns>
-    public string Level(double? value, Formats formats)
+    public string Level(double? value)
     {
-        if (this._positions is null)
-            return formats.Level(value);
-        return $"{value:0}/{this._positions}";
+        if (this._positions is not null)
+            return $"{value:0}/{this._positions}";
+        return (value?.ToString("0.0", CultureInfo.CurrentCulture) ?? CultureInfo.CurrentCulture.NumberFormat.NegativeInfinitySymbol) + " dB";
     }
 
     /// <summary>

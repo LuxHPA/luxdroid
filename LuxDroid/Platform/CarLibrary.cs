@@ -7,10 +7,10 @@ using AndroidX.Media.Utils;
 using Microsoft.Extensions.Localization;
 using LuxDroid.Core;
 using LuxDroid.Localization;
-using LuxDroid.Pages;
 using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using System.Text.Json.Serialization.Metadata;
 using AndroidUri = Android.Net.Uri;
 using CarItem = Android.Support.V4.Media.MediaBrowserCompat.MediaItem;
@@ -21,7 +21,7 @@ namespace LuxDroid.Platform;
 
 /// <summary>
 /// The library of the music server as Android Auto browses it, from the library API of LuxDSP, in four tabs: Home with
-/// the albums added and played of late as two groups of <see cref="LibraryPages.SHELF_SIZE"/> each, as the shelves of
+/// the albums added and played of late as two groups of <see cref="LibraryLayout.SHELF_SIZE"/> each, as the shelves of
 /// the Home of the app, Library with its lists, Favorites, and Services and Radio. An artist and a genre open their
 /// albums, an album and a playlist their tracks, and play whole or from a track. A list of the library up to
 /// <see cref="LIST_LIMIT"/> goes whole, where the car shows its A–Z bar; a longer one first shows its letters, which
@@ -109,7 +109,7 @@ public sealed class CarLibrary
         switch (parent.Node)
         {
             case CarNode.Root:
-                foreach (CarNode tab in CarTree.Tabs())
+                foreach (CarNode tab in CarTree.Tabs(info))
                 {
                     items.Add(tab switch
                     {
@@ -121,15 +121,15 @@ public sealed class CarLibrary
                 }
                 break;
             case CarNode.Library:
-                foreach (CarNode list in CarTree.LibraryLists(info is not null))
+                foreach (LibrarySection list in LibraryLayout.Lists(info))
                 {
                     items.Add(list switch
                     {
-                        CarNode.Artists => this.Node(new CarMediaId(list), this._texts["player.library.artists"], LuxIcons.Artist),
-                        CarNode.Albums => this.Node(new CarMediaId(list), this._texts["player.library.albums"], LuxIcons.Album, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
-                        CarNode.Tracks => this.Node(new CarMediaId(list), this._texts["player.library.tracks"], LuxIcons.TrackPlaceholder),
-                        CarNode.Genres => this.Node(new CarMediaId(list), this._texts["player.library.genres"], LuxIcons.Genre),
-                        _ => this.Node(new CarMediaId(list), this._texts["player.library.playlists"], LuxIcons.Playlist, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        LibrarySection.Artists => this.Node(new CarMediaId(CarNode.Artists), this._texts["player.library.artists"], LuxIcons.Artist),
+                        LibrarySection.Albums => this.Node(new CarMediaId(CarNode.Albums), this._texts["player.library.albums"], LuxIcons.Album, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        LibrarySection.Tracks => this.Node(new CarMediaId(CarNode.Tracks), this._texts["player.library.tracks"], LuxIcons.TrackPlaceholder),
+                        LibrarySection.Genres => this.Node(new CarMediaId(CarNode.Genres), this._texts["player.library.genres"], LuxIcons.Genre),
+                        _ => this.Node(new CarMediaId(CarNode.Playlists), this._texts["player.library.playlists"], LuxIcons.Playlist, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
                     });
                 }
                 break;
@@ -175,9 +175,9 @@ public sealed class CarLibrary
             case CarNode.Home:
                 string added = this._texts["player.roots.recently_added"];
                 string played = this._texts["player.roots.recently_played"];
-                items.AddRange((await this._client.LibraryAsync("recently-played", null, 0, LibraryPages.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items
+                items.AddRange((await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items
                     .Select(album => this.Item(album, played)));
-                items.AddRange((await this._client.LibraryAsync("new-music", null, 0, LibraryPages.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items
+                items.AddRange((await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items
                     .Select(album => this.Item(album, added)));
                 break;
             case CarNode.Favorites:
@@ -186,13 +186,14 @@ public sealed class CarLibrary
                         this._client.BrowseAsync(playerId, "favorites", null, offset, count, ServerJsonContext.Default.PageCatalogItem, cancellationToken)));
                 break;
             case CarNode.ServicesAndRadio:
-                if (playerId is not null)
+                if (playerId is not null && info?.Services == true)
                 {
                     foreach (Service service in await ReadFirstAsync((offset, count) =>
                                  this._client.BrowseAsync(playerId, "services", null, offset, count, ServerJsonContext.Default.PageService, cancellationToken)))
                         items.Add(this.Node(new CarMediaId(CarNode.Service, service.Ref), service.Name, LuxIcons.Services));
-                    items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], LuxIcons.Radio));
                 }
+                if (playerId is not null && info?.Radio == true)
+                    items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], LuxIcons.Radio));
                 break;
             case CarNode.Service:
             case CarNode.Radio:
@@ -300,7 +301,7 @@ public sealed class CarLibrary
         {
             int total = await this.TotalAsync(list, sort, cancellationToken);
             if (total > LIST_LIMIT)
-                letters = CarLetter.Split(await this.IndexAsync(kind, sort, cancellationToken), total, LIST_LIMIT);
+                letters = CarLetter.Split(await this._client.IndexAsync(kind, sort, cancellationToken), total, LIST_LIMIT);
         }
         else if (list == CarNode.Genres)
         {
@@ -352,7 +353,7 @@ public sealed class CarLibrary
             }
             return;
         }
-        letters = CarLetter.Split(await this.IndexAsync(kind, sort, cancellationToken), await this.TotalAsync(list, sort, cancellationToken), 0) ?? Array.Empty<CarLetter>();
+        letters = CarLetter.Split(await this._client.IndexAsync(kind, sort, cancellationToken), await this.TotalAsync(list, sort, cancellationToken), 0) ?? Array.Empty<CarLetter>();
         foreach (CarLetter read in letters)
         {
             if (read.Offset == letter.Index)
@@ -454,18 +455,6 @@ public sealed class CarLibrary
             if (next.Items.Count == 0 || read.Count >= next.Total || read.Count >= LIST_LIMIT)
                 return read;
         }
-    }
-
-    /// <summary>
-    /// Where each letter starts in a list of the library, as the server tells it
-    /// </summary>
-    /// <param name="kind">The list</param>
-    /// <param name="sort">The order of the list</param>
-    /// <param name="cancellationToken">Stops the reading</param>
-    /// <returns>The letters with items and the offset of the first of each</returns>
-    private async Task<List<LetterOffset>> IndexAsync(string kind, LibrarySort? sort, CancellationToken cancellationToken)
-    {
-        return (await this._client.IndexAsync(kind, sort, cancellationToken)).Select(letter => new LetterOffset(letter.Letter[0], letter.Offset)).ToList();
     }
 
     /// <summary>
@@ -636,7 +625,7 @@ public sealed class CarLibrary
     private CarItem Item(Track track, string? group = null)
     {
         return Item(new CarMediaId(CarNode.Track, track.Ref), track.Title,
-            string.Join(" · ", new string?[] { track.Artist, track.Album }.Where(part => !string.IsNullOrEmpty(part))), this.Art(track.ImageKey),
+            Formats.JoinedParts(track.Artist, track.Album), this.Art(track.ImageKey),
             CarItem.FlagPlayable, group);
     }
 

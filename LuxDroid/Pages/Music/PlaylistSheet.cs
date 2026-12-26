@@ -7,6 +7,7 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
@@ -149,7 +150,7 @@ public sealed class PlaylistSheet : Grid
                 {
                     this._items.Add(new MediaItem(
                         playlist.Name,
-                        playlist.TrackCount.HasValue ? this._formats.Tracks(playlist.TrackCount.Value) : null)
+                        playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null)
                     {
                         ImageKey = playlist.ImageKey,
                         Icon = LuxIcons.Playlist,

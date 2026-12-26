@@ -5,7 +5,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
-using LuxDroid.Design;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Icons;
 
 namespace LuxDroid.Pages.Music;
@@ -141,7 +141,6 @@ public sealed class CatalogPages
     /// <returns>The row</returns>
     private MediaItem Row(CatalogItem item)
     {
-        List<RowAction> actions;
         bool folder;
         LuxIcon icon;
 
@@ -150,14 +149,6 @@ public sealed class CatalogPages
         if (item.Album is not null)
             return this._navigator.Row(item.Album);
 
-        actions = new List<RowAction>();
-        if (item.Playable)
-            actions.Add(new RowAction(this._texts["player.actions.play_now"], () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNow), Icon: LuxIcons.Play));
-        if (item.Queues)
-        {
-            actions.Add(new RowAction(this._texts["player.actions.play_next"], () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNext), Icon: LuxIcons.PlayNext));
-            actions.Add(new RowAction(this._texts["player.actions.add_to_queue"], () => this._commands.PlayAsync(item.Ref, ItemAction.AddToQueue), Icon: LuxIcons.AddToQueue));
-        }
         folder = item.Kind == CatalogKind.Folder;
         switch (item.Kind)
         {
@@ -177,7 +168,7 @@ public sealed class CatalogPages
             Icon = icon,
             Opens = folder,
             Open = folder ? () => this.OpenFolderAsync(item) : () => this._commands.PlayAsync(item.Ref, ItemAction.PlayNow),
-            Actions = actions,
+            Actions = [.. MusicActions.Of(item).Select(action => this._commands.ItemRow(action, item.Ref))],
         };
     }
 

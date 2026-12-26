@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using System.Text.Json.Serialization.Metadata;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
@@ -17,15 +18,6 @@ namespace LuxDroid.Pages.Music;
 /// </summary>
 public sealed class LibraryPages
 {
-    #region Constants
-
-    /// <summary>
-    /// The items of a shelf of Home
-    /// </summary>
-    public const int SHELF_SIZE = 20;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -107,7 +99,7 @@ public sealed class LibraryPages
     {
         ListPage page = new ListPage(this._services, this._texts["tabs.library"], (_, _, _, _) =>
         {
-            IReadOnlyList<MediaItem> roots = this.Roots();
+            List<MediaItem> roots = [.. LibraryLayout.Roots(this._server.Info).Select(this.Section)];
             return Task.FromResult(new MediaPage(roots, roots.Count));
         }, back: false);
         object? shownInfo = this._server.Info;
@@ -134,39 +126,12 @@ public sealed class LibraryPages
     }
 
     /// <summary>
-    /// The shelves of Home, in their order: Ascoltati di recente, Aggiunti di recente, Album preferiti and Playlist;
-    /// none until the control of the music server is read
+    /// The shelves of Home, in their order; none until the control of the music server is read
     /// </summary>
     /// <returns>The shelves</returns>
     public IReadOnlyList<Shelf> Shelves()
     {
-        if (this._server.Info is null)
-            return [];
-
-        return new List<Shelf>
-        {
-            new Shelf(
-                this._texts["player.roots.recently_played"],
-                async token => (await this._client.LibraryAsync("recently-played", null, 0, SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
-                    .Select(this._navigator.Row).ToList(),
-                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played"))),
-            new Shelf(
-                this._texts["player.roots.recently_added"],
-                async token => (await this._client.LibraryAsync("new-music", null, 0, SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
-                    .Select(this._navigator.Row).ToList(),
-                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music"))),
-            new Shelf(
-                this._texts["home.favoriteAlbums"],
-                async token => (await this._client.BrowseAsync(this._commands.PlayerId, "favorite-albums", null, 0, SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
-                    .Select(this._navigator.Row).ToList(),
-                () => TabsPage.Shown.OpenInLibraryAsync(this.OpenFavoriteAlbumsAsync)),
-            new Shelf(
-                this._texts["player.library.playlists"],
-                async token => (await this._client.LibraryAsync("playlists", null, 0, SHELF_SIZE, ServerJsonContext.Default.PagePlaylist, token)).Items
-                    .Select(this._navigator.Row).ToList(),
-                () => TabsPage.Shown.OpenInLibraryAsync(
-                    () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row))),
-        };
+        return [.. LibraryLayout.Shelves(this._server.Info).Select(this.Shelf)];
     }
 
     #endregion
@@ -174,22 +139,61 @@ public sealed class LibraryPages
     #region Private methods
 
     /// <summary>
-    /// The roots of Library, each with its icon: Library always, the others once the control of the music server is
-    /// read
+    /// A shelf of Home, which opens its whole list in the tab Library
     /// </summary>
-    /// <returns>The rows of the roots</returns>
-    private IReadOnlyList<MediaItem> Roots()
+    /// <param name="section">What the shelf shows</param>
+    /// <returns>The shelf</returns>
+    private Shelf Shelf(LibrarySection section)
     {
-        List<MediaItem> roots = new List<MediaItem> { this.Root("player.roots.library", LuxIcons.Library, this.OpenLibraryAsync) };
+        return section switch
+        {
+            LibrarySection.RecentlyPlayed => new Shelf(
+                this._texts["player.roots.recently_played"],
+                async token => (await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played"))),
+            LibrarySection.RecentlyAdded => new Shelf(
+                this._texts["player.roots.recently_added"],
+                async token => (await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music"))),
+            LibrarySection.FavoriteAlbums => new Shelf(
+                this._texts["home.favoriteAlbums"],
+                async token => (await this._client.BrowseAsync(this._commands.PlayerId, "favorite-albums", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(this.OpenFavoriteAlbumsAsync)),
+            LibrarySection.Playlists => new Shelf(
+                this._texts["player.library.playlists"],
+                async token => (await this._client.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PagePlaylist, token)).Items
+                    .Select(this._navigator.Row).ToList(),
+                () => TabsPage.Shown.OpenInLibraryAsync(
+                    () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row))),
+            _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
+        };
+    }
 
-        if (this._server.Info is null)
-            return roots;
-        roots.Add(this.Root("player.roots.favorites", LuxIcons.Favorite, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.favorites"], "favorites")));
-        roots.Add(this.Root("player.roots.recently_added", LuxIcons.RecentlyAdded, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music")));
-        roots.Add(this.Root("player.roots.recently_played", LuxIcons.RecentlyPlayed, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played")));
-        roots.Add(this.Root("player.roots.services", LuxIcons.Services, this._catalogs.OpenServicesAsync));
-        roots.Add(this.Root("player.roots.radio", LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.radio"], "radio")));
-        return roots;
+    /// <summary>
+    /// The row of a root of Library or of a list of the library, with its icon
+    /// </summary>
+    /// <param name="section">What the row opens</param>
+    /// <returns>The row</returns>
+    private MediaItem Section(LibrarySection section)
+    {
+        return section switch
+        {
+            LibrarySection.Library => this.Root("player.roots.library", LuxIcons.Library, this.OpenLibraryAsync),
+            LibrarySection.Favorites => this.Root("player.roots.favorites", LuxIcons.Favorite, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.favorites"], "favorites")),
+            LibrarySection.RecentlyAdded => this.Root("player.roots.recently_added", LuxIcons.RecentlyAdded, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music")),
+            LibrarySection.RecentlyPlayed => this.Root("player.roots.recently_played", LuxIcons.RecentlyPlayed, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played")),
+            LibrarySection.Services => this.Root("player.roots.services", LuxIcons.Services, this._catalogs.OpenServicesAsync),
+            LibrarySection.Radio => this.Root("player.roots.radio", LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.radio"], "radio")),
+            LibrarySection.Artists => this.Root("player.library.artists", LuxIcons.Artist, () => this.OpenLibraryListAsync("player.library.artists", "artists", ServerJsonContext.Default.PageArtist, this._navigator.Row)),
+            LibrarySection.Albums => this.Root("player.library.albums", LuxIcons.Album, () => this.OpenLibraryListAsync("player.library.albums", "albums", ServerJsonContext.Default.PageAlbum, this._navigator.Row)),
+            LibrarySection.Tracks => this.Root("player.library.tracks", LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ServerJsonContext.Default.PageTrack, track => this._navigator.Row(track))),
+            LibrarySection.Genres => this.Root("player.library.genres", LuxIcons.Genre, () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)),
+            LibrarySection.Playlists => this.Root("player.library.playlists", LuxIcons.Playlist, () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)),
+            _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
+        };
     }
 
     /// <summary>
@@ -210,18 +214,8 @@ public sealed class LibraryPages
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenLibraryAsync()
     {
-        bool control = this._server.Info is not null;
-        List<MediaItem> lists = new List<MediaItem>
-        {
-            this.Root("player.library.artists", LuxIcons.Artist, () => this.OpenLibraryListAsync("player.library.artists", "artists", ServerJsonContext.Default.PageArtist, this._navigator.Row)),
-            this.Root("player.library.albums", LuxIcons.Album, () => this.OpenLibraryListAsync("player.library.albums", "albums", ServerJsonContext.Default.PageAlbum, this._navigator.Row)),
-        };
+        List<MediaItem> lists = [.. LibraryLayout.Lists(this._server.Info).Select(this.Section)];
 
-        if (control)
-            lists.Add(this.Root("player.library.tracks", LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ServerJsonContext.Default.PageTrack, track => this._navigator.Row(track))));
-        lists.Add(this.Root("player.library.genres", LuxIcons.Genre, () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)));
-        if (control)
-            lists.Add(this.Root("player.library.playlists", LuxIcons.Playlist, () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)));
         return TabsPage.Shown.OpenAsync(new ListPage(
             this._services, this._texts["player.roots.library"], (_, _, _, _) => Task.FromResult(new MediaPage(lists, lists.Count))));
     }

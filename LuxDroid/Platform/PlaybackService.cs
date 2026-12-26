@@ -868,7 +868,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         if (!this._car)
             return;
         this.NotifyChildrenChanged(new CarMediaId(CarNode.Root).ToString());
-        foreach (CarNode tab in CarTree.Tabs())
+        foreach (CarNode tab in CarTree.Tabs(this._server.Info))
             this.NotifyChildrenChanged(new CarMediaId(tab).ToString());
     }
 

@@ -8,6 +8,7 @@ using LuxDroid.Host;
 using LuxDroid.Localization;
 using LuxDroid.Playback;
 using LuxDroid.Settings;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Output;
 using System.Text;
 using LuxDroid.Design;
@@ -435,7 +436,7 @@ public sealed class DiagnosticsPage : AppPage
             this._verificationHeader.IsVisible = test.Verification is not null;
             if (test.Verification is not null)
             {
-                this._verification.Add(new TextBlock(this._formats.Verification(test.Verification.Certainty)));
+                this._verification.Add(new TextBlock(this._texts.Verification(this._formats, test.Verification.Certainty)));
                 foreach (SpecItem fact in test.Verification.Facts)
                     this._verification.Add(new KeyValue(fact.Key, fact.Value) { Mono = true });
                 foreach (string reason in test.Verification.Reasons)

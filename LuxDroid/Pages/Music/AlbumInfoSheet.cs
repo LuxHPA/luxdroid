@@ -4,6 +4,7 @@
 using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using System.Globalization;
 using LuxDroid.Design;
 
@@ -51,16 +52,16 @@ public sealed class AlbumInfoSheet : ScrollView
         IStringLocalizer<AppTexts> texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         Formats formats = services.GetRequiredService<Formats>();
         List<AlbumFact> rows = new List<AlbumFact>();
-        string format = formats.Album(info.Codec, info.SampleRate, info.BitDepth, info.MixedFormats);
+        string format = formats.AlbumLabel(info.Codec, info.SampleRate, info.BitDepth, info.MixedFormats);
 
         if (info.Year is int year)
             rows.Add(new AlbumFact(texts["music.info.year"], year.ToString(CultureInfo.CurrentCulture)));
         if (info.Duration is double duration)
-            rows.Add(new AlbumFact(texts["music.info.duration"], Formats.TrackTime(duration), Mono: true));
+            rows.Add(new AlbumFact(texts["music.info.duration"], Formats.TrackTimeLabel(duration), Mono: true));
         if (info.Tracks is int tracks)
-            rows.Add(new AlbumFact(texts["music.info.tracks"], formats.Number(tracks)));
+            rows.Add(new AlbumFact(texts["music.info.tracks"], formats.NumberLabel(tracks)));
         if (info.Discs is int discs && discs > 1)
-            rows.Add(new AlbumFact(texts["music.info.discs"], formats.Number(discs)));
+            rows.Add(new AlbumFact(texts["music.info.discs"], formats.NumberLabel(discs)));
         if (!string.IsNullOrEmpty(format))
             rows.Add(new AlbumFact(texts["music.info.format"], format, Mono: true));
         if (info.Added is DateTimeOffset added)
@@ -68,7 +69,7 @@ public sealed class AlbumInfoSheet : ScrollView
         if (!string.IsNullOrEmpty(info.Path))
             rows.Add(new AlbumFact(texts["music.info.path"], info.Path, Mono: true));
         if (info.DynamicRange is double range)
-            rows.Add(new AlbumFact(texts["music.info.dynamicRange"], formats.Number(range)));
+            rows.Add(new AlbumFact(texts["music.info.dynamicRange"], formats.NumberLabel(range)));
 
         Sheet.Show(new AlbumInfoSheet(title, rows), null, () => { });
     }

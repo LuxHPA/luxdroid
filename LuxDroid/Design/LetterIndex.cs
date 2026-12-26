@@ -5,7 +5,8 @@ using Android.Content;
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
-using LuxDroid.Core;
+using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Tokens;
 using Paint = Android.Graphics.Paint;
 
@@ -70,7 +71,7 @@ public sealed class LetterIndexView : NativeView
     /// <summary>
     /// The letters with items and the index of the first item of each; empty before <see cref="Show"/>
     /// </summary>
-    private IReadOnlyList<LetterOffset> _letters = Array.Empty<LetterOffset>();
+    private IReadOnlyList<IndexLetter> _letters = Array.Empty<IndexLetter>();
 
     /// <summary>
     /// The letter of the first row in view, by its index in <see cref="LetterJumps.LETTERS"/>; -1 for none
@@ -115,16 +116,16 @@ public sealed class LetterIndexView : NativeView
     /// </summary>
     /// <param name="letters">The letters with items and the index of the first item of each, in the order of the list;
     /// not empty</param>
-    public void Show(IReadOnlyList<LetterOffset> letters)
+    public void Show(IReadOnlyList<IndexLetter> letters)
     {
         this._letters = letters;
         this._jumps = LetterJumps.Of(letters);
         for (int letter = 0; letter < this._present.Length; letter++)
         {
             this._present[letter] = false;
-            foreach (LetterOffset known in letters)
+            foreach (IndexLetter known in letters)
             {
-                if (known.Letter == LetterJumps.LETTERS[letter])
+                if (known.Letter[0] == LetterJumps.LETTERS[letter])
                     this._present[letter] = true;
             }
         }

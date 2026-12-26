@@ -9,6 +9,7 @@ using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using System.Diagnostics;
 
 namespace LuxDroid.Pages.Player;
@@ -71,6 +72,11 @@ public sealed class SignalPathSheet : ScrollView
     private readonly Formats _formats;
 
     /// <summary>
+    /// The texts of the path
+    /// </summary>
+    private readonly IStringLocalizer<PresentationTexts> _pathTexts;
+
+    /// <summary>
     /// The texts of the app
     /// </summary>
     private readonly IStringLocalizer<AppTexts> _texts;
@@ -120,9 +126,10 @@ public sealed class SignalPathSheet : ScrollView
         this._status = services.GetRequiredService<PhoneStatus>();
         this._volume = new PhoneVolume(services.GetRequiredService<LuxDroidPlayer>(), this._host, this._server, services.GetRequiredService<ILogger<PhoneVolume>>());
         this._formats = services.GetRequiredService<Formats>();
+        this._pathTexts = services.GetRequiredService<IStringLocalizer<PresentationTexts>>();
         this._texts = services.GetRequiredService<IStringLocalizer<AppTexts>>();
         this._logger = services.GetRequiredService<ILogger<SignalPathSheet>>();
-        this.Content = new VerticalStackLayout { new SheetTitle(this._texts["signalPath.sheetTitle"]), this._chain };
+        this.Content = new VerticalStackLayout { new SheetTitle(this._pathTexts["signalPath.sheetTitle"]), this._chain };
     }
 
     #endregion
@@ -189,7 +196,7 @@ public sealed class SignalPathSheet : ScrollView
     {
         bool phone = !this._server.Remote;
         SignalPathPresence? signalPath = this._server.TargetStatus?.SignalPath;
-        SignalPathView? path = signalPath is null ? null : SignalPathView.Of(this._texts, this._formats, signalPath, phone, this._status.AndroidVolume);
+        SignalPathView? path = signalPath is null ? null : new PhoneSignalPath(this._pathTexts, this._formats, phone, this._status.AndroidVolume).Describe(signalPath, null);
         List<SignalPathRow> rows = new List<SignalPathRow>(path?.Items ?? Array.Empty<SignalPathRow>());
 
         if (phone)
@@ -198,12 +205,12 @@ public sealed class SignalPathSheet : ScrollView
             List<SignalPathChip> phoneChips = new List<SignalPathChip>();
 
             if (underruns is not null)
-                phoneChips.Add(new SignalPathChip(this._texts["signalPath.underruns", this._formats.Number(underruns.Value)], Danger: underruns.Value > 0));
+                phoneChips.Add(new SignalPathChip(this._pathTexts["signalPath.underruns", this._formats.NumberLabel(underruns.Value)], Danger: underruns.Value > 0));
             rows.Add(new SignalPathRow(
                 PHONE_KEY, this._texts["signalPath.phone"], this._status.Output, phoneChips, Array.Empty<SignalPathFact>(), string.Empty, underruns > 0,
                 Array.Empty<SignalPathRow>(), this._status.Playing(this._volume)));
         }
-        if (this._chain.Show(this._status.State, this._status.StateTone, path?.Clipping == true ? this._texts["signalPath.clipping"].Value : null, path?.Route, rows))
+        if (this._chain.Show(this._status.State, this._status.StateTone, path?.Clipping == true ? this._pathTexts["signalPath.clipping"].Value : null, path?.Route, rows))
             this._builds++;
         else
             this._updates++;
