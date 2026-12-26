@@ -8,6 +8,7 @@ using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxHPA.Design.Tokens;
@@ -307,7 +308,7 @@ public sealed class QueueSheet : Grid
 
         try
         {
-            QueuePage page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, ServerJsonContext.Default.QueuePage, token);
+            QueuePage page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, ApiJsonContext.Tolerant.QueuePage, token);
             int? current;
             bool editable;
 

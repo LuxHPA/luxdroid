@@ -7,6 +7,7 @@ using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxDroid.Design;
@@ -145,7 +146,7 @@ public sealed class PlaylistSheet : Grid
         {
             do
             {
-                page = await this._client.LibraryAsync("playlists", null, offset, PAGE_SIZE, ServerJsonContext.Default.PagePlaylist, token);
+                page = await this._client.LibraryAsync("playlists", null, offset, PAGE_SIZE, ApiJsonContext.Tolerant.PagePlaylist, token);
                 foreach (Playlist playlist in page.Items.Where(playlist => playlist.Editable && !playlist.FromService))
                 {
                     this._items.Add(new MediaItem(

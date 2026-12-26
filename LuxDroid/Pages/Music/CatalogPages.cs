@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Icons;
 
@@ -77,7 +78,7 @@ public sealed class CatalogPages
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts["player.roots.services"], async (offset, count, _, token) =>
         {
-            Page<Service> page = await this._client.BrowseAsync(this._commands.PlayerId, "services", null, offset, count, ServerJsonContext.Default.PageService, token);
+            Page<Service> page = await this._client.BrowseAsync(this._commands.PlayerId, "services", null, offset, count, ApiJsonContext.Tolerant.PageService, token);
             List<MediaItem> rows = new List<MediaItem>(page.Items.Count);
 
             foreach (Service service in page.Items)
@@ -109,8 +110,8 @@ public sealed class CatalogPages
         {
             // The favorites are a plain page of items, a service or the radio a detail that holds one
             Page<CatalogItem> page = path == "favorites"
-                ? await this._client.BrowseAsync(playerId, path, null, offset, count, ServerJsonContext.Default.PageCatalogItem, token)
-                : (await this._client.BrowseAsync(playerId, path, null, offset, count, ServerJsonContext.Default.CatalogDetail, token)).Items;
+                ? await this._client.BrowseAsync(playerId, path, null, offset, count, ApiJsonContext.Tolerant.PageCatalogItem, token)
+                : (await this._client.BrowseAsync(playerId, path, null, offset, count, ApiJsonContext.Tolerant.CatalogDetail, token)).Items;
             return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
         }));
     }
@@ -128,7 +129,7 @@ public sealed class CatalogPages
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, folder.Title, async (offset, count, _, token) =>
         {
-            CatalogFolder page = await this._client.BrowseAsync(this._commands.PlayerId, $"folders/{Uri.EscapeDataString(folder.Ref)}", null, offset, count, ServerJsonContext.Default.CatalogFolder, token);
+            CatalogFolder page = await this._client.BrowseAsync(this._commands.PlayerId, $"folders/{Uri.EscapeDataString(folder.Ref)}", null, offset, count, ApiJsonContext.Tolerant.CatalogFolder, token);
             return new MediaPage(page.Items.Items.Select(this.Row).ToList(), page.Items.Total);
         }));
     }

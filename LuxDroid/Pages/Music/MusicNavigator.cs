@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Globalization;
 using LuxDroid.Design;
@@ -123,10 +124,10 @@ public sealed class MusicNavigator
     public async Task<MediaPage> SearchAsync(string text, CancellationToken cancellationToken)
     {
         string playerId = this._commands.PlayerId;
-        Task<Page<Artist>> artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageArtist, cancellationToken);
-        Task<Page<Album>> albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken);
-        Task<Page<Track>> tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageTrack, cancellationToken);
-        Task<Page<Playlist>> playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, SEARCH_GROUP_SIZE, ServerJsonContext.Default.PagePlaylist, cancellationToken);
+        Task<Page<Artist>> artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageArtist, cancellationToken);
+        Task<Page<Album>> albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken);
+        Task<Page<Track>> tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageTrack, cancellationToken);
+        Task<Page<Playlist>> playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken);
         List<MediaItem> rows = new List<MediaItem>();
 
         this.AddGroup(rows, "player.library.artists", (await artists).Items.Select(this.Row));
@@ -274,7 +275,7 @@ public sealed class MusicNavigator
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
-            ArtistDetail detail = await this._client.LibraryAsync("artists", artistRef, offset, count, ServerJsonContext.Default.ArtistDetail, token);
+            ArtistDetail detail = await this._client.LibraryAsync("artists", artistRef, offset, count, ApiJsonContext.Tolerant.ArtistDetail, token);
             Artist artist = detail.Artist;
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(artist));
         }, header: header, albums: true));
@@ -294,7 +295,7 @@ public sealed class MusicNavigator
 
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
-            AlbumDetail detail = await this._client.LibraryAsync("albums", albumRef, offset, count, ServerJsonContext.Default.AlbumDetail, token);
+            AlbumDetail detail = await this._client.LibraryAsync("albums", albumRef, offset, count, ApiJsonContext.Tolerant.AlbumDetail, token);
             Album album = detail.Album;
             List<Track> tracks = detail.Tracks.Items;
             List<MediaItem> rows = new List<MediaItem>();
@@ -331,8 +332,8 @@ public sealed class MusicNavigator
     {
         Task<ArtistDetail>? others = album.ArtistRef is null
             ? null
-            : this._client.AlbumListAsync(album.Ref, "artist-albums", 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.ArtistDetail, token);
-        Task<Page<Album>> similar = this._client.AlbumListAsync(album.Ref, "similar", 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token);
+            : this._client.AlbumListAsync(album.Ref, "artist-albums", 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.ArtistDetail, token);
+        Task<Page<Album>> similar = this._client.AlbumListAsync(album.Ref, "similar", 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, token);
         string similarTitle = this._texts["music.similarAlbums"];
         List<ShelfItems> shelves = new List<ShelfItems>();
 
@@ -343,13 +344,13 @@ public sealed class MusicNavigator
 
             shelves.Add(new ShelfItems(title, [.. (await others).Albums.Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, reading) =>
             {
-                Page<Album> page = (await this._client.AlbumListAsync(album.Ref, "artist-albums", offset, count, ServerJsonContext.Default.ArtistDetail, reading)).Albums;
+                Page<Album> page = (await this._client.AlbumListAsync(album.Ref, "artist-albums", offset, count, ApiJsonContext.Tolerant.ArtistDetail, reading)).Albums;
                 return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
             }, albums: true))));
         }
         shelves.Add(new ShelfItems(similarTitle, [.. (await similar).Items.Select(this.Row)], () => TabsPage.Shown.OpenAsync(new ListPage(this._services, similarTitle, async (offset, count, _, reading) =>
         {
-            Page<Album> page = await this._client.AlbumListAsync(album.Ref, "similar", offset, count, ServerJsonContext.Default.PageAlbum, reading);
+            Page<Album> page = await this._client.AlbumListAsync(album.Ref, "similar", offset, count, ApiJsonContext.Tolerant.PageAlbum, reading);
             return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
         }, albums: true))));
         return shelves;
@@ -365,7 +366,7 @@ public sealed class MusicNavigator
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
-            GenreDetail detail = await this._client.LibraryAsync("genres", genreRef, offset, count, ServerJsonContext.Default.GenreDetail, token);
+            GenreDetail detail = await this._client.LibraryAsync("genres", genreRef, offset, count, ApiJsonContext.Tolerant.GenreDetail, token);
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(detail.Genre));
         }, header: header, albums: true));
     }
@@ -383,7 +384,7 @@ public sealed class MusicNavigator
 
         page = new ListPage(this._services, opened.Name, async (offset, count, _, token) =>
         {
-            PlaylistDetail detail = await this._client.LibraryAsync("playlists", playlistRef, offset, count, ServerJsonContext.Default.PlaylistDetail, token);
+            PlaylistDetail detail = await this._client.LibraryAsync("playlists", playlistRef, offset, count, ApiJsonContext.Tolerant.PlaylistDetail, token);
             Playlist playlist = detail.Playlist;
             List<MediaItem> rows = new List<MediaItem>(detail.Tracks.Items.Count);
 

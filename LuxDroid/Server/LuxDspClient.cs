@@ -6,30 +6,10 @@ using LuxDroid.Host;
 using LuxDroid.Settings;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
+using LuxHPA.Api.Json;
 using System.Net;
 
 namespace LuxDroid.Server;
-
-/// <summary>
-/// How the opening of the session went
-/// </summary>
-public enum SessionOutcome
-{
-    /// <summary>
-    /// The session is open
-    /// </summary>
-    Open,
-
-    /// <summary>
-    /// LuxDSP asks for the sign-in of the user: through the proxy, without a refresh token it takes
-    /// </summary>
-    LoginNeeded,
-
-    /// <summary>
-    /// LuxDSP did not answer
-    /// </summary>
-    Unreachable,
-}
 
 /// <summary>
 /// How the sign-in of the user went
@@ -68,10 +48,11 @@ public enum LoginOutcome
 /// The HTTP API of the LuxDSP of the settings, with its session. On the home network LuxDSP opens a session without a
 /// password; through the proxy the app opens it with its refresh token, kept in the secure storage of the phone, and
 /// the user signs in only when LuxDSP takes no refresh token. The cookies are those of the hub, of the player and of
-/// the WebView, so one session serves all of them; one opening at a time replaces it. Requests that change state carry
-/// the CSRF token of the session. A new address of the settings takes a new client.
+/// the WebView, so one session serves all of them; one opening at a time replaces it, so that a refresh token is never
+/// used twice. Requests that change state carry the CSRF token of the session. A new address of the settings takes a new
+/// client.
 /// </summary>
-public sealed class LuxDspClient : MusicClient
+public sealed class LuxDspClient : SessionClient
 {
     #region Constants
 
@@ -109,12 +90,6 @@ public sealed class LuxDspClient : MusicClient
     /// </summary>
     private readonly ILogger<LuxDspClient> _logger;
 
-    /// <summary>
-    /// Lets one opening of the session at a time, by the requests, the hub, the player, the WebView and the sign-in
-    /// alike, so that a refresh token is never used twice; nobody waits on the user while it is held
-    /// </summary>
-    private readonly SemaphoreSlim _opening = new SemaphoreSlim(1, 1);
-
     #endregion
 
     #region Constructor
@@ -128,7 +103,7 @@ public sealed class LuxDspClient : MusicClient
     /// <param name="trust">Checks the certificate of LuxDSP</param>
     /// <param name="logger">The log</param>
     public LuxDspClient(AppSettingsStore settings, ISecureStorage secureStorage, LuxDspCookies cookies, LuxDspTrust trust, ILogger<LuxDspClient> logger)
-        : base(new HttpClient(cookies.CreateHandler(trust)) { BaseAddress = settings.Source.Server }, ServerJsonContext.Default.Options)
+        : base(new HttpClient(cookies.CreateHandler(trust)) { BaseAddress = settings.Source.Server }, ApiJsonContext.Tolerant.Options, logger)
     {
         this._settings = settings;
         this._secureStorage = secureStorage;
@@ -156,25 +131,6 @@ public sealed class LuxDspClient : MusicClient
     }
 
     /// <summary>
-    /// Opens the session: the one in the cookies when LuxDSP still knows it, otherwise a new one, without a password
-    /// on the home network and with the refresh token through the proxy
-    /// </summary>
-    /// <param name="cancellationToken">Stops the opening</param>
-    /// <returns>How it went</returns>
-    public async Task<SessionOutcome> OpenSessionAsync(CancellationToken cancellationToken)
-    {
-        await this._opening.WaitAsync(cancellationToken);
-        try
-        {
-            return await this.OpenCoreAsync(cancellationToken);
-        }
-        finally
-        {
-            this._opening.Release();
-        }
-    }
-
-    /// <summary>
     /// Signs the user in through the proxy with the password and the code of the second factor, naming the device with
     /// the model of the phone; the refresh token LuxDSP gives is kept before the session is used
     /// </summary>
@@ -185,20 +141,21 @@ public sealed class LuxDspClient : MusicClient
     public async Task<LoginOutcome> LoginAsync(string password, string code, CancellationToken cancellationToken)
     {
         Uri? address = this.Http.BaseAddress;
-        AuthSession opened;
 
         if (address is null)
             return LoginOutcome.Unreachable;
-        await this._opening.WaitAsync(cancellationToken);
         try
         {
-            opened = await this.RequestSessionAsync(
-                "api/auth/login", new LoginRequest(password, code, Microsoft.Maui.Devices.DeviceInfo.Current.Model), cancellationToken);
-            // The token is kept before its session is used
-            if (opened.RefreshToken is not null)
-                await this._secureStorage.SetAsync(REFRESH_KEY, address.AbsoluteUri + " " + opened.RefreshToken);
-            this.Session = opened;
-            return LoginOutcome.Open;
+            return await this.OpenAloneAsync(async () =>
+            {
+                AuthSession opened = await this.RequestSessionAsync(
+                    "api/auth/login", new LoginRequest(password, code, Microsoft.Maui.Devices.DeviceInfo.Current.Model), cancellationToken);
+                // The token is kept before its session is used
+                if (opened.RefreshToken is not null)
+                    await this._secureStorage.SetAsync(REFRESH_KEY, address.AbsoluteUri + " " + opened.RefreshToken);
+                this.Session = opened;
+                return LoginOutcome.Open;
+            }, cancellationToken);
         }
         catch (ApiException refused)
         {
@@ -212,15 +169,10 @@ public sealed class LuxDspClient : MusicClient
         }
         catch (Exception error)
         {
-            bool unanswered = error is HttpRequestException || error is TaskCanceledException;
-            if (!unanswered || cancellationToken.IsCancellationRequested)
+            if (!IsUnanswered(error) || cancellationToken.IsCancellationRequested)
                 throw;
             this._logger.LogDebug("LuxDSP sign-in not done: {Error}", error.Message);
             return LoginOutcome.Unreachable;
-        }
-        finally
-        {
-            this._opening.Release();
         }
     }
 
@@ -248,7 +200,7 @@ public sealed class LuxDspClient : MusicClient
         }
         catch (Exception error)
         {
-            if (!(error is HttpRequestException || error is TaskCanceledException) || cancellationToken.IsCancellationRequested)
+            if (!IsUnanswered(error) || cancellationToken.IsCancellationRequested)
                 throw;
             this._logger.LogDebug("LuxDSP session not checked: {Error}", error.Message);
         }
@@ -296,97 +248,52 @@ public sealed class LuxDspClient : MusicClient
     #region Protected methods
 
     /// <summary>
-    /// Opens the session again in place of the one LuxDSP refused; the first of the requests refused together opens it,
-    /// and the others find it open
+    /// The session in the cookies, when LuxDSP still knows it
     /// </summary>
-    /// <param name="refused">The session of the request; null when none was open</param>
-    /// <param name="cancellationToken">Stops the opening</param>
-    /// <returns>True when another session is open</returns>
-    protected override async Task<bool> RenewAsync(AuthSession? refused, CancellationToken cancellationToken)
+    /// <param name="cancellationToken">Stops the request</param>
+    /// <returns>The session, or null</returns>
+    protected override async Task<AuthSession?> KnownSessionAsync(CancellationToken cancellationToken)
     {
-        await this._opening.WaitAsync(cancellationToken);
+        using HttpResponseMessage session = await this.Http.GetAsync("api/auth/session", cancellationToken);
+        return session.IsSuccessStatusCode ? await this.ReadAsync(session, ApiJsonContext.Tolerant.AuthSession, cancellationToken) : null;
+    }
+
+    /// <summary>
+    /// Opens a session with the refresh token. Only a refusal of the token deletes it and asks for the sign-in; a LuxDSP
+    /// that does not answer keeps it
+    /// </summary>
+    /// <param name="address">The address of LuxDSP the token belongs to</param>
+    /// <param name="cancellationToken">Stops the opening</param>
+    /// <returns>The session; null without a refresh token LuxDSP takes</returns>
+    protected override async Task<AuthSession?> OpenRemoteAsync(Uri address, CancellationToken cancellationToken)
+    {
+        string prefix = address.AbsoluteUri + " ";
+        string? kept = await this._secureStorage.GetAsync(REFRESH_KEY);
+        AuthSession opened;
+
+        if (kept is null || !kept.StartsWith(prefix, StringComparison.Ordinal))
+            return null;
         try
         {
-            return (this.Session is not null && !ReferenceEquals(this.Session, refused)) || await this.OpenCoreAsync(cancellationToken) == SessionOutcome.Open;
+            opened = await this.RequestSessionAsync("api/auth/refresh", new RefreshRequest(kept.Substring(prefix.Length)), cancellationToken);
         }
-        finally
+        catch (ApiException refused)
         {
-            this._opening.Release();
+            if (refused.Status != HttpStatusCode.Unauthorized)
+                throw;
+            this._secureStorage.Remove(REFRESH_KEY);
+            this._logger.LogInformation("LuxDSP no longer takes the refresh token: the user signs in");
+            return null;
         }
+        // The new token is kept before its session is used
+        await this._secureStorage.SetAsync(
+            REFRESH_KEY, prefix + (opened.RefreshToken ?? throw new ApiException(HttpStatusCode.OK, "LuxDSP refreshed without a token")));
+        return opened;
     }
 
     #endregion
 
     #region Private methods
-
-    /// <summary>
-    /// Opens the session, with <see cref="_opening"/> held: the one in the cookies when LuxDSP still knows it,
-    /// otherwise a local one on the home network, or one of the refresh token through the proxy. Only a refusal of the
-    /// refresh token deletes it and asks for the sign-in; a LuxDSP that does not answer keeps it
-    /// </summary>
-    /// <param name="cancellationToken">Stops the opening</param>
-    /// <returns>How it went</returns>
-    private async Task<SessionOutcome> OpenCoreAsync(CancellationToken cancellationToken)
-    {
-        Uri? address = this.Http.BaseAddress;
-        SetupState setup;
-        HttpResponseMessage session;
-        AuthSession opened;
-        string? kept;
-        string prefix;
-
-        if (address is null)
-            return SessionOutcome.Unreachable;
-        try
-        {
-            setup = await this.ReadAsync(await this.Http.GetAsync("api/setup", cancellationToken), ServerJsonContext.Default.SetupState, cancellationToken);
-            // The session in the cookies, when LuxDSP still knows it
-            session = await this.Http.GetAsync("api/auth/session", cancellationToken);
-            if (session.IsSuccessStatusCode)
-            {
-                opened = await this.ReadAsync(session, ServerJsonContext.Default.AuthSession, cancellationToken);
-            }
-            else if (!setup.LoginRequired)
-            {
-                // On the home network LuxDSP opens a session without a password
-                session.Dispose();
-                opened = await this.RequestSessionAsync("api/auth/login", new LoginRequest(string.Empty), cancellationToken);
-            }
-            else
-            {
-                session.Dispose();
-                kept = await this._secureStorage.GetAsync(REFRESH_KEY);
-                prefix = address.AbsoluteUri + " ";
-                if (kept is null || !kept.StartsWith(prefix, StringComparison.Ordinal))
-                    return SessionOutcome.LoginNeeded;
-                try
-                {
-                    opened = await this.RequestSessionAsync("api/auth/refresh", new RefreshRequest(kept.Substring(prefix.Length)), cancellationToken);
-                }
-                catch (ApiException refused)
-                {
-                    if (refused.Status != HttpStatusCode.Unauthorized)
-                        throw;
-                    this._secureStorage.Remove(REFRESH_KEY);
-                    this._logger.LogInformation("LuxDSP no longer takes the refresh token: the user signs in");
-                    return SessionOutcome.LoginNeeded;
-                }
-                // The new token is kept before its session is used
-                await this._secureStorage.SetAsync(
-                    REFRESH_KEY, prefix + (opened.RefreshToken ?? throw new ApiException(HttpStatusCode.OK, "LuxDSP refreshed without a token")));
-            }
-            this.Session = opened;
-            return SessionOutcome.Open;
-        }
-        catch (Exception error)
-        {
-            bool unanswered = error is HttpRequestException || error is ApiException || error is TaskCanceledException;
-            if (!unanswered || cancellationToken.IsCancellationRequested)
-                throw;
-            this._logger.LogDebug("LuxDSP session not opened: {Error}", error.Message);
-            return SessionOutcome.Unreachable;
-        }
-    }
 
     /// <summary>
     /// Asks LuxDSP for an image with the cookies of the session, through the connection of Java

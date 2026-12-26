@@ -10,6 +10,7 @@ using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Text.Json.Serialization.Metadata;
 using AndroidUri = Android.Net.Uri;
@@ -145,17 +146,17 @@ public sealed class CarLibrary
                 break;
             case CarNode.Artist:
                 foreach (Album album in await ReadFirstAsync(async (offset, count) =>
-                             (await this._client.LibraryAsync("artists", parent.Ref, offset, count, ServerJsonContext.Default.ArtistDetail, cancellationToken)).Albums))
+                             (await this._client.LibraryAsync("artists", parent.Ref, offset, count, ApiJsonContext.Tolerant.ArtistDetail, cancellationToken)).Albums))
                     items.Add(this.Item(album));
                 break;
             case CarNode.Genre:
                 foreach (Album album in await ReadFirstAsync(async (offset, count) =>
-                             (await this._client.LibraryAsync("genres", parent.Ref, offset, count, ServerJsonContext.Default.GenreDetail, cancellationToken)).Albums))
+                             (await this._client.LibraryAsync("genres", parent.Ref, offset, count, ApiJsonContext.Tolerant.GenreDetail, cancellationToken)).Albums))
                     items.Add(this.Item(album));
                 break;
             case CarNode.Album:
                 List<Track> albumTracks = await ReadFirstAsync(async (offset, count) =>
-                    (await this._client.LibraryAsync("albums", parent.Ref, offset, count, ServerJsonContext.Default.AlbumDetail, cancellationToken)).Tracks);
+                    (await this._client.LibraryAsync("albums", parent.Ref, offset, count, ApiJsonContext.Tolerant.AlbumDetail, cancellationToken)).Tracks);
                 for (int index = 0; index < albumTracks.Count; index++)
                 {
                     Track track = albumTracks[index];
@@ -165,7 +166,7 @@ public sealed class CarLibrary
                 break;
             case CarNode.Playlist:
                 List<Track> playlistTracks = await ReadFirstAsync(async (offset, count) =>
-                    (await this._client.LibraryAsync("playlists", parent.Ref, offset, count, ServerJsonContext.Default.PlaylistDetail, cancellationToken)).Tracks);
+                    (await this._client.LibraryAsync("playlists", parent.Ref, offset, count, ApiJsonContext.Tolerant.PlaylistDetail, cancellationToken)).Tracks);
                 for (int index = 0; index < playlistTracks.Count; index++)
                 {
                     Track track = playlistTracks[index];
@@ -175,21 +176,21 @@ public sealed class CarLibrary
             case CarNode.Home:
                 string added = this._texts["player.roots.recently_added"];
                 string played = this._texts["player.roots.recently_played"];
-                items.AddRange((await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items
+                items.AddRange((await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items
                     .Select(album => this.Item(album, played)));
-                items.AddRange((await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items
+                items.AddRange((await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items
                     .Select(album => this.Item(album, added)));
                 break;
             case CarNode.Favorites:
                 if (playerId is not null)
                     this.AddCatalog(items, await ReadFirstAsync((offset, count) =>
-                        this._client.BrowseAsync(playerId, "favorites", null, offset, count, ServerJsonContext.Default.PageCatalogItem, cancellationToken)));
+                        this._client.BrowseAsync(playerId, "favorites", null, offset, count, ApiJsonContext.Tolerant.PageCatalogItem, cancellationToken)));
                 break;
             case CarNode.ServicesAndRadio:
                 if (playerId is not null && info?.Services == true)
                 {
                     foreach (Service service in await ReadFirstAsync((offset, count) =>
-                                 this._client.BrowseAsync(playerId, "services", null, offset, count, ServerJsonContext.Default.PageService, cancellationToken)))
+                                 this._client.BrowseAsync(playerId, "services", null, offset, count, ApiJsonContext.Tolerant.PageService, cancellationToken)))
                         items.Add(this.Node(new CarMediaId(CarNode.Service, service.Ref), service.Name, LuxIcons.Services));
                 }
                 if (playerId is not null && info?.Radio == true)
@@ -201,14 +202,14 @@ public sealed class CarLibrary
                 {
                     string path = parent.Node == CarNode.Radio ? "radio" : $"services/{Uri.EscapeDataString(parent.Ref!)}";
                     this.AddCatalog(items, await ReadFirstAsync(async (offset, count) =>
-                        (await this._client.BrowseAsync(playerId, path, null, offset, count, ServerJsonContext.Default.CatalogDetail, cancellationToken)).Items));
+                        (await this._client.BrowseAsync(playerId, path, null, offset, count, ApiJsonContext.Tolerant.CatalogDetail, cancellationToken)).Items));
                 }
                 break;
             case CarNode.Folder:
                 if (playerId is not null)
                 {
                     this.AddCatalog(items, await ReadFirstAsync(async (offset, count) => (await this._client.BrowseAsync(
-                        playerId, $"folders/{Uri.EscapeDataString(parent.Ref!)}", null, offset, count, ServerJsonContext.Default.CatalogFolder, cancellationToken)).Items));
+                        playerId, $"folders/{Uri.EscapeDataString(parent.Ref!)}", null, offset, count, ApiJsonContext.Tolerant.CatalogFolder, cancellationToken)).Items));
                 }
                 break;
         }
@@ -238,10 +239,10 @@ public sealed class CarLibrary
 
         if (playerId is null)
             return items;
-        artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageArtist, cancellationToken);
-        albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageAlbum, cancellationToken);
-        tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PageTrack, cancellationToken);
-        playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ServerJsonContext.Default.PagePlaylist, cancellationToken);
+        artists = this._client.BrowseAsync(playerId, "search/artists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageArtist, cancellationToken);
+        albums = this._client.BrowseAsync(playerId, "search/albums", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken);
+        tracks = this._client.BrowseAsync(playerId, "search/tracks", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PageTrack, cancellationToken);
+        playlists = this._client.BrowseAsync(playerId, "search/playlists", text, 0, MusicNavigator.SEARCH_GROUP_SIZE, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken);
         items.AddRange((await artists).Items.Select(artist => this.Item(artist, artistsGroup)));
         items.AddRange((await albums).Items.Select(album => this.Item(album, albumsGroup)));
         items.AddRange((await tracks).Items.Select(track => this.Item(track, tracksGroup)));
@@ -266,15 +267,15 @@ public sealed class CarLibrary
         string? artist = extras?.GetString(Android.Provider.MediaStore.ExtraMediaArtist);
 
         if (!string.IsNullOrEmpty(title))
-            return (await this._client.BrowseAsync(playerId, "search/tracks", title, 0, 1, ServerJsonContext.Default.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref;
+            return (await this._client.BrowseAsync(playerId, "search/tracks", title, 0, 1, ApiJsonContext.Tolerant.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref;
         if (!string.IsNullOrEmpty(album))
-            return (await this._client.BrowseAsync(playerId, "search/albums", album, 0, 1, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref;
+            return (await this._client.BrowseAsync(playerId, "search/albums", album, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref;
         if (!string.IsNullOrEmpty(artist))
-            return (await this._client.BrowseAsync(playerId, "search/artists", artist, 0, 1, ServerJsonContext.Default.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref;
-        return (await this._client.BrowseAsync(playerId, "search/artists", query, 0, 1, ServerJsonContext.Default.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref
-            ?? (await this._client.BrowseAsync(playerId, "search/albums", query, 0, 1, ServerJsonContext.Default.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref
-            ?? (await this._client.BrowseAsync(playerId, "search/tracks", query, 0, 1, ServerJsonContext.Default.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref
-            ?? (await this._client.BrowseAsync(playerId, "search/playlists", query, 0, 1, ServerJsonContext.Default.PagePlaylist, cancellationToken)).Items.FirstOrDefault()?.Ref;
+            return (await this._client.BrowseAsync(playerId, "search/artists", artist, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref;
+        return (await this._client.BrowseAsync(playerId, "search/artists", query, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken)).Items.FirstOrDefault()?.Ref
+            ?? (await this._client.BrowseAsync(playerId, "search/albums", query, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items.FirstOrDefault()?.Ref
+            ?? (await this._client.BrowseAsync(playerId, "search/tracks", query, 0, 1, ApiJsonContext.Tolerant.PageTrack, cancellationToken)).Items.FirstOrDefault()?.Ref
+            ?? (await this._client.BrowseAsync(playerId, "search/playlists", query, 0, 1, ApiJsonContext.Tolerant.PagePlaylist, cancellationToken)).Items.FirstOrDefault()?.Ref;
     }
 
     #endregion
@@ -305,7 +306,7 @@ public sealed class CarLibrary
         }
         else if (list == CarNode.Genres)
         {
-            List<Genre> genres = await this.ReadRangeAsync(kind, ServerJsonContext.Default.PageGenre, sort, 0, int.MaxValue, cancellationToken);
+            List<Genre> genres = await this.ReadRangeAsync(kind, ApiJsonContext.Tolerant.PageGenre, sort, 0, int.MaxValue, cancellationToken);
             letters = CarLetter.Split(CarLetter.IndexOf(genres.Select(genre => genre.Name).ToList()), genres.Count, LIST_LIMIT);
             if (letters is null)
             {
@@ -344,7 +345,7 @@ public sealed class CarLibrary
 
         if (!this.Indexed(list, info) && list == CarNode.Genres)
         {
-            List<Genre> genres = await this.ReadRangeAsync(kind, ServerJsonContext.Default.PageGenre, sort, 0, int.MaxValue, cancellationToken);
+            List<Genre> genres = await this.ReadRangeAsync(kind, ApiJsonContext.Tolerant.PageGenre, sort, 0, int.MaxValue, cancellationToken);
             letters = CarLetter.Split(CarLetter.IndexOf(genres.Select(genre => genre.Name).ToList()), genres.Count, 0) ?? Array.Empty<CarLetter>();
             foreach (CarLetter read in letters)
             {
@@ -374,9 +375,9 @@ public sealed class CarLibrary
 
         return list switch
         {
-            CarNode.Artists => (await this._client.LibraryAsync(kind, null, 0, 1, ServerJsonContext.Default.PageArtist, cancellationToken, sort)).Total,
-            CarNode.Albums => (await this._client.LibraryAsync(kind, null, 0, 1, ServerJsonContext.Default.PageAlbum, cancellationToken, sort)).Total,
-            _ => (await this._client.LibraryAsync(kind, null, 0, 1, ServerJsonContext.Default.PageGenre, cancellationToken, sort)).Total,
+            CarNode.Artists => (await this._client.LibraryAsync(kind, null, 0, 1, ApiJsonContext.Tolerant.PageArtist, cancellationToken, sort)).Total,
+            CarNode.Albums => (await this._client.LibraryAsync(kind, null, 0, 1, ApiJsonContext.Tolerant.PageAlbum, cancellationToken, sort)).Total,
+            _ => (await this._client.LibraryAsync(kind, null, 0, 1, ApiJsonContext.Tolerant.PageGenre, cancellationToken, sort)).Total,
         };
     }
 
@@ -395,19 +396,19 @@ public sealed class CarLibrary
         switch (list)
         {
             case CarNode.Artists:
-                items.AddRange((await this.ReadRangeAsync("artists", ServerJsonContext.Default.PageArtist, sort, offset, count, cancellationToken)).Select(artist => this.Item(artist)));
+                items.AddRange((await this.ReadRangeAsync("artists", ApiJsonContext.Tolerant.PageArtist, sort, offset, count, cancellationToken)).Select(artist => this.Item(artist)));
                 break;
             case CarNode.Albums:
-                items.AddRange((await this.ReadRangeAsync("albums", ServerJsonContext.Default.PageAlbum, sort, offset, count, cancellationToken)).Select(album => this.Item(album)));
+                items.AddRange((await this.ReadRangeAsync("albums", ApiJsonContext.Tolerant.PageAlbum, sort, offset, count, cancellationToken)).Select(album => this.Item(album)));
                 break;
             case CarNode.Tracks:
-                items.AddRange((await this.ReadRangeAsync("tracks", ServerJsonContext.Default.PageTrack, sort, offset, count, cancellationToken)).Select(track => this.Item(track)));
+                items.AddRange((await this.ReadRangeAsync("tracks", ApiJsonContext.Tolerant.PageTrack, sort, offset, count, cancellationToken)).Select(track => this.Item(track)));
                 break;
             case CarNode.Genres:
-                items.AddRange((await this.ReadRangeAsync("genres", ServerJsonContext.Default.PageGenre, sort, offset, count, cancellationToken)).Select(this.Item));
+                items.AddRange((await this.ReadRangeAsync("genres", ApiJsonContext.Tolerant.PageGenre, sort, offset, count, cancellationToken)).Select(this.Item));
                 break;
             default:
-                items.AddRange((await this.ReadRangeAsync("playlists", ServerJsonContext.Default.PagePlaylist, sort, offset, count, cancellationToken)).Select(playlist => this.Item(playlist)));
+                items.AddRange((await this.ReadRangeAsync("playlists", ApiJsonContext.Tolerant.PagePlaylist, sort, offset, count, cancellationToken)).Select(playlist => this.Item(playlist)));
                 break;
         }
     }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Text.Json.Serialization.Metadata;
 using LuxDroid.Design;
@@ -149,25 +150,25 @@ public sealed class LibraryPages
         {
             LibrarySection.RecentlyPlayed => new Shelf(
                 this._texts["player.roots.recently_played"],
-                async token => (await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                async token => (await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, token)).Items
                     .Select(this._navigator.Row).ToList(),
                 () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played"))),
             LibrarySection.RecentlyAdded => new Shelf(
                 this._texts["player.roots.recently_added"],
-                async token => (await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                async token => (await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, token)).Items
                     .Select(this._navigator.Row).ToList(),
                 () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(this._texts["player.roots.recently_added"], "new-music"))),
             LibrarySection.FavoriteAlbums => new Shelf(
                 this._texts["home.favoriteAlbums"],
-                async token => (await this._client.BrowseAsync(this._commands.PlayerId, "favorite-albums", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PageAlbum, token)).Items
+                async token => (await this._client.BrowseAsync(this._commands.PlayerId, "favorite-albums", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, token)).Items
                     .Select(this._navigator.Row).ToList(),
                 () => TabsPage.Shown.OpenInLibraryAsync(this.OpenFavoriteAlbumsAsync)),
             LibrarySection.Playlists => new Shelf(
                 this._texts["player.library.playlists"],
-                async token => (await this._client.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ServerJsonContext.Default.PagePlaylist, token)).Items
+                async token => (await this._client.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PagePlaylist, token)).Items
                     .Select(this._navigator.Row).ToList(),
                 () => TabsPage.Shown.OpenInLibraryAsync(
-                    () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row))),
+                    () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row))),
             _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
         };
     }
@@ -187,11 +188,11 @@ public sealed class LibraryPages
             LibrarySection.RecentlyPlayed => this.Root("player.roots.recently_played", LuxIcons.RecentlyPlayed, () => this.OpenAlbumsAsync(this._texts["player.roots.recently_played"], "recently-played")),
             LibrarySection.Services => this.Root("player.roots.services", LuxIcons.Services, this._catalogs.OpenServicesAsync),
             LibrarySection.Radio => this.Root("player.roots.radio", LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts["player.roots.radio"], "radio")),
-            LibrarySection.Artists => this.Root("player.library.artists", LuxIcons.Artist, () => this.OpenLibraryListAsync("player.library.artists", "artists", ServerJsonContext.Default.PageArtist, this._navigator.Row)),
-            LibrarySection.Albums => this.Root("player.library.albums", LuxIcons.Album, () => this.OpenLibraryListAsync("player.library.albums", "albums", ServerJsonContext.Default.PageAlbum, this._navigator.Row)),
-            LibrarySection.Tracks => this.Root("player.library.tracks", LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ServerJsonContext.Default.PageTrack, track => this._navigator.Row(track))),
-            LibrarySection.Genres => this.Root("player.library.genres", LuxIcons.Genre, () => this.OpenLibraryListAsync("player.library.genres", "genres", ServerJsonContext.Default.PageGenre, this._navigator.Row)),
-            LibrarySection.Playlists => this.Root("player.library.playlists", LuxIcons.Playlist, () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ServerJsonContext.Default.PagePlaylist, this._navigator.Row)),
+            LibrarySection.Artists => this.Root("player.library.artists", LuxIcons.Artist, () => this.OpenLibraryListAsync("player.library.artists", "artists", ApiJsonContext.Tolerant.PageArtist, this._navigator.Row)),
+            LibrarySection.Albums => this.Root("player.library.albums", LuxIcons.Album, () => this.OpenLibraryListAsync("player.library.albums", "albums", ApiJsonContext.Tolerant.PageAlbum, this._navigator.Row)),
+            LibrarySection.Tracks => this.Root("player.library.tracks", LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync("player.library.tracks", "tracks", ApiJsonContext.Tolerant.PageTrack, track => this._navigator.Row(track))),
+            LibrarySection.Genres => this.Root("player.library.genres", LuxIcons.Genre, () => this.OpenLibraryListAsync("player.library.genres", "genres", ApiJsonContext.Tolerant.PageGenre, this._navigator.Row)),
+            LibrarySection.Playlists => this.Root("player.library.playlists", LuxIcons.Playlist, () => this.OpenLibraryListAsync("player.library.playlists", "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)),
             _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
         };
     }
@@ -228,7 +229,7 @@ public sealed class LibraryPages
     /// <returns>A task that completes once the page opened</returns>
     private Task OpenAlbumsAsync(string title, string kind)
     {
-        return TabsPage.Shown.OpenAsync(new ListPage(this._services, title, this.Paged(kind, ServerJsonContext.Default.PageAlbum, this._navigator.Row), albums: true));
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, title, this.Paged(kind, ApiJsonContext.Tolerant.PageAlbum, this._navigator.Row), albums: true));
     }
 
     /// <summary>
@@ -241,7 +242,7 @@ public sealed class LibraryPages
 
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts["home.favoriteAlbums"], async (offset, count, _, token) =>
         {
-            Page<Album> page = await this._client.BrowseAsync(playerId, "favorite-albums", null, offset, count, ServerJsonContext.Default.PageAlbum, token);
+            Page<Album> page = await this._client.BrowseAsync(playerId, "favorite-albums", null, offset, count, ApiJsonContext.Tolerant.PageAlbum, token);
             return new MediaPage(page.Items.Select(this._navigator.Row).ToList(), page.Total);
         }, albums: true));
     }

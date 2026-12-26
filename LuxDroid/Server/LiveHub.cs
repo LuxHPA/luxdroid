@@ -44,7 +44,7 @@ public sealed class LiveHub : LiveConnection
     /// <param name="cookies">The cookies of LuxDSP, the session among them</param>
     /// <param name="logger">The log</param>
     public LiveHub(LuxDspClient client, LuxDspCookies cookies, ILogger<LiveHub> logger)
-        : base(ServerJsonContext.Default.Options, logger)
+        : base(ServerJsonContext.Messages, logger)
     {
         this._client = client;
         this._cookies = cookies;
