@@ -56,7 +56,7 @@
   <data name="dac.format.PcmFloat" xml:space="preserve"><value>32-bit float</value></data>
   <data name="dac.nativeDsd" xml:space="preserve"><value>Native DSD (built-in DAC)</value></data>
   <data name="diagnostics.error" xml:space="preserve"><value>Error: {0}</value></data>
-  <data name="diagnostics.export" xml:space="preserve"><value>Export the dump</value></data>
+  <data name="diagnostics.export" xml:space="preserve"><value>Export dump</value></data>
   <data name="diagnostics.exported" xml:space="preserve"><value>Dump exported</value></data>
   <data name="diagnostics.exportFailed" xml:space="preserve"><value>Export failed</value></data>
   <data name="diagnostics.hardwareVolume" xml:space="preserve"><value>Hardware volume: {0}</value></data>
@@ -64,9 +64,9 @@
   <data name="diagnostics.hardwareVolumeDb" xml:space="preserve"><value>{0:F2} dB</value></data>
   <data name="diagnostics.hardwareVolumeUnreadable" xml:space="preserve"><value>unreadable</value></data>
   <data name="diagnostics.mute" xml:space="preserve"><value>Mute</value></data>
-  <data name="diagnostics.noOutputChosen" xml:space="preserve"><value>No output chosen</value></data>
+  <data name="diagnostics.noOutputChosen" xml:space="preserve"><value>No output selected</value></data>
   <data name="diagnostics.play" xml:space="preserve"><value>Play</value></data>
-  <data name="diagnostics.playerRunning" xml:space="preserve"><value>Stop the player of the phone to play a test file</value></data>
+  <data name="diagnostics.playerRunning" xml:space="preserve"><value>Stop the phone player to play a test file</value></data>
   <data name="diagnostics.playTest" xml:space="preserve"><value>Play test</value></data>
   <data name="diagnostics.position" xml:space="preserve"><value>{0} · {1:F1} / {2:F1} s</value></data>
   <data name="diagnostics.repeat" xml:space="preserve"><value>Repeat until stopped</value></data>
@@ -84,7 +84,7 @@
   <data name="diagnostics.xruns" xml:space="preserve"><value>xruns {0}</value></data>
   <data name="diagnostics.xrunsNotReported" xml:space="preserve"><value>xruns not reported</value></data>
   <data name="errors.idleSeconds" xml:space="preserve"><value>0 or more</value></data>
-  <data name="errors.name" xml:space="preserve"><value>Too long, or with control characters</value></data>
+  <data name="errors.name" xml:space="preserve"><value>Too long, or contains control characters</value></data>
   <data name="errors.notAvailable" xml:space="preserve"><value>Not available</value></data>
   <data name="errors.number" xml:space="preserve"><value>Not a number</value></data>
   <data name="errors.required" xml:space="preserve"><value>Required</value></data>
@@ -112,8 +112,8 @@
   <data name="output.dsdDelay" xml:space="preserve"><value>Delay on PCM/DSD switch</value></data>
   <data name="output.dsdDop" xml:space="preserve"><value>DoP</value></data>
   <data name="output.dsdNative" xml:space="preserve"><value>Native</value></data>
-  <data name="output.idleSeconds" xml:space="preserve"><value>Seconds idle before the output closes</value></data>
-  <data name="output.kinds.alertSpeaker" xml:space="preserve"><value>Speaker for alerts</value></data>
+  <data name="output.idleSeconds" xml:space="preserve"><value>Idle seconds before the output closes</value></data>
+  <data name="output.kinds.alertSpeaker" xml:space="preserve"><value>Alert speaker</value></data>
   <data name="output.kinds.analogDock" xml:space="preserve"><value>Analog dock</value></data>
   <data name="output.kinds.analogLine" xml:space="preserve"><value>Analog line out</value></data>
   <data name="output.kinds.audioBus" xml:space="preserve"><value>Audio bus</value></data>
@@ -159,17 +159,17 @@
   <data name="output.shortDrivers.direct-opensles" xml:space="preserve"><value>Direct OpenSL</value></data>
   <data name="output.shortDrivers.direct-track-offload" xml:space="preserve"><value>Offload</value></data>
   <data name="output.shortDrivers.opensles" xml:space="preserve"><value>OpenSL ES</value></data>
-  <data name="output.shortDrivers.usb" xml:space="preserve"><value>USB LuxDroid</value></data>
+  <data name="output.shortDrivers.usb" xml:space="preserve"><value>LuxDroid USB</value></data>
   <data name="output.warmUp" xml:space="preserve"><value>DAC warm-up</value></data>
   <data name="player.close" xml:space="preserve"><value>Close the player</value></data>
-  <data name="player.failed" xml:space="preserve"><value>Player ended: {0}</value></data>
+  <data name="player.failed" xml:space="preserve"><value>Player stopped: {0}</value></data>
   <data name="player.next" xml:space="preserve"><value>Next</value></data>
   <data name="player.pause" xml:space="preserve"><value>Pause</value></data>
   <data name="player.play" xml:space="preserve"><value>Play</value></data>
   <data name="player.position" xml:space="preserve"><value>Position</value></data>
   <data name="player.previous" xml:space="preserve"><value>Previous</value></data>
-  <data name="player.queueFailed" xml:space="preserve"><value>Queue not read</value></data>
-  <data name="player.startFailed" xml:space="preserve"><value>Player not started: {0}</value></data>
+  <data name="player.queueFailed" xml:space="preserve"><value>Could not load the queue</value></data>
+  <data name="player.startFailed" xml:space="preserve"><value>Could not start the player: {0}</value></data>
   <data name="server.phoneMissing" xml:space="preserve"><value>The phone does not appear on {0}</value></data>
   <data name="server.updateApp" xml:space="preserve"><value>LuxDSP refused this phone: update LuxDroid (protocol {0}, LuxDSP {1})</value></data>
   <data name="server.updateServer" xml:space="preserve"><value>LuxDSP refused this phone: update LuxDSP (protocol {0}, LuxDSP {1})</value></data>
@@ -179,9 +179,9 @@
   <data name="settings.behaviorValue" xml:space="preserve"><value>Calls: {0} · Other apps: {1}</value></data>
   <data name="settings.builtInDac" xml:space="preserve"><value>Built-in DAC</value></data>
   <data name="settings.exit" xml:space="preserve"><value>Exit</value></data>
-  <data name="settings.noSource" xml:space="preserve"><value>No source chosen</value></data>
+  <data name="settings.noSource" xml:space="preserve"><value>No source set</value></data>
   <data name="settings.output" xml:space="preserve"><value>Output</value></data>
-  <data name="settings.outputGone" xml:space="preserve"><value>Chosen output not connected</value></data>
+  <data name="settings.outputGone" xml:space="preserve"><value>Selected output not connected</value></data>
   <data name="settings.phone" xml:space="preserve"><value>This phone</value></data>
   <data name="settings.phonePlayer" xml:space="preserve"><value>Phone player</value></data>
   <data name="settings.releaseCalls" xml:space="preserve"><value>calls</value></data>
@@ -193,20 +193,20 @@
   <data name="settings.privacy" xml:space="preserve"><value>Privacy policy</value></data>
   <data name="settings.usb" xml:space="preserve"><value>USB</value></data>
   <data name="settings.volume" xml:space="preserve"><value>Volume</value></data>
-  <data name="settings.volumeAligned" xml:space="preserve"><value>Aligned with the music server</value></data>
-  <data name="settings.volumeNotAligned" xml:space="preserve"><value>Not aligned with the music server</value></data>
+  <data name="settings.volumeAligned" xml:space="preserve"><value>Synced with the music server</value></data>
+  <data name="settings.volumeNotAligned" xml:space="preserve"><value>Not synced with the music server</value></data>
   <data name="signIn.code" xml:space="preserve"><value>Authenticator code</value></data>
   <data name="signIn.password" xml:space="preserve"><value>Password</value></data>
   <data name="signIn.submit" xml:space="preserve"><value>Sign in</value></data>
   <data name="signIn.throttled" xml:space="preserve"><value>Too many attempts: try again in a few minutes</value></data>
-  <data name="signIn.unavailable" xml:space="preserve"><value>Remote sign-in is closed: set the password and the two-step verification, or reopen it, from home</value></data>
+  <data name="signIn.unavailable" xml:space="preserve"><value>Remote sign-in is closed: set the password and two-step verification, or reopen it, from home</value></data>
   <data name="signIn.wrongCredentials" xml:space="preserve"><value>Wrong password or code</value></data>
   <data name="signalPath.phone" xml:space="preserve"><value>This phone · Android</value></data>
   <data name="signalPath.phoneAndroidVolume" xml:space="preserve"><value>Android volume {0}</value></data>
   <data name="signalPath.phoneFixedVolume" xml:space="preserve"><value>Fixed volume</value></data>
   <data name="signalPath.phoneFormats" xml:space="preserve"><value>Requested {0} → granted {1}</value></data>
   <data name="signalPath.phoneHardwareVolume" xml:space="preserve"><value>Hardware volume</value></data>
-  <data name="signalPath.phoneNoOutput" xml:space="preserve"><value>No output chosen</value></data>
+  <data name="signalPath.phoneNoOutput" xml:space="preserve"><value>No output selected</value></data>
   <data name="signalPath.phoneSoftwareVolume" xml:space="preserve"><value>Software volume</value></data>
   <data name="signalPath.reconnecting" xml:space="preserve"><value>Reconnecting…</value></data>
   <data name="source.address" xml:space="preserve"><value>Address</value></data>
@@ -215,7 +215,7 @@
   <data name="status.noSource" xml:space="preserve"><value>No source</value></data>
   <data name="status.starting" xml:space="preserve"><value>Starting</value></data>
   <data name="status.stopped" xml:space="preserve"><value>Stopped</value></data>
-  <data name="status.waitingAccess" xml:space="preserve"><value>Waiting for the access to the DAC</value></data>
+  <data name="status.waitingAccess" xml:space="preserve"><value>Waiting for access to the DAC</value></data>
   <data name="status.waitingLocalNetwork" xml:space="preserve"><value>LuxDroid needs access to the local network</value></data>
   <data name="status.waitingOutput" xml:space="preserve"><value>Waiting for the output</value></data>
   <data name="tabs.dsp" xml:space="preserve"><value>DSP</value></data>
@@ -243,7 +243,7 @@
   <data name="verification.gap.packets lost" xml:space="preserve"><value>{0} packets lost</value></data>
   <data name="verification.gap.underruns" xml:space="preserve"><value>{0} underruns</value></data>
   <data name="verification.mixed/resampled possible" xml:space="preserve"><value>mixed/resampled possible</value></data>
-  <data name="volume.align" xml:space="preserve"><value>Align the volume with the music server</value></data>
+  <data name="volume.align" xml:space="preserve"><value>Sync the volume with the music server</value></data>
   <data name="volume.control" xml:space="preserve"><value>Control (DACs with hardware volume)</value></data>
   <data name="volume.fix" xml:space="preserve"><value>Android 12+ volume fix</value></data>
   <data name="volume.hardware" xml:space="preserve"><value>Hardware</value></data>
