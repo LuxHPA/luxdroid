@@ -94,6 +94,8 @@ public sealed class PageHeader : Grid
         if (overBody)
         {
             this.VerticalOptions = LayoutOptions.Start;
+            // It covers the glow of a tile at the left edge of the body too
+            this.Padding = new Thickness(TileView.Reach, 0, 0, 0);
             this.Themed(BackgroundColorProperty, Palette.SurfaceBg);
         }
         this.Show();

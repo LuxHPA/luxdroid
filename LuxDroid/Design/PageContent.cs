@@ -27,11 +27,6 @@ public sealed class PageContent : Grid
     private const double TOP_FADE = 24;
 
     /// <summary>
-    /// The height of the fade over the bottom of the body, above the foot
-    /// </summary>
-    internal const double BOTTOM_FADE = 40;
-
-    /// <summary>
     /// The distance of the end of the content from the keyboard
     /// </summary>
     private const double KEYBOARD_GAP = LuxSpace.Space12;
@@ -59,7 +54,7 @@ public sealed class PageContent : Grid
     /// <summary>
     /// The fade over the bottom of the body, above the foot
     /// </summary>
-    private readonly Fade _bottomFade = new Fade(GradientDrawable.Orientation.BottomTop!) { HeightRequest = BOTTOM_FADE, VerticalOptions = LayoutOptions.End, InputTransparent = true };
+    private readonly Fade _bottomFade = new Fade(GradientDrawable.Orientation.BottomTop!) { HeightRequest = LuxSizes.ScrollFade, VerticalOptions = LayoutOptions.End, InputTransparent = true };
 
     /// <summary>
     /// The body, under the header
@@ -130,7 +125,7 @@ public sealed class PageContent : Grid
     public void Follow(ScrollView scroll)
     {
         this._scroller = scroll;
-        scroll.Padding = new Thickness(0, 0, 0, BOTTOM_FADE);
+        scroll.Padding = new Thickness(0, 0, 0, LuxSizes.ScrollFade);
         scroll.Scrolled += (_, scrolled) => this.Scrolled(scrolled.ScrollY);
     }
 
@@ -147,7 +142,7 @@ public sealed class PageContent : Grid
             if (list.Handler?.PlatformView is not AndroidX.RecyclerView.Widget.RecyclerView rows)
                 return;
             rows.SetClipToPadding(false);
-            rows.SetPadding(rows.PaddingLeft, rows.PaddingTop, rows.PaddingRight, rows.Context!.Px(BOTTOM_FADE));
+            rows.SetPadding(rows.PaddingLeft, rows.PaddingTop, rows.PaddingRight, rows.Context!.Px(LuxSizes.ScrollFade));
         };
         // The offset of MAUI adds up the moves of the list and misses its jumps, as those of the letter index: the one of
         // Android follows both
@@ -260,9 +255,9 @@ public sealed class PageContent : Grid
         end = this._pane == PanePart.Master ? PaneHost.HALF_GAP : frame.ContentRight;
         this.Padding = new Thickness(left, edges.Bars.Top, right, bottom);
         this._sides = new Thickness(start, 0, end, 0);
-        this._header.Margin = new Thickness(start, 0, end - PageHeader.REACH, 0);
-        this._fade.Margin = this.BodyMargin;
-        this._bottomFade.Margin = this.BodyMargin;
+        this._header.Margin = new Thickness(start - this._header.Padding.Left, 0, end - PageHeader.REACH, 0);
+        this._fade.Margin = this.FadeMargin;
+        this._bottomFade.Margin = this.FadeMargin;
         this._bottomFade.IsVisible = edges.Keyboard == 0;
         this._header.Fit(this._metrics.Class);
         this._body?.Margin = this.BodyMargin;
@@ -282,8 +277,8 @@ public sealed class PageContent : Grid
         {
             this._bodyToEdge = value;
             this._body?.Margin = this.BodyMargin;
-            this._fade.Margin = this.BodyMargin;
-            this._bottomFade.Margin = this.BodyMargin;
+            this._fade.Margin = this.FadeMargin;
+            this._bottomFade.Margin = this.FadeMargin;
         }
     }
 
@@ -301,12 +296,19 @@ public sealed class PageContent : Grid
     }
 
     /// <summary>
-    /// The margin of the body and of its fades: the margins of the frame, without the right one for a body that
-    /// reaches the edge
+    /// The margin of the body: the margins of the frame, without the right one for a body that reaches the edge
     /// </summary>
     private Thickness BodyMargin
     {
         get { return this._bodyToEdge ? new Thickness(this._sides.Left, 0, 0, 0) : this._sides; }
+    }
+
+    /// <summary>
+    /// The margin of the fades of the body, which cover the glow of a tile at its left edge too
+    /// </summary>
+    private Thickness FadeMargin
+    {
+        get { return new Thickness(this.BodyMargin.Left - TileView.Reach, 0, this.BodyMargin.Right, 0); }
     }
 
     /// <summary>

@@ -154,6 +154,8 @@ public sealed class DetailHeaderView : VerticalStackLayout
         this.Add(this._actions);
         this.Add(status);
         this.FitCover();
+        // The glow of the action tile reaches past the row of the list that holds the heading
+        this.Loaded += (_, _) => ((ViewGroup)((Android.Views.View)this.Handler!.PlatformView!).Parent!).SetClipChildren(false);
         // A turn of the screen or a new window class lays the heading out again
         this.SizeChanged += (_, _) => this.FitCover();
     }

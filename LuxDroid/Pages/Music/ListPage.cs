@@ -284,6 +284,14 @@ public sealed class ListPage : AppPage, IReloadable
             this._facts = header.Facts;
             this.ShowHeader(header);
             this._list.Header = this._header;
+            // The glow of the action tile reaches past the left edge of the list, where MAUI clips the list at each layout
+            this._list.HandlerChanged += (_, _) =>
+            {
+                if (this._list.Handler?.PlatformView is not RecyclerView rows)
+                    return;
+                rows.SetClipChildren(false);
+                rows.LayoutChange += (_, _) => rows.ClipBounds = new Android.Graphics.Rect(-rows.Context!.Px(TileView.Reach), 0, rows.Width, rows.Height);
+            };
         }
         else
         {

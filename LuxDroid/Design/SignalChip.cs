@@ -91,7 +91,8 @@ public sealed class SignalChip : NativeView
     {
         Context android = context.Context!;
         int dot = android.Px(LuxShape.NodeSmallSide);
-        int room = android.Px((LuxSizes.TouchMin - FACE_HEIGHT) / 2);
+        int height = android.Px(FACE_HEIGHT);
+        int room = (android.Px(LuxSizes.TouchMin) - height) / 2;
         LinearLayout chip = new LinearLayout(android) { Orientation = Orientation.Horizontal, Clickable = true, Focusable = true };
         LinearLayout face = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         GradientDrawable outline = new GradientDrawable();
@@ -108,7 +109,9 @@ public sealed class SignalChip : NativeView
         face.AddView(this._text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
 
         chip.SetPadding(android.Px(Button.RING_ROOM), room, android.Px(Button.RING_ROOM), room);
-        chip.AddView(face, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, android.Px(FACE_HEIGHT)));
+        // MAUI rounds the width of the chip to dp: the outline may reach a pixel into the room at its side
+        chip.SetClipToPadding(false);
+        chip.AddView(face, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, height));
         LuxStates.Control(chip);
         chip.Click += (_, _) => this._tapped();
         this.Show();
