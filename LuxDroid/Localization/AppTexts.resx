@@ -91,9 +91,6 @@
   <data name="errors.serverUrl" xml:space="preserve"><value>An address such as http://192.168.1.10:8790 or https://luxdsp.example.org</value></data>
   <data name="errors.volume" xml:space="preserve"><value>From 0 to 100</value></data>
   <data name="errors.volumeRange" xml:space="preserve"><value>Must be below the maximum</value></data>
-  <data name="formats.bits" xml:space="preserve"><value>{0} bit</value></data>
-  <data name="formats.bitsInSlot" xml:space="preserve"><value>{0} bit in {1}</value></data>
-  <data name="formats.float" xml:space="preserve"><value>float {0} bit</value></data>
   <data name="home.seeAll" xml:space="preserve"><value>See all</value></data>
   <data name="luxdsp.language" xml:space="preserve"><value>en</value><comment>The language of the pages of LuxDSP in the app: the one of these texts.</comment></data>
   <data name="music.letters" xml:space="preserve"><value>Alphabetical index</value></data>
@@ -204,28 +201,14 @@
   <data name="signIn.throttled" xml:space="preserve"><value>Too many attempts: try again in a few minutes</value></data>
   <data name="signIn.unavailable" xml:space="preserve"><value>Remote sign-in is closed: set the password and the two-step verification, or reopen it, from home</value></data>
   <data name="signIn.wrongCredentials" xml:space="preserve"><value>Wrong password or code</value></data>
-  <data name="signalPath.allChannels" xml:space="preserve"><value>all</value></data>
-  <data name="signalPath.auto" xml:space="preserve"><value>auto</value></data>
-  <data name="signalPath.exclusive" xml:space="preserve"><value>exclusive</value></data>
-  <data name="signalPath.finished" xml:space="preserve"><value>finished</value></data>
-  <data name="signalPath.latencyValue" xml:space="preserve"><value>{0} ms ({1} samples at {2})</value></data>
-  <data name="signalPath.muted" xml:space="preserve"><value>muted</value></data>
-  <data name="signalPath.noiseShaping" xml:space="preserve"><value>noise shaping {0}</value></data>
-  <data name="signalPath.none" xml:space="preserve"><value>none</value></data>
   <data name="signalPath.phone" xml:space="preserve"><value>This phone · Android</value></data>
   <data name="signalPath.phoneAndroidVolume" xml:space="preserve"><value>Android volume {0}</value></data>
-  <data name="signalPath.phoneFixedVolume" xml:space="preserve"><value>fixed volume</value></data>
-  <data name="signalPath.phoneFormats" xml:space="preserve"><value>requested {0} → granted {1}</value></data>
-  <data name="signalPath.phoneHardwareVolume" xml:space="preserve"><value>hardware volume</value></data>
+  <data name="signalPath.phoneFixedVolume" xml:space="preserve"><value>Fixed volume</value></data>
+  <data name="signalPath.phoneFormats" xml:space="preserve"><value>Requested {0} → granted {1}</value></data>
+  <data name="signalPath.phoneHardwareVolume" xml:space="preserve"><value>Hardware volume</value></data>
   <data name="signalPath.phoneNoOutput" xml:space="preserve"><value>No output chosen</value></data>
-  <data name="signalPath.phoneSoftwareVolume" xml:space="preserve"><value>software volume</value></data>
-  <data name="signalPath.playerSilence" xml:space="preserve"><value>player silence</value></data>
+  <data name="signalPath.phoneSoftwareVolume" xml:space="preserve"><value>Software volume</value></data>
   <data name="signalPath.reconnecting" xml:space="preserve"><value>Reconnecting…</value></data>
-  <data name="signalPath.running" xml:space="preserve"><value>running</value></data>
-  <data name="signalPath.shared" xml:space="preserve"><value>shared</value></data>
-  <data name="signalPath.slopedTpdf" xml:space="preserve"><value>sloped TPDF</value></data>
-  <data name="signalPath.trellisValue" xml:space="preserve"><value>order {0}, {1} paths, latency {2}</value></data>
-  <data name="signalPath.volumeSteps" xml:space="preserve"><value>step {0} of {1}–{2}</value></data>
   <data name="source.address" xml:space="preserve"><value>Address</value></data>
   <data name="source.anyCertificate" xml:space="preserve"><value>Accept self-signed certificates</value></data>
   <data name="source.luxdsp" xml:space="preserve"><value>LuxDSP</value></data>

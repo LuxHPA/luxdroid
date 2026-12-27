@@ -93,9 +93,9 @@ public sealed class PhoneStatus
     #region Public methods
 
     /// <summary>
-    /// How the phone plays now: the access, the format granted, as «requested X → granted Y» when it is not the one
+    /// How the phone plays now: the access, the format granted, as «Requested X → granted Y» when it is not the one
     /// asked, and the volume: on a driver of Android the music volume of Android as the volume bar shows it, with
-    /// «muted» while the app muted it, otherwise fixed, hardware or software; null while no output is open
+    /// «Muted» while the app muted it, otherwise fixed, hardware or software; null while no output is open
     /// </summary>
     /// <param name="volume">The volume of the phone</param>
     /// <returns>The line of the step of the phone</returns>
