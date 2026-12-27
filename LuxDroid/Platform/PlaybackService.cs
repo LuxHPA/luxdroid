@@ -303,6 +303,7 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
     {
         PackageManager packages;
         Intent? launch;
+        Bundle slots = new Bundle();
         AudioManager audio;
         NotificationManager notifications;
 
@@ -335,6 +336,10 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
             new NotificationChannel(PlaybackNotification.CHANNEL_ID, this.GetString(Resource.String.luxdroid_playback_channel), NotificationImportance.Low));
         this._session = new MediaSession(this, SESSION_TAG);
         this._session.SetCallback(new Commands(this), this._main);
+        // Android Auto gives the place of previous and next to a custom action while the player does not take them
+        slots.PutBoolean(MediaConstants.SessionExtrasKeySlotReservationSkipToPrev, true);
+        slots.PutBoolean(MediaConstants.SessionExtrasKeySlotReservationSkipToNext, true);
+        this._session.SetExtras(slots);
         // Android Auto takes the bare token of the media session of the framework, whose controllers read the state
         // and the metadata the session publishes
         this.SessionToken = MediaSessionCompat.Token.FromToken(this._session.SessionToken)!;
