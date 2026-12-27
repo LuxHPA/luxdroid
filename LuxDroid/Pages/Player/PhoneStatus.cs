@@ -173,19 +173,7 @@ public sealed class PhoneStatus
     /// </summary>
     public string State => this._server.Remote
         ? this._formats.PlayStateLabel(this._server.Current?.Player.State)
-        : this._host.State.State switch
-        {
-            PlayerState.NoSource => this._texts["status.noSource"],
-            PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
-            PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
-            PlayerState.WaitingForLocalNetwork => this._texts["status.waitingLocalNetwork"],
-            PlayerState.Starting => this._texts["status.starting"],
-            PlayerState.Stopped => this._texts["status.stopped"],
-            PlayerState.NotReaching => this._texts["server.unreachable"],
-            PlayerState.Playing => this._texts["status.playing"],
-            PlayerState.Paused => this._texts["status.paused"],
-            _ => this._texts["status.idle"],
-        };
+        : this._texts.State(this._host.State.State);
 
     /// <summary>
     /// The colour of the dot of <see cref="State"/>

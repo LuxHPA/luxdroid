@@ -77,7 +77,7 @@ public sealed class CatalogPages
     /// <returns>A task that completes once the page opened</returns>
     public Task OpenServicesAsync()
     {
-        return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts["player.roots.services"], async (offset, count, _, token) =>
+        return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts[LibraryLayout.TextKey(LibrarySection.Services)], async (offset, count, _, token) =>
         {
             Page<Service> page = await this._client.BrowseAsync(this._commands.PlayerId, "services", null, offset, count, ApiJsonContext.Tolerant.PageService, token);
             List<MediaItem> rows = new List<MediaItem>(page.Items.Count);

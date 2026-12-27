@@ -101,7 +101,7 @@ public sealed class LetterIndexView : NativeView
         this._list = list;
         this.HorizontalOptions = LayoutOptions.End;
         // The column ends above the fade over the bottom of the list, where its last letters would fade
-        this.Margin = new Thickness(0, 0, 0, PageContent.BOTTOM_FADE);
+        this.Margin = new Thickness(0, 0, 0, LuxSizes.ScrollFade);
         this.WidthRequest = LuxTiles.LetterBubble + TileView.Reach + BUBBLE_GAP + STRIP_WIDTH;
         this.Shown = false;
     }

@@ -92,6 +92,30 @@ public sealed class LibraryPages
     #region Public methods
 
     /// <summary>
+    /// The icon of a root of the music or of a list of the library
+    /// </summary>
+    /// <param name="section">The root or the list</param>
+    /// <returns>The icon</returns>
+    public static LuxIcon Icon(LibrarySection section)
+    {
+        return section switch
+        {
+            LibrarySection.Library => LuxIcons.Library,
+            LibrarySection.Favorites => LuxIcons.Favorite,
+            LibrarySection.RecentlyAdded => LuxIcons.RecentlyAdded,
+            LibrarySection.RecentlyPlayed => LuxIcons.RecentlyPlayed,
+            LibrarySection.Services => LuxIcons.Services,
+            LibrarySection.Radio => LuxIcons.Radio,
+            LibrarySection.Artists => LuxIcons.Artist,
+            LibrarySection.Albums => LuxIcons.Album,
+            LibrarySection.Tracks => LuxIcons.TrackPlaceholder,
+            LibrarySection.Genres => LuxIcons.Genre,
+            LibrarySection.Playlists => LuxIcons.Playlist,
+            _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
+        };
+    }
+
+    /// <summary>
     /// The first page of Library: its roots, read again when the music server changes; while LuxDSP is out of reach,
     /// the player of the phone
     /// </summary>
@@ -146,18 +170,12 @@ public sealed class LibraryPages
     /// <returns>The shelf</returns>
     private Shelf Shelf(LibrarySection section)
     {
-        if (section == LibrarySection.Playlists)
-            return new Shelf(
-                this._texts[LibraryLayout.TextKey(section)],
-                async token => (await this._client.LibraryAsync("playlists", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PagePlaylist, token)).Items
-                    .Select(this._navigator.Row).ToList(),
-                () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenLibraryListAsync(section, "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)));
-
         return new Shelf(
             this._texts[LibraryLayout.TextKey(section)],
-            async token => (await this._client.CollectionAsync(section, this._server.MusicServerPlayerId, 0, LibraryLayout.SHELF_SIZE, token)).Items
-                .Select(this._navigator.Row).ToList(),
-            () => TabsPage.Shown.OpenInLibraryAsync(() => this.OpenAlbumsAsync(section)));
+            token => this._client.HomeShelfAsync(section, this._server.MusicServerPlayerId, this._navigator.Row, this._navigator.Row, token),
+            () => TabsPage.Shown.OpenInLibraryAsync(() => section == LibrarySection.Playlists
+                ? this.OpenLibraryListAsync(section, "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)
+                : this.OpenAlbumsAsync(section)));
     }
 
     /// <summary>
@@ -169,17 +187,17 @@ public sealed class LibraryPages
     {
         return section switch
         {
-            LibrarySection.Library => this.Root(section, LuxIcons.Library, this.OpenLibraryAsync),
-            LibrarySection.Favorites => this.Root(section, LuxIcons.Favorite, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.FAVORITES)),
-            LibrarySection.RecentlyAdded => this.Root(section, LuxIcons.RecentlyAdded, () => this.OpenAlbumsAsync(section)),
-            LibrarySection.RecentlyPlayed => this.Root(section, LuxIcons.RecentlyPlayed, () => this.OpenAlbumsAsync(section)),
-            LibrarySection.Services => this.Root(section, LuxIcons.Services, this._catalogs.OpenServicesAsync),
-            LibrarySection.Radio => this.Root(section, LuxIcons.Radio, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.RADIO)),
-            LibrarySection.Artists => this.Root(section, LuxIcons.Artist, () => this.OpenLibraryListAsync(section, "artists", ApiJsonContext.Tolerant.PageArtist, this._navigator.Row)),
-            LibrarySection.Albums => this.Root(section, LuxIcons.Album, () => this.OpenLibraryListAsync(section, "albums", ApiJsonContext.Tolerant.PageAlbum, this._navigator.Row)),
-            LibrarySection.Tracks => this.Root(section, LuxIcons.TrackPlaceholder, () => this.OpenLibraryListAsync(section, "tracks", ApiJsonContext.Tolerant.PageTrack, track => this._navigator.Row(track))),
-            LibrarySection.Genres => this.Root(section, LuxIcons.Genre, () => this.OpenLibraryListAsync(section, "genres", ApiJsonContext.Tolerant.PageGenre, this._navigator.Row)),
-            LibrarySection.Playlists => this.Root(section, LuxIcons.Playlist, () => this.OpenLibraryListAsync(section, "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)),
+            LibrarySection.Library => this.Root(section, this.OpenLibraryAsync),
+            LibrarySection.Favorites => this.Root(section, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.FAVORITES)),
+            LibrarySection.RecentlyAdded => this.Root(section, () => this.OpenAlbumsAsync(section)),
+            LibrarySection.RecentlyPlayed => this.Root(section, () => this.OpenAlbumsAsync(section)),
+            LibrarySection.Services => this.Root(section, this._catalogs.OpenServicesAsync),
+            LibrarySection.Radio => this.Root(section, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.RADIO)),
+            LibrarySection.Artists => this.Root(section, () => this.OpenLibraryListAsync(section, "artists", ApiJsonContext.Tolerant.PageArtist, this._navigator.Row)),
+            LibrarySection.Albums => this.Root(section, () => this.OpenLibraryListAsync(section, "albums", ApiJsonContext.Tolerant.PageAlbum, this._navigator.Row)),
+            LibrarySection.Tracks => this.Root(section, () => this.OpenLibraryListAsync(section, "tracks", ApiJsonContext.Tolerant.PageTrack, track => this._navigator.Row(track))),
+            LibrarySection.Genres => this.Root(section, () => this.OpenLibraryListAsync(section, "genres", ApiJsonContext.Tolerant.PageGenre, this._navigator.Row)),
+            LibrarySection.Playlists => this.Root(section, () => this.OpenLibraryListAsync(section, "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)),
             _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
         };
     }
@@ -188,12 +206,11 @@ public sealed class LibraryPages
     /// The row of a root or of a fixed list, which opens it; a failure comes as a Snackbar
     /// </summary>
     /// <param name="section">What the row opens, with its name</param>
-    /// <param name="icon">The icon</param>
     /// <param name="open">Opens the page</param>
     /// <returns>The row</returns>
-    private MediaItem Root(LibrarySection section, LuxIcon icon, Func<Task> open)
+    private MediaItem Root(LibrarySection section, Func<Task> open)
     {
-        return new MediaItem(this._texts[LibraryLayout.TextKey(section)]) { Icon = icon, Opens = true, Open = () => this._commands.RunAsync("player.browseFailed", open) };
+        return new MediaItem(this._texts[LibraryLayout.TextKey(section)]) { Icon = Icon(section), Opens = true, Open = () => this._commands.RunAsync("player.browseFailed", open) };
     }
 
     /// <summary>

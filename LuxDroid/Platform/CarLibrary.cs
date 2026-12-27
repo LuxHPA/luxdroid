@@ -116,8 +116,8 @@ public sealed class CarLibrary
                     items.Add(tab switch
                     {
                         CarNode.Home => this.Node(new CarMediaId(tab), this._texts["tabs.home"], LuxIcons.Home, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
-                        CarNode.Library => this.Node(new CarMediaId(tab), this._texts["player.roots.library"], LuxIcons.Library),
-                        CarNode.Favorites => this.Node(new CarMediaId(tab), this._texts["player.roots.favorites"], LuxIcons.Favorite),
+                        CarNode.Library => this.Node(tab, LibrarySection.Library),
+                        CarNode.Favorites => this.Node(tab, LibrarySection.Favorites),
                         _ => this.Node(new CarMediaId(tab), this._texts["car.servicesAndRadio"], LuxIcons.Services),
                     });
                 }
@@ -127,11 +127,11 @@ public sealed class CarLibrary
                 {
                     items.Add(list switch
                     {
-                        LibrarySection.Artists => this.Node(new CarMediaId(CarNode.Artists), this._texts["player.library.artists"], LuxIcons.Artist),
-                        LibrarySection.Albums => this.Node(new CarMediaId(CarNode.Albums), this._texts["player.library.albums"], LuxIcons.Album, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
-                        LibrarySection.Tracks => this.Node(new CarMediaId(CarNode.Tracks), this._texts["player.library.tracks"], LuxIcons.TrackPlaceholder),
-                        LibrarySection.Genres => this.Node(new CarMediaId(CarNode.Genres), this._texts["player.library.genres"], LuxIcons.Genre),
-                        _ => this.Node(new CarMediaId(CarNode.Playlists), this._texts["player.library.playlists"], LuxIcons.Playlist, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        LibrarySection.Artists => this.Node(CarNode.Artists, list),
+                        LibrarySection.Albums => this.Node(CarNode.Albums, list, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
+                        LibrarySection.Tracks => this.Node(CarNode.Tracks, list),
+                        LibrarySection.Genres => this.Node(CarNode.Genres, list),
+                        _ => this.Node(CarNode.Playlists, list, MediaConstants.DescriptionExtrasValueContentStyleGridItem),
                     });
                 }
                 break;
@@ -175,12 +175,12 @@ public sealed class CarLibrary
                 }
                 break;
             case CarNode.Home:
-                string added = this._texts["player.roots.recently_added"];
-                string played = this._texts["player.roots.recently_played"];
-                items.AddRange((await this._client.LibraryAsync("recently-played", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items
-                    .Select(album => this.Item(album, played)));
-                items.AddRange((await this._client.LibraryAsync("new-music", null, 0, LibraryLayout.SHELF_SIZE, ApiJsonContext.Tolerant.PageAlbum, cancellationToken)).Items
-                    .Select(album => this.Item(album, added)));
+                foreach (LibrarySection shelf in new LibrarySection[] { LibrarySection.RecentlyPlayed, LibrarySection.RecentlyAdded })
+                {
+                    string group = this._texts[LibraryLayout.TextKey(shelf)];
+                    items.AddRange((await this._client.CollectionAsync(shelf, playerId, 0, LibraryLayout.SHELF_SIZE, cancellationToken)).Items
+                        .Select(album => this.Item(album, group)));
+                }
                 break;
             case CarNode.ServicesAndRadio:
                 if (playerId is not null && info?.Services == true)
@@ -190,7 +190,7 @@ public sealed class CarLibrary
                         items.Add(this.Node(new CarMediaId(CarNode.Service, service.Ref), service.Name, LuxIcons.Services));
                 }
                 if (playerId is not null && info?.Radio == true)
-                    items.Add(this.Node(new CarMediaId(CarNode.Radio), this._texts["player.roots.radio"], LuxIcons.Radio));
+                    items.Add(this.Node(CarNode.Radio, LibrarySection.Radio));
                 break;
             case CarNode.Favorites:
             case CarNode.Service:
@@ -224,10 +224,10 @@ public sealed class CarLibrary
     public async Task<List<CarItem>> SearchAsync(string text, string? playerId, CancellationToken cancellationToken)
     {
         List<CarItem> items = new List<CarItem>();
-        string artistsGroup = this._texts["player.library.artists"];
-        string albumsGroup = this._texts["player.library.albums"];
-        string tracksGroup = this._texts["player.library.tracks"];
-        string playlistsGroup = this._texts["player.library.playlists"];
+        string artistsGroup = this._texts[LibraryLayout.TextKey(LibrarySection.Artists)];
+        string albumsGroup = this._texts[LibraryLayout.TextKey(LibrarySection.Albums)];
+        string tracksGroup = this._texts[LibraryLayout.TextKey(LibrarySection.Tracks)];
+        string playlistsGroup = this._texts[LibraryLayout.TextKey(LibrarySection.Playlists)];
         SearchMatches matches;
 
         if (playerId is null)
@@ -521,6 +521,19 @@ public sealed class CarLibrary
     {
         return Item(id, title, null, icon is null ? null : AndroidUri.Parse($"android.resource://{this._package}/drawable/{Icons.Name(icon)}"), CarItem.FlagBrowsable,
             childStyle: childStyle, style: style);
+    }
+
+    /// <summary>
+    /// A tab or a list that opens a section of the music, with the name and the icon of the section
+    /// </summary>
+    /// <param name="node">The tab or the list</param>
+    /// <param name="section">The section it opens</param>
+    /// <param name="childStyle">How the car shows its children, as <see cref="MediaConstants"/> names it; null for a
+    /// list</param>
+    /// <returns>The item</returns>
+    private CarItem Node(CarNode node, LibrarySection section, int? childStyle = null)
+    {
+        return this.Node(new CarMediaId(node), this._texts[LibraryLayout.TextKey(section)], LibraryPages.Icon(section), childStyle);
     }
 
     /// <summary>

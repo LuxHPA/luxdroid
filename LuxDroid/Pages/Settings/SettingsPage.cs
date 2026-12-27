@@ -245,19 +245,7 @@ public sealed class SettingsPage : AppPage
         string? zone;
         ListedOutput listed;
 
-        this._player.Value = state.State switch
-        {
-            PlayerState.NoSource => this._texts["status.noSource"],
-            PlayerState.WaitingForOutput => this._texts["status.waitingOutput"],
-            PlayerState.WaitingForAccess => this._texts["status.waitingAccess"],
-            PlayerState.WaitingForLocalNetwork => this._texts["status.waitingLocalNetwork"],
-            PlayerState.Starting => this._texts["status.starting"],
-            PlayerState.Stopped => this._texts["status.stopped"],
-            PlayerState.NotReaching => this._texts["server.unreachable"],
-            PlayerState.Playing => this._texts["status.playing"],
-            PlayerState.Paused => this._texts["status.paused"],
-            _ => this._texts["status.idle"],
-        };
+        this._player.Value = this._texts.State(state.State);
         this._player.Waiting = state.State is PlayerState.WaitingForOutput or PlayerState.WaitingForAccess or PlayerState.WaitingForLocalNetwork;
         this._running.IsVisible = state.Action != PlayerAction.RequestAccess;
         this._running.IsEnabled = state.Action == PlayerAction.Start || state.Action == PlayerAction.Stop;

@@ -566,7 +566,7 @@ public sealed class PlayerLayout : Grid
 
         // At home the title stands above the fade at the bottom of the page
         if (this._serverless)
-            this._face.Padding = new Thickness(0, 0, 0, PageContent.BOTTOM_FADE);
+            this._face.Padding = new Thickness(0, 0, 0, LuxSizes.ScrollFade);
         else if (edges is not null)
         {
             this._face.Padding = this._wide == true

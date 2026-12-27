@@ -110,7 +110,7 @@ public sealed class TileView : Android.Views.View
         : base(context)
     {
         this._shape = TileGeometry.For(side);
-        this._iconSide = side * TileGeometry.IconRatio;
+        this._iconSide = this._shape.IconSide;
         this._state = state;
         LuxPaint.Glowing(this);
     }
@@ -287,7 +287,7 @@ public sealed class TileView : Android.Views.View
             if (value == this._shape.Side)
                 return;
             this._shape = TileGeometry.For(value);
-            this._iconSide = value * TileGeometry.IconRatio;
+            this._iconSide = this._shape.IconSide;
             this.RequestLayout();
             this.Invalidate();
         }

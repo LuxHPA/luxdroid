@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxDroid.Core;
+using LuxDroid.Playback;
 using LuxDroid.Settings;
 using LuxHPA.Api.Presentation;
 using Microsoft.Extensions.Localization;
@@ -11,9 +12,9 @@ using System.Text.RegularExpressions;
 namespace LuxDroid.Localization;
 
 /// <summary>
-/// The outputs of the phone and their drivers named in the language of the app: the output library gives the kind of
-/// each device and each driver as a code, the names the devices report as they are, and the verification of a playback in
-/// English
+/// The outputs of the phone, their drivers and the state of its player named in the language of the app: the output
+/// library gives the kind of each device and each driver as a code, the names the devices report as they are, and the
+/// verification of a playback in English
 /// </summary>
 public static partial class OutputTexts
 {
@@ -82,6 +83,29 @@ public static partial class OutputTexts
     public static string ShortDriver(this IStringLocalizer<AppTexts> texts, AndroidDriverInfo driver)
     {
         return texts[$"output.shortDrivers.{driver.Id}"];
+    }
+
+    /// <summary>
+    /// The name of the state of the player of the phone
+    /// </summary>
+    /// <param name="texts">The texts of the app</param>
+    /// <param name="state">The state</param>
+    /// <returns>The name</returns>
+    public static string State(this IStringLocalizer<AppTexts> texts, PlayerState state)
+    {
+        return state switch
+        {
+            PlayerState.NoSource => texts["status.noSource"],
+            PlayerState.WaitingForOutput => texts["status.waitingOutput"],
+            PlayerState.WaitingForAccess => texts["status.waitingAccess"],
+            PlayerState.WaitingForLocalNetwork => texts["status.waitingLocalNetwork"],
+            PlayerState.Starting => texts["status.starting"],
+            PlayerState.Stopped => texts["status.stopped"],
+            PlayerState.NotReaching => texts["server.unreachable"],
+            PlayerState.Playing => texts["status.playing"],
+            PlayerState.Paused => texts["status.paused"],
+            _ => texts["status.idle"],
+        };
     }
 
     /// <summary>

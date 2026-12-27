@@ -118,10 +118,10 @@ public sealed class MusicNavigator
         SearchMatches matches = await this._client.SearchAsync(this._commands.PlayerId, text, cancellationToken);
         List<MediaItem> rows = new List<MediaItem>();
 
-        this.AddGroup(rows, "player.library.artists", matches.Artists.Select(this.Row));
-        this.AddGroup(rows, "player.library.albums", matches.Albums.Select(this.Row));
-        this.AddGroup(rows, "player.library.tracks", matches.Tracks.Select(track => this.Row(track)));
-        this.AddGroup(rows, "player.library.playlists", matches.Playlists.Select(this.Row));
+        this.AddGroup(rows, LibrarySection.Artists, matches.Artists.Select(this.Row));
+        this.AddGroup(rows, LibrarySection.Albums, matches.Albums.Select(this.Row));
+        this.AddGroup(rows, LibrarySection.Tracks, matches.Tracks.Select(track => this.Row(track)));
+        this.AddGroup(rows, LibrarySection.Playlists, matches.Playlists.Select(this.Row));
         return new MediaPage(rows, rows.Count);
     }
 
@@ -225,16 +225,16 @@ public sealed class MusicNavigator
     /// is left out
     /// </summary>
     /// <param name="rows">The rows of the search</param>
-    /// <param name="title">The key of the title of the group</param>
+    /// <param name="section">The list of the library the group is titled after</param>
     /// <param name="items">The rows of the group</param>
-    private void AddGroup(List<MediaItem> rows, string title, IEnumerable<MediaItem> items)
+    private void AddGroup(List<MediaItem> rows, LibrarySection section, IEnumerable<MediaItem> items)
     {
         List<MediaItem> group = items.ToList();
 
         if (group.Count == 0)
             return;
 
-        rows.Add(new MediaItem(this._texts[title]) { Heading = true });
+        rows.Add(new MediaItem(this._texts[LibraryLayout.TextKey(section)]) { Heading = true });
         rows.AddRange(group);
     }
 

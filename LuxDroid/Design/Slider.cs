@@ -128,15 +128,6 @@ public sealed class Slider : NativeView
     /// </summary>
     private sealed class SliderView : SeekBar
     {
-        #region Constants
-
-        /// <summary>
-        /// The side of the thumb
-        /// </summary>
-        private const double THUMB = 16;
-
-        #endregion
-
         #region Class fields
 
         /// <summary>
@@ -157,7 +148,7 @@ public sealed class Slider : NativeView
             : base(context)
         {
             Android.Graphics.Drawables.GradientDrawable thumb = new Android.Graphics.Drawables.GradientDrawable();
-            int side = context.Px(THUMB);
+            int side = context.Px(LuxSizes.SliderThumb);
 
             thumb.SetSize(side, side);
             thumb.SetColor(Android.Graphics.Color.Transparent);
@@ -188,7 +179,7 @@ public sealed class Slider : NativeView
             float thick = context.Px(LuxShape.StrokeLight);
             float middle = this.Height / 2f;
             float share = this.Max > 0 ? this.Progress / (float)this.Max : 0f;
-            float thumb = context.Px(THUMB);
+            float thumb = context.Px(LuxSizes.SliderThumb);
             float x = left + share * (right - left);
             float radius = context.Px(LuxShape.RadiusThumb);
 
