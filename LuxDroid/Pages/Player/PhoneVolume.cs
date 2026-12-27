@@ -10,8 +10,8 @@ using LuxDroid.Platform;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
 using AndroidSettings = Android.Provider.Settings;
 using ServerVolume = LuxHPA.Api.PlayerVolume;
 using Stream = Android.Media.Stream;
@@ -145,7 +145,7 @@ public sealed class PhoneVolume : IDisposable
     {
         if (this._positions is not null)
             return $"{value:0}/{this._positions}";
-        return (value?.ToString("0.0", CultureInfo.CurrentCulture) ?? CultureInfo.CurrentCulture.NumberFormat.NegativeInfinitySymbol) + " dB";
+        return Formats.VolumeLabel(value);
     }
 
     /// <summary>
