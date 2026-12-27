@@ -453,7 +453,6 @@ public sealed class LuxDroidHost
     public void PermissionsAnswered(string[] permissions, Permission[] results)
     {
         int index = Array.IndexOf(permissions, LOCAL_NETWORK);
-        PlayerSetup? setup;
 
         if (permissions.Length == 0 && this._localNetworkAsked)
         {
@@ -482,11 +481,9 @@ public sealed class LuxDroidHost
         this.LocalNetworkFixed = false;
         this._localNetworkWatch?.Stop();
         this.LocalNetworkGranted?.Invoke();
-        if (this._activity is null || this._player.Running || this.StoppedByUser)
-            return;
-        setup = PlayerSetup.Of(this._store, this.OutputList);
-        if (setup is not null)
-            this._runner.Start(setup);
+        // The start that waited for the permission may be queued already
+        if (this._activity is not null)
+            this.StartStopped();
     }
 
     /// <summary>
@@ -579,10 +576,7 @@ public sealed class LuxDroidHost
     /// </summary>
     public void SignedIn()
     {
-        PlayerSetup? setup = PlayerSetup.Of(this._store, this.OutputList);
-
-        if (setup is not null && !this._player.Running && this._runner.Pending == 0 && !this.StoppedByUser)
-            this._runner.Start(setup);
+        this.StartStopped();
     }
 
     /// <summary>
@@ -783,7 +777,6 @@ public sealed class LuxDroidHost
     private void FollowSavedOutput(bool waiting)
     {
         string? outputId = this._store.Output.OutputId;
-        PlayerSetup? setup;
 
         if (outputId is not null && !this.OutputList.Car && this.OutputList.OutputOf(outputId) is null)
         {
@@ -791,9 +784,18 @@ public sealed class LuxDroidHost
             if (this._player.Running || this._runner.Pending > 0)
                 this._runner.Stop();
         }
-        if (!waiting)
-            return;
-        setup = PlayerSetup.Of(this._store, this.OutputList);
+        if (waiting)
+            this.StartStopped();
+    }
+
+    /// <summary>
+    /// Starts the player with the saved settings when it does not run and no command is under way, unless the user
+    /// stopped it or its output is not there
+    /// </summary>
+    private void StartStopped()
+    {
+        PlayerSetup? setup = PlayerSetup.Of(this._store, this.OutputList);
+
         if (setup is not null && !this._player.Running && this._runner.Pending == 0 && !this.StoppedByUser)
             this._runner.Start(setup);
     }
