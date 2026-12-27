@@ -16,7 +16,7 @@ using Path = Android.Graphics.Path;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// What the wings of the player show: the state of the track with its chip, where it is and how long it lasts, whether
+/// What the wings of the player show: the state of the track with its tile, where it is and how long it lasts, whether
 /// it moves to another position, and its waveform once it has one
 /// </summary>
 /// <param name="State">The state of the track</param>
@@ -36,12 +36,12 @@ public sealed record WingsTrack(
     TrackEnvelope? Envelope = null);
 
 /// <summary>
-/// The wings of the player, the scrubber with the hero chip: two mirrored veils carried by ribbons that thin into the
-/// chip, with the waveform of the track inside, or the thread of the track with what played in <c>text.1</c> until a
+/// The wings of the player, the scrubber with the hero tile: two mirrored veils carried by ribbons that thin into the
+/// tile, with the waveform of the track inside, or the thread of the track with what played in <c>text.1</c> until a
 /// waveform exists; the cursor of the position is a line of <c>accent</c>. A tap or a horizontal drag on the veils moves
-/// the position. A track without a duration fills the veils, without cursor and without drag. The chip ends at the end
-/// of the content. Without a track the wings are at their lowest, faded, with an empty chip; with LuxDSP out of reach
-/// the chip is dashed. The view reaches the edge of the screen at its right, past the chip, for the glow of the chip;
+/// the position. A track without a duration fills the veils, without cursor and without drag. The tile ends at the end
+/// of the content. Without a track the wings are at their lowest, faded, with an empty tile; with LuxDSP out of reach
+/// the tile is dashed. The view reaches the edge of the screen at its right, past the tile, for the glow of the tile;
 /// it opens from the thread of the foot as the player opens.
 /// </summary>
 internal sealed class WingsView : ViewGroup
@@ -49,9 +49,9 @@ internal sealed class WingsView : ViewGroup
     #region Class fields
 
     /// <summary>
-    /// The chip, which plays and pauses
+    /// The tile, which plays and pauses
     /// </summary>
-    private readonly ChipView _chip;
+    private readonly TileView _tile;
 
     /// <summary>
     /// The seek bar of Android under the veils, which takes the taps, the drags, the keys and the accessibility of the
@@ -80,7 +80,7 @@ internal sealed class WingsView : ViewGroup
     private Paint _ribbonPaint = new Paint();
 
     /// <summary>
-    /// The shader of the veils, from the left to the chip
+    /// The shader of the veils, from the left to the tile
     /// </summary>
     private Shader? _veilShader;
 
@@ -122,7 +122,7 @@ internal sealed class WingsView : ViewGroup
     /// Creates the wings
     /// </summary>
     /// <param name="context">The context of Android</param>
-    /// <param name="toggle">Plays or pauses the track, at a tap on the chip</param>
+    /// <param name="toggle">Plays or pauses the track, at a tap on the tile</param>
     /// <param name="seeked">Moves the track to a position in seconds, where a tap or a drag ends</param>
     public WingsView(Context context, Action toggle, Action<double> seeked)
         : base(context)
@@ -159,9 +159,9 @@ internal sealed class WingsView : ViewGroup
         };
         this.AddView(this._scrubber);
 
-        this._chip = new ChipView(context, LuxChips.Hero, ChipState.Idle);
-        this._chip.Click += (_, _) => toggle();
-        this.AddView(this._chip);
+        this._tile = new TileView(context, LuxTiles.Hero, TileState.Idle);
+        this._tile.Click += (_, _) => toggle();
+        this.AddView(this._tile);
     }
 
     #endregion
@@ -178,9 +178,9 @@ internal sealed class WingsView : ViewGroup
         bool toggles = track.State is FootState.Playing or FootState.Paused;
 
         this._track = track;
-        this._chip.Play(track.State, track.Reconnecting, toggles);
-        this._chip.Clickable = toggles && track.Toggles;
-        this._chip.Alpha = toggles && !track.Toggles ? (float)DisabledFade.OPACITY : 1;
+        this._tile.Play(track.State, track.Reconnecting, toggles);
+        this._tile.Clickable = toggles && track.Toggles;
+        this._tile.Alpha = toggles && !track.Toggles ? (float)DisabledFade.OPACITY : 1;
         this._loading.Visibility = track.State == FootState.Loading ? ViewStates.Visible : ViewStates.Gone;
         this._scrubber.Enabled = timed && track.Seekable;
         this._scrubber.Visibility = timed ? ViewStates.Visible : ViewStates.Invisible;
@@ -207,12 +207,12 @@ internal sealed class WingsView : ViewGroup
         int height = bottom - top;
         int axis = height / 2;
         int mouth = context.Px(this.Mouth);
-        int chipBox = context.Px(LuxChips.Hero + 2 * ChipView.Reach(LuxChips.Hero));
-        int chipCentre = mouth + context.Px(LuxChips.Hero) / 2;
+        int tileBox = context.Px(LuxTiles.Hero + 2 * TileView.Reach);
+        int tileCentre = mouth + context.Px(LuxTiles.Hero) / 2;
         int loadingHeight;
 
-        this._chip.Measure(MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly));
-        this._chip.Layout(chipCentre - chipBox / 2, axis - chipBox / 2, chipCentre + chipBox / 2, axis + chipBox / 2);
+        this._tile.Measure(MeasureSpec.MakeMeasureSpec(tileBox, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(tileBox, MeasureSpecMode.Exactly));
+        this._tile.Layout(tileCentre - tileBox / 2, axis - tileBox / 2, tileCentre + tileBox / 2, axis + tileBox / 2);
 
         this._scrubber.SetPadding(context.Px(WingsGeometry.TrackStart), 0, context.Px(WingsGeometry.TrackEnd), 0);
         this._scrubber.Measure(MeasureSpec.MakeMeasureSpec(mouth, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(height, MeasureSpecMode.Exactly));
@@ -267,7 +267,7 @@ internal sealed class WingsView : ViewGroup
         }
         if (live && this._track.Envelope is { } envelope)
         {
-            WingsGeometry wings = new WingsGeometry(this._content, this.Height / density, LuxChips.Hero, 0);
+            WingsGeometry wings = new WingsGeometry(this._content, this.Height / density, LuxTiles.Hero, 0);
             float tallest = (float)(wings.TallestHalf * density);
             float gap = (float)(WingsGeometry.BarGap * density);
             Func<double, double> room = x => wings.TallestHalfAt(x / density) * density;
@@ -306,7 +306,7 @@ internal sealed class WingsView : ViewGroup
     private void Outline(Context context, double height)
     {
         float density = context.Density();
-        WingsGeometry wings = new WingsGeometry(this._content, height, LuxChips.Hero, 0);
+        WingsGeometry wings = new WingsGeometry(this._content, height, LuxTiles.Hero, 0);
         double axis = wings.Axis;
         double mouth = wings.Mouth;
         double funnel = wings.FunnelStart;
@@ -346,7 +346,7 @@ internal sealed class WingsView : ViewGroup
     #region Properties
 
     /// <summary>
-    /// The width of the content from the left of the view, in dp: the chip ends at its end
+    /// The width of the content from the left of the view, in dp: the tile ends at its end
     /// </summary>
     public double Content
     {
@@ -372,14 +372,14 @@ internal sealed class WingsView : ViewGroup
     }
 
     /// <summary>
-    /// The chip, which grows with the wings as they open
+    /// The tile, which grows with the wings as they open
     /// </summary>
-    public Android.Views.View Chip => this._chip;
+    public Android.Views.View Tile => this._tile;
 
     /// <summary>
-    /// Where the ribbons meet the chip, in dp from the left of the view
+    /// Where the ribbons meet the tile, in dp from the left of the view
     /// </summary>
-    private double Mouth => this._content - LuxChips.Hero;
+    private double Mouth => this._content - LuxTiles.Hero;
 
     #endregion
 }
@@ -438,7 +438,7 @@ public sealed class Wings : NativeView
     /// <summary>
     /// Creates the wings
     /// </summary>
-    /// <param name="toggle">Plays or pauses the track, at a tap on the chip</param>
+    /// <param name="toggle">Plays or pauses the track, at a tap on the tile</param>
     public Wings(Action toggle)
     {
         this._toggle = toggle;
@@ -513,7 +513,7 @@ public sealed class Wings : NativeView
 
     /// <summary>
     /// The room past the end of the content up to the edge of the screen, in dp, which the wings take for the glow of
-    /// the chip
+    /// the tile
     /// </summary>
     public double Reach
     {

@@ -13,7 +13,7 @@ namespace LuxDroid.Design;
 /// </summary>
 /// <param name="Cover">The cover of the track</param>
 /// <param name="Signal">The line of the signal path</param>
-/// <param name="Wings">The wings with the hero chip</param>
+/// <param name="Wings">The wings with the hero tile</param>
 /// <param name="Close">The button that closes the player, <c>chevron-down</c></param>
 /// <param name="Favorite">The heart</param>
 /// <param name="More">«…», which opens the action sheet of the track</param>
@@ -361,7 +361,7 @@ public sealed class PlayerLayout : Grid
 
     /// <summary>
     /// Opens the player from the foot: the wings rise closed from the axis of the foot and open over
-    /// <c>motion.confluence</c>, the chip grows from the side of the chip of the foot, the background and the rest fade
+    /// <c>motion.confluence</c>, the tile grows from the side of the tile of the foot, the background and the rest fade
     /// in over the pages under the window of the player
     /// </summary>
     /// <param name="page">The page of the player, whose window lets the pages under it show through</param>
@@ -557,7 +557,7 @@ public sealed class PlayerLayout : Grid
     }
 
     /// <summary>
-    /// Keeps the player clear of the bars of the system, with its margins, and lets the glow of the chip of the wings
+    /// Keeps the player clear of the bars of the system, with its margins, and lets the glow of the tile of the wings
     /// reach past the end of the content; beside the rest, the cover is as tall as the room
     /// </summary>
     private void Fit()
@@ -574,7 +574,7 @@ public sealed class PlayerLayout : Grid
                 : new Thickness(edges.Bars.Left + SIDE, edges.Bars.Top, edges.Bars.Right + SIDE, edges.Bars.Bottom + BOTTOM);
             this._parts.Wings?.Reach = edges.Bars.Right + SIDE;
             // Beside the cover the column scrolls: the scroll runs to the edge, so that it does not cut the glow of the
-            // chip, and the column keeps its margin inside it
+            // tile, and the column keeps its margin inside it
             this._scroll.Margin = new Thickness(0, 0, -(edges.Bars.Right + SIDE), 0);
             this._column.Padding = this._wide == true ? new Thickness(0, 0, edges.Bars.Right + SIDE, 0) : new Thickness(0);
         }
@@ -596,7 +596,7 @@ public sealed class PlayerLayout : Grid
         int[] at = new int[2];
         int[] rootAt = new int[2];
         LuxFrame frame = LuxFrame.For(WindowClasses.ForApp(root.Width / density, root.Height / density));
-        float footChip = (float)(frame.FootChip / LuxChips.Hero);
+        float footTile = (float)(frame.FootTile / LuxTiles.Hero);
         float drop;
         ValueAnimator rise = ValueAnimator.OfFloat(0, 1)!;
 
@@ -611,8 +611,8 @@ public sealed class PlayerLayout : Grid
 
             wings.TranslationY = drop * (1 - share);
             wings.Opening = share;
-            wings.Chip.ScaleX = footChip + (1 - footChip) * share;
-            wings.Chip.ScaleY = wings.Chip.ScaleX;
+            wings.Tile.ScaleX = footTile + (1 - footTile) * share;
+            wings.Tile.ScaleY = wings.Tile.ScaleX;
             this._backdrop.Opacity = share;
             foreach (VisualElement element in fading)
                 element.Opacity = share;

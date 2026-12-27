@@ -18,7 +18,7 @@ namespace LuxDroid.Design;
 /// <summary>
 /// A signal path as LuxDSP draws it: the state with its dot, the clipping after its warning, the route, then the stages
 /// down a rail, each a node with its title and fact and the live values at the end, apart with «·», a problem after its
-/// warning. Before the block of the engine the rail is the ribbon with nodes of 11 in <c>text.1</c>; the block is a chip
+/// warning. Before the block of the engine the rail is the ribbon with nodes of 11 in <c>text.1</c>; the block is a tile
 /// block, lit while its engine runs, with its stages on a hairline of <c>text.3</c> and nodes of 9 in <c>line</c>; after
 /// it the rail and the nodes of 11 are in <c>accent</c>. A tap on a stage with details opens them under it, on
 /// <c>surface.2</c>, and closes them. The views are built once and their texts change in place; they are built again
@@ -340,7 +340,7 @@ public sealed class SignalChain : NativeView
                 continue;
             }
 
-            ChipBlockView block = new ChipBlockView(context) { State = stage.Chips.Any(tag => tag.Pulse) ? ChipState.On : ChipState.Idle };
+            TileBlockView block = new TileBlockView(context) { State = stage.Chips.Any(tag => tag.Pulse) ? TileState.On : TileState.Idle };
             block.AddView(this.Stage(context, stage, null, false, false));
             for (int step = 0; step < stage.Steps.Count; step++)
                 block.AddView(this.Stage(context, stage.Steps[step], RailTone.Inside, step == 0, step == stage.Steps.Count - 1));
@@ -594,40 +594,37 @@ public sealed class SignalChain : NativeView
     }
 
     /// <summary>
-    /// The block of the engine: a box of radius 20 outlined in its colour on <c>surface.bg</c>, glowing when lit, with
-    /// its pins spread evenly along its top and its bottom
+    /// The block of the engine: a box of radius 20 outlined in its colour on <c>surface.bg</c>, glowing when lit
     /// </summary>
-    private sealed class ChipBlockView : LinearLayout
+    private sealed class TileBlockView : LinearLayout
     {
         /// <summary>
-        /// The paint of the box and of the pins
+        /// The paint of the box
         /// </summary>
         private readonly Paint _paint = new Paint(PaintFlags.AntiAlias);
 
         /// <summary>
         /// The state of the block
         /// </summary>
-        private ChipState _state = ChipState.On;
+        private TileState _state = TileState.On;
 
         /// <summary>
         /// Creates the block
         /// </summary>
         /// <param name="context">The context of Android</param>
-        public ChipBlockView(Context context)
+        public TileBlockView(Context context)
             : base(context)
         {
-            int pins = context.Px(LuxShape.ChipBlock.PinLength + LuxShape.ChipBlock.PinOffset);
-
             this.Orientation = Orientation.Vertical;
             this.SetWillNotDraw(false);
-            this.SetPadding(context.Px(LuxSpace.Space8), pins + context.Px(LuxSpace.Space8), context.Px(LuxSpace.Space16), pins + context.Px(LuxSpace.Space8));
+            this.SetPadding(context.Px(LuxSpace.Space8), context.Px(LuxSpace.Space8), context.Px(LuxSpace.Space16), context.Px(LuxSpace.Space8));
             LuxPaint.Glowing(this);
         }
 
         /// <summary>
         /// The state of the block: lit or idle
         /// </summary>
-        public ChipState State
+        public TileState State
         {
             set
             {
@@ -641,41 +638,25 @@ public sealed class SignalChain : NativeView
         {
             Context context = this.Context!;
             float stroke = context.Px(LuxShape.StrokeControl);
-            float pinRoom = context.Px(LuxShape.ChipBlock.PinLength + LuxShape.ChipBlock.PinOffset);
-            float radius = context.Px(LuxShape.ChipBlock.Radius);
-            float top = pinRoom;
-            float bottom = this.Height - pinRoom;
-            float inset = context.Px(LuxShape.ChipBlock.PinInset);
-            float pinWidth = context.Px(LuxShape.ChipBlock.PinWidth);
-            float pinLength = context.Px(LuxShape.ChipBlock.PinLength);
-            float pinOffset = context.Px(LuxShape.ChipBlock.PinOffset);
-            float span = this.Width - 2 * inset;
-            int count = Math.Max(1, (int)Math.Round(span / context.Px(LuxShape.ChipBlock.PinPitch)));
-            ThemeColor color = this._state == ChipState.On ? Palette.Accent : Palette.Text1;
+            float radius = context.Px(LuxShape.RadiusBlock);
+            ThemeColor color = this._state == TileState.On ? Palette.Accent : Palette.Text1;
 
             base.OnDraw(canvas);
             this._paint.SetStyle(Paint.Style.Fill);
             this._paint.Color = Natives.Native(Palette.SurfaceBg);
-            canvas.DrawRoundRect(0, top, this.Width, bottom, radius, radius, this._paint);
+            canvas.DrawRoundRect(0, 0, this.Width, this.Height, radius, radius, this._paint);
 
             this._paint.Color = Natives.Native(color);
-            for (int index = 0; index < count; index++)
-            {
-                float x = inset + (index + 0.5f) * span / count - pinWidth / 2f;
-                canvas.DrawRoundRect(x, top - pinOffset - pinLength, x + pinWidth, top - pinOffset, pinWidth / 2f, pinWidth / 2f, this._paint);
-                canvas.DrawRoundRect(x, bottom + pinOffset, x + pinWidth, bottom + pinOffset + pinLength, pinWidth / 2f, pinWidth / 2f, this._paint);
-            }
-
             this._paint.SetStyle(Paint.Style.Stroke);
             this._paint.StrokeWidth = stroke;
-            if (this._state == ChipState.On)
+            if (this._state == TileState.On)
             {
                 LuxPaint.DrawGlowing(context, this._paint, paint => canvas.DrawRoundRect(
-                    stroke / 2f, top + stroke / 2f, this.Width - stroke / 2f, bottom - stroke / 2f, radius, radius, paint));
+                    stroke / 2f, stroke / 2f, this.Width - stroke / 2f, this.Height - stroke / 2f, radius, radius, paint));
             }
             else
             {
-                canvas.DrawRoundRect(stroke / 2f, top + stroke / 2f, this.Width - stroke / 2f, bottom - stroke / 2f, radius, radius, this._paint);
+                canvas.DrawRoundRect(stroke / 2f, stroke / 2f, this.Width - stroke / 2f, this.Height - stroke / 2f, radius, radius, this._paint);
             }
         }
     }

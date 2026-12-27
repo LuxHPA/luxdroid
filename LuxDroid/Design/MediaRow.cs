@@ -19,7 +19,7 @@ namespace LuxDroid.Design;
 /// one control: «…» for a row with actions, the bin before it in an editable list, or the arrow of a row that opens a
 /// page without actions. The icon of the last control lines up with the end of the content. A track row is 50 dp tall: the number in <c>type.mono</c> in a column of 20 dp aligned to the
 /// right, the title in <c>type.body</c>, then the same end. The row that plays has its title heavier and a thread of
-/// light under it, from the text to the end; a track row shows the mark chip in place of its number. A row already
+/// light under it, from the text to the end; a track row shows the mark tile in place of its number. A row already
 /// played has its title in <c>type.body</c> and <c>text.2</c>. Given the time played, the row that plays shows it
 /// before its duration, as «1:42 / 3:47», in <c>text.1</c> on a track row, moving on while the window of the row shows.
 /// The chosen row of a master, whose page stands in the detail, has the thread of light alone. A heading shows only
@@ -93,7 +93,7 @@ public sealed class MediaRowView : FrameLayout
     /// <summary>
     /// The mark of the track row that plays
     /// </summary>
-    private readonly ChipView _mark;
+    private readonly TileView _mark;
 
     /// <summary>
     /// The title
@@ -196,7 +196,7 @@ public sealed class MediaRowView : FrameLayout
         LinearLayout texts = new LinearLayout(context) { Orientation = Orientation.Vertical };
         IStringLocalizer<AppTexts> names = IPlatformApplication.Current!.Services.GetRequiredService<IStringLocalizer<AppTexts>>();
         int gap = context.Px(GAP);
-        double markReach = ChipView.Reach(LuxChips.Mark);
+        double markReach = TileView.Reach;
 
         this.SetWillNotDraw(false);
         LuxPaint.Glowing(this);
@@ -223,8 +223,8 @@ public sealed class MediaRowView : FrameLayout
         this._number.Gravity = GravityFlags.End | GravityFlags.CenterVertical;
         this._number.SetTextColor(Natives.Native(Palette.Text2));
         this._lead.AddView(this._number, new LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.CenterVertical));
-        // The mark keeps the room of its pins and glow around its body, which overflows the column
-        this._mark = new ChipView(context, LuxChips.Mark, ChipState.On) { Visibility = ViewStates.Gone };
+        // The mark keeps the room of its glow around its body, which overflows the column
+        this._mark = new TileView(context, LuxTiles.Mark, TileState.On) { Visibility = ViewStates.Gone };
         this._lead.AddView(this._mark, new LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent, GravityFlags.Center)
         {
             LeftMargin = -context.Px(markReach),

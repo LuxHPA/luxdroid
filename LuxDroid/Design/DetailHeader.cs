@@ -23,7 +23,7 @@ public sealed record DetailFacts(IReadOnlyList<string> Facts, string? Format);
 /// The heading of a detail, as an album, an artist, a genre or a playlist: the cover at the left, 148 dp on the phone
 /// and 220 on the tablet, with the data of the item in a column beside it, on its base line, in <c>type.label</c> and
 /// the format in <c>type.mono</c> <c>accent</c>; the tapered title in <c>type.display-md</c>, the subtitle in
-/// <c>type.secondary</c>, then the row of the actions: the action chip that plays with its text, and «…» at the end.
+/// <c>type.secondary</c>, then the row of the actions: the action tile that plays with its text, and «…» at the end.
 /// Under it, the state of the reading of the list. In the detail pane of a <see cref="PaneHost"/> the cover is 176,
 /// and the title, the subtitle and the data in one <c>type.label</c> line apart with « · » stand beside it, on its
 /// base line. A new item replaces what it shows in place, so the page keeps its layout.
@@ -256,14 +256,14 @@ public sealed class DetailHeaderView : VerticalStackLayout
     #region Nested classes
 
     /// <summary>
-    /// The row of the actions: the action chip with its text, which play the item, and «…» at the end
+    /// The row of the actions: the action tile with its text, which play the item, and «…» at the end
     /// </summary>
     private sealed class ActionRow : NativeView
     {
         #region Constants
 
         /// <summary>
-        /// The room between the body of the chip and its text
+        /// The room between the body of the tile and its text
         /// </summary>
         private const double TEXT_GAP = 26;
 
@@ -334,8 +334,8 @@ public sealed class DetailHeaderView : VerticalStackLayout
         {
             Context android = context.Context!;
             WideLayout row = new WideLayout(android);
-            double reach = ChipView.Reach(LuxChips.Action);
-            ChipView chip = new ChipView(android, LuxChips.Action, ChipState.On) { Icon = LuxIcons.Play, DuplicateParentStateEnabled = true };
+            double reach = TileView.Reach;
+            TileView tile = new TileView(android, LuxTiles.Action, TileState.On) { Icon = LuxIcons.Play, DuplicateParentStateEnabled = true };
 
             row.SetClipChildren(false);
             row.SetClipToPadding(false);
@@ -344,7 +344,7 @@ public sealed class DetailHeaderView : VerticalStackLayout
             this._playView.SetGravity(GravityFlags.CenterVertical);
             this._playView.SetClipChildren(false);
             this._playView.Click += (_, _) => this._play?.Invoke();
-            this._playView.AddView(chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
+            this._playView.AddView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent)
             {
                 LeftMargin = -android.Px(reach),
                 TopMargin = -android.Px(reach),

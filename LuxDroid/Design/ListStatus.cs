@@ -11,9 +11,9 @@ namespace LuxDroid.Design;
 
 /// <summary>
 /// The state of a list or of a page while it has nothing to show. Loading: the loading thread across the top. Empty:
-/// the empty state, a thread of <c>line</c> that reaches an idle chip outlined in <c>text.2</c> from which no light
+/// the empty state, a thread of <c>line</c> that reaches an idle tile outlined in <c>text.2</c> from which no light
 /// leaves, and the tapered title under it.
-/// Failed: the same with a dead chip, the message, the cause when there is one, and «Riprova»; a failure the user
+/// Failed: the same with a dead tile, the message, the cause when there is one, and «Riprova»; a failure the user
 /// resolves outside the app tells it in <c>type.body</c>, without a button. The empty state stands at the left, a little
 /// above the middle of the height it is given.
 /// </summary>
@@ -22,12 +22,12 @@ public sealed class ListStatus : NativeView
     #region Constants
 
     /// <summary>
-    /// The length of the thread that reaches the chip
+    /// The length of the thread that reaches the tile
     /// </summary>
     private const double THREAD_LENGTH = 150;
 
     /// <summary>
-    /// The distance from the body of the chip to the text
+    /// The distance from the body of the tile to the text
     /// </summary>
     private const double TITLE_GAP = 32;
 
@@ -76,9 +76,9 @@ public sealed class ListStatus : NativeView
     private LinearLayout? _empty;
 
     /// <summary>
-    /// The chip of the empty state, once built
+    /// The tile of the empty state, once built
     /// </summary>
-    private ChipView? _chip;
+    private TileView? _tile;
 
     /// <summary>
     /// The title of the empty state, or the message of a failure resolved outside the app, once built
@@ -124,7 +124,7 @@ public sealed class ListStatus : NativeView
     }
 
     /// <summary>
-    /// Creates the empty state without text: the thread and the idle chip alone, as the detail pane with nothing
+    /// Creates the empty state without text: the thread and the idle tile alone, as the detail pane with nothing
     /// chosen
     /// </summary>
     public ListStatus()
@@ -145,7 +145,7 @@ public sealed class ListStatus : NativeView
         WideLayout empty = new WideLayout(android, Orientation.Vertical);
         LinearLayout mark = new LinearLayout(android) { Orientation = Orientation.Horizontal };
         Android.Views.View line = new Android.Views.View(android);
-        double reach = ChipView.Reach(LuxChips.State);
+        double reach = TileView.Reach;
 
         this._thread = new LoadingThreadView(android, Palette.Accent, Palette.Rule, glow: true);
         status.AddView(this._thread, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent, GravityFlags.Top));
@@ -153,8 +153,8 @@ public sealed class ListStatus : NativeView
         mark.SetGravity(GravityFlags.CenterVertical);
         line.SetBackgroundColor(Natives.Native(Palette.Line));
         mark.AddView(line, new LinearLayout.LayoutParams(android.Px(THREAD_LENGTH), android.Px(LuxShape.StrokeHair)));
-        this._chip = new ChipView(android, LuxChips.State, ChipState.Idle) { Outline = Palette.Text2 };
-        mark.AddView(this._chip, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = android.Px(LuxSpace.Space4 - reach) });
+        this._tile = new TileView(android, LuxTiles.State, TileState.Idle) { Outline = Palette.Text2 };
+        mark.AddView(this._tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { MarginStart = android.Px(LuxSpace.Space4 - reach) });
         empty.AddView(mark);
 
         if (this._retry is null)
@@ -205,7 +205,7 @@ public sealed class ListStatus : NativeView
 
         this._thread!.Visibility = this._loading ? ViewStates.Visible : ViewStates.Gone;
         this._empty.Visibility = this._message is null ? ViewStates.Gone : ViewStates.Visible;
-        this._chip!.State = this._failed ? ChipState.Dead : ChipState.Idle;
+        this._tile!.State = this._failed ? TileState.Dead : TileState.Idle;
         if (this._title is TaperTitleView title)
             title.Title = this._message ?? string.Empty;
         else

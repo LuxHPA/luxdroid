@@ -13,7 +13,7 @@ namespace LuxDroid.Pages.Player;
 /// What the foot of the frame plays: the track of the player of the phone on the music server, with its title, artist
 /// and position, the state of LuxDSP while it is opening again or out of reach, and no track without one, playing or
 /// loaded. The position moves on while the app is visible. A tap or a drag up on the track opens the player, a tap on
-/// the chip plays or pauses, with the failure of the command as a Snackbar.
+/// the tile plays or pauses, with the failure of the command as a Snackbar.
 /// </summary>
 public sealed class FootPlayer
 {

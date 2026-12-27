@@ -13,12 +13,12 @@ using Region = Android.Graphics.Region;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// The foot of the L frame, the mini player: where the stem thins into the thread, the thread runs to the chip with
+/// The foot of the L frame, the mini player: where the stem thins into the thread, the thread runs to the tile with
 /// the progress of the track (played in <c>text.1</c>, to play in <c>line</c>), or the waveform of the track once it
-/// has one; above it the title and the artist; at its end the chip, with play or pause, at the end of the content.
-/// Without a track the thread is a thin line to an empty chip in
-/// <c>line</c>; with LuxDSP out of reach the chip is dashed in <c>error</c> and the thread shows no progress. A tap or
-/// a drag up on the track opens the player, a tap on the chip plays or pauses. It lies over the bottom of the window,
+/// has one; above it the title and the artist; at its end the tile, with play or pause, at the end of the content.
+/// Without a track the thread is a thin line to an empty tile in
+/// <c>line</c>; with LuxDSP out of reach the tile is dashed in <c>error</c> and the thread shows no progress. A tap or
+/// a drag up on the track opens the player, a tap on the tile plays or pauses. It lies over the bottom of the window,
 /// from above the title down to the bottom edge.
 /// </summary>
 internal sealed class FootView : ViewGroup
@@ -41,12 +41,12 @@ internal sealed class FootView : ViewGroup
     private const double TEXT_INSET = 6;
 
     /// <summary>
-    /// The distance of the end of the thread from the chip
+    /// The distance of the end of the thread from the tile
     /// </summary>
     private const double THREAD_GAP = 6;
 
     /// <summary>
-    /// The distance of the end of the title and of the waveform from the chip
+    /// The distance of the end of the title and of the waveform from the tile
     /// </summary>
     private const double TEXT_GAP = 12;
 
@@ -76,7 +76,7 @@ internal sealed class FootView : ViewGroup
     private const double SWIPE = 100;
 
     /// <summary>
-    /// The tallest half of a bar of the waveform, as a share of the side of the chip
+    /// The tallest half of a bar of the waveform, as a share of the side of the tile
     /// </summary>
     private const double BAR_RATIO = 0.22;
 
@@ -110,9 +110,9 @@ internal sealed class FootView : ViewGroup
     private readonly Android.Views.View _track;
 
     /// <summary>
-    /// The chip
+    /// The tile
     /// </summary>
-    private readonly ChipView _chip;
+    private readonly TileView _tile;
 
     /// <summary>
     /// The paint of the thread and of the waveform
@@ -190,9 +190,9 @@ internal sealed class FootView : ViewGroup
         this._track.Touch += this.FollowTouch;
         this.AddView(this._track);
 
-        this._chip = new ChipView(context, this._measures.FootChip, ChipState.Idle) { Clickable = true, Focusable = true };
-        this._chip.Click += (_, _) => this._frame.ToggleFoot();
-        this.AddView(this._chip);
+        this._tile = new TileView(context, this._measures.FootTile, TileState.Idle) { Clickable = true, Focusable = true };
+        this._tile.Click += (_, _) => this._frame.ToggleFoot();
+        this.AddView(this._tile);
     }
 
     #endregion
@@ -214,7 +214,7 @@ internal sealed class FootView : ViewGroup
         this._left = left;
         this._start = start;
         this._right = right;
-        this._chip.Side = measures.FootChip;
+        this._tile.Side = measures.FootTile;
     }
 
     /// <summary>
@@ -237,7 +237,7 @@ internal sealed class FootView : ViewGroup
         this._track.Visibility = track ? ViewStates.Visible : ViewStates.Gone;
         this._track.ContentDescription = track ? $"{shown.Title}, {shown.Artist}" : null;
 
-        this._chip.Play(shown.State, shown.Reconnecting, playable);
+        this._tile.Play(shown.State, shown.Reconnecting, playable);
         this.Invalidate();
     }
 
@@ -270,18 +270,18 @@ internal sealed class FootView : ViewGroup
         Context context = this.Context!;
         int width = right - left;
         int axis = context.Px(ABOVE_AXIS);
-        int chipLeft = this.ChipLeft(width);
-        int chipBox = context.Px(this._measures.FootChip + 2 * ChipView.Reach(this._measures.FootChip));
-        int chipCentre = chipLeft + context.Px(this._measures.FootChip) / 2;
-        int rowRight = chipLeft - context.Px(TEXT_GAP);
+        int tileLeft = this.TileLeft(width);
+        int tileBox = context.Px(this._measures.FootTile + 2 * TileView.Reach);
+        int tileCentre = tileLeft + context.Px(this._measures.FootTile) / 2;
+        int rowRight = tileLeft - context.Px(TEXT_GAP);
         int rowLeft = context.Px(this._left + this._measures.ContentLeft);
         int rowTop;
         int rowWidth;
         int artistMin;
         int titleMax;
 
-        this._chip.Measure(MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(chipBox, MeasureSpecMode.Exactly));
-        this._chip.Layout(chipCentre - chipBox / 2, axis - chipBox / 2, chipCentre + chipBox / 2, axis + chipBox / 2);
+        this._tile.Measure(MeasureSpec.MakeMeasureSpec(tileBox, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(tileBox, MeasureSpecMode.Exactly));
+        this._tile.Layout(tileCentre - tileBox / 2, axis - tileBox / 2, tileCentre + tileBox / 2, axis + tileBox / 2);
 
         // The row starts at the content, or past the curve of the stem where the curve reaches its height, as far from
         // the curve as the content is from the stem
@@ -301,7 +301,7 @@ internal sealed class FootView : ViewGroup
         this._row.Measure(MeasureSpec.MakeMeasureSpec(rowWidth, MeasureSpecMode.Exactly), MeasureSpec.MakeMeasureSpec(0, MeasureSpecMode.Unspecified));
         this._row.Layout(rowLeft, rowTop, rowLeft + this._row.MeasuredWidth, rowTop + this._row.MeasuredHeight);
 
-        this._track.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, chipLeft - context.Px(THREAD_GAP) - rowLeft), MeasureSpecMode.Exactly),
+        this._track.Measure(MeasureSpec.MakeMeasureSpec(Math.Max(0, tileLeft - context.Px(THREAD_GAP) - rowLeft), MeasureSpecMode.Exactly),
             MeasureSpec.MakeMeasureSpec(axis + context.Px(TOUCH_BELOW_AXIS), MeasureSpecMode.Exactly));
         this._track.Layout(rowLeft, 0, rowLeft + this._track.MeasuredWidth, this._track.MeasuredHeight);
     }
@@ -312,8 +312,8 @@ internal sealed class FootView : ViewGroup
         Context context = this.Context!;
         float axis = context.Px(ABOVE_AXIS);
         float start = context.Px(this._start);
-        int chipLeft = this.ChipLeft(this.Width);
-        float end = chipLeft - context.Px(THREAD_GAP);
+        int tileLeft = this.TileLeft(this.Width);
+        float end = tileLeft - context.Px(THREAD_GAP);
         bool track = this._row.Visibility == ViewStates.Visible && this._shown.State != FootState.Unreachable;
         double progress = Math.Clamp(this._shown.Progress, 0, 1);
 
@@ -325,7 +325,7 @@ internal sealed class FootView : ViewGroup
         if (track && this._shown.Envelope is { } envelope)
         {
             LuxPaint.DrawBars(canvas, context, this._paint, [envelope.Left, envelope.Right], envelope.Step, start + context.Px(TEXT_INSET),
-                chipLeft - context.Px(TEXT_GAP), axis, 0, context.Px(this._measures.FootChip * BAR_RATIO), progress, true, true);
+                tileLeft - context.Px(TEXT_GAP), axis, 0, context.Px(this._measures.FootTile * BAR_RATIO), progress, true, true);
         }
         else if (track)
         {
@@ -340,13 +340,13 @@ internal sealed class FootView : ViewGroup
     #region Private methods
 
     /// <summary>
-    /// The left of the body of the chip: it ends at the end of the content
+    /// The left of the body of the tile: it ends at the end of the content
     /// </summary>
     /// <param name="width">The width of the foot, in pixels</param>
-    /// <returns>The left of the chip, in pixels</returns>
-    private int ChipLeft(int width)
+    /// <returns>The left of the tile, in pixels</returns>
+    private int TileLeft(int width)
     {
-        return width - this.Context!.Px(this._right + this._measures.ContentRight + this._measures.FootChip);
+        return width - this.Context!.Px(this._right + this._measures.ContentRight + this._measures.FootTile);
     }
 
     /// <summary>

@@ -46,7 +46,7 @@ public sealed record ActionHead(string Title, string? Subtitle, string? ImageKey
 /// The action sheet of an item, in place of a menu: the head with the cover of 64 dp, the tapered title and the line
 /// under it, which the data of the item complete once read, the format in <c>type.mono</c>; from the cover a ribbon of
 /// 3 dp comes down and feeds each entry with a node of 11. The first entry, when it plays the item now, is the main
-/// action: a row of 66 dp with the action chip of 42 on the ribbon, its label in <c>type.title</c> and the thread of
+/// action: a row of 66 dp with the action tile of 42 on the ribbon, its label in <c>type.title</c> and the thread of
 /// light under it, which runs to the edge of the sheet. The other entries are rows of 50 dp, one after the other: the node, the icon, the label, then the
 /// datum or the checkbox at the end; a destructive entry has its text and its node in <c>error</c>. A tap closes the
 /// sheet and then runs the entry; the sheet scrolls when it is taller than its room.
@@ -244,7 +244,7 @@ public sealed class ActionSheet : NativeView
     #region Private methods
 
     /// <summary>
-    /// The row of the main action: the action chip with its icon on the ribbon, the label in <c>type.title</c>
+    /// The row of the main action: the action tile with its icon on the ribbon, the label in <c>type.title</c>
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <param name="action">The entry</param>
@@ -252,17 +252,17 @@ public sealed class ActionSheet : NativeView
     private FrameLayout MainRow(Context context, RowAction action)
     {
         FrameLayout row = new FrameLayout(context) { Clickable = true, Focusable = true };
-        ChipView chip = new ChipView(context, LuxChips.ActionSheet, ChipState.On) { Icon = action.Icon };
+        TileView tile = new TileView(context, LuxTiles.ActionSheet, TileState.On) { Icon = action.Icon };
         TextView label = context.Text(LuxType.Title);
-        int reach = context.Px(ChipView.Reach(LuxChips.ActionSheet));
+        int reach = context.Px(TileView.Reach);
 
         row.SetClipChildren(false);
         row.ContentDescription = action.Text;
-        chip.ImportantForAccessibility = ImportantForAccessibility.No;
-        // The chip is centred on the ribbon, and its glow stands out of the row
-        row.AddView(chip, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent, GravityFlags.CenterVertical | GravityFlags.Start)
+        tile.ImportantForAccessibility = ImportantForAccessibility.No;
+        // The tile is centred on the ribbon, and its glow stands out of the row
+        row.AddView(tile, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent, GravityFlags.CenterVertical | GravityFlags.Start)
         {
-            LeftMargin = context.Px(COVER / 2 - LuxChips.ActionSheet / 2) - reach,
+            LeftMargin = context.Px(COVER / 2 - LuxTiles.ActionSheet / 2) - reach,
             TopMargin = -reach,
             BottomMargin = -reach,
         });

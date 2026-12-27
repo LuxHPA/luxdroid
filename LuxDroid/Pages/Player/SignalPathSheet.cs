@@ -17,7 +17,7 @@ namespace LuxDroid.Pages.Player;
 /// <summary>
 /// The signal path of the player the app controls in a sheet, as LuxDSP draws it: the state of the player with its
 /// dot, the clipping when there is any, the route from the format of the source to the one of the device, and the steps
-/// on the rail, the chain of SoX in a chip block with its engine and its speed, the live values at the end and the
+/// on the rail, the chain of SoX in a tile block with its engine and its speed, the live values at the end and the
 /// details of a step on a tap. For the phone the last step is the phone, in place of the device step of LuxDSP: its
 /// device and driver, the access, the format, the volume and the underruns. On a driver of Android the volume is the
 /// music volume of Android, which takes the place of the volume step of LuxDSP. Another player ends with the device

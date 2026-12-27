@@ -13,9 +13,9 @@ using Paint = Android.Graphics.Paint;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// The state of a chip
+/// The state of a tile
 /// </summary>
-public enum ChipState
+public enum TileState
 {
     /// <summary>
     /// Lit: filled with <c>accent</c>, with the glow
@@ -33,48 +33,56 @@ public enum ChipState
     Dead,
 
     /// <summary>
-    /// The active destination on the ribbon: <c>surface.bg</c> scooped into the ribbon, pins in <c>on-ribbon</c>, the
-    /// icon in <c>accent</c>
+    /// The active destination on the ribbon: <c>surface.bg</c> scooped into the ribbon, the icon in
+    /// <c>accent</c>
     /// </summary>
     Nav,
 }
 
 /// <summary>
-/// The chip: a squircle with three pins above and three below, the place where something happens. Its shape comes from
-/// <see cref="ChipGeometry"/> for its side; its view keeps around the body the room of the pins and of the glow, so the
-/// body stands at <see cref="Reach"/> from each edge. An idle chip takes the colour of its outline, <c>text.1</c> unless
+/// The tile: the squircle where something happens. Its shape comes from <see cref="TileGeometry"/> for its
+/// side; its view keeps around the body the room of the glow and of the focus ring, so the body stands at <see cref="Reach"/> from each edge. An idle tile takes the colour of its outline, <c>text.1</c> unless
 /// told otherwise. Pressed it shrinks to 0.94, disabled it fades, focused it has the ring of <c>accent</c>.
 /// </summary>
-public sealed class ChipView : Android.Views.View
+public sealed class TileView : Android.Views.View
 {
     #region Constants
 
     /// <summary>
-    /// The scale of a pressed chip
+    /// The scale of a pressed tile
     /// </summary>
     private const float PRESSED_SCALE = 0.94f;
+
+    #endregion
+
+    #region Static fields
+
+    /// <summary>
+    /// The room a tile keeps around its body for its glow, which holds its focus ring too, in dp
+    /// </summary>
+    public static readonly double Reach = LuxElevation.Glow.Reach;
 
     #endregion
 
     #region Class fields
 
     /// <summary>
-    /// The shape of the chip
+    /// The shape of the tile
     /// </summary>
-    private ChipGeometry _shape;
+    private TileGeometry _shape;
 
     /// <summary>
-    /// The paint of the body and of the pins
+    /// The paint of the body
     /// </summary>
     private readonly Paint _paint = new Paint(PaintFlags.AntiAlias);
 
     /// <summary>
-    /// The state of the chip
+    /// The state of the tile
     /// </summary>
-    private ChipState _state;
+    private TileState _state;
 
     /// <summary>
-    /// The icon in the body; null for an empty chip
+    /// The icon in the body; null for an empty tile
     /// </summary>
     private LuxIcon? _icon;
 
@@ -84,7 +92,7 @@ public sealed class ChipView : Android.Views.View
     private double _iconSide;
 
     /// <summary>
-    /// The outline and the pins of an idle chip
+    /// The outline of an idle tile
     /// </summary>
     private ThemeColor _outline = Palette.Text1;
 
@@ -93,16 +101,16 @@ public sealed class ChipView : Android.Views.View
     #region Constructor
 
     /// <summary>
-    /// Creates the chip
+    /// Creates the tile
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <param name="side">The side of the body, in dp</param>
     /// <param name="state">The state it starts in</param>
-    public ChipView(Context context, double side, ChipState state)
+    public TileView(Context context, double side, TileState state)
         : base(context)
     {
-        this._shape = ChipGeometry.For(side);
-        this._iconSide = side * ChipGeometry.IconRatio;
+        this._shape = TileGeometry.For(side);
+        this._iconSide = side * TileGeometry.IconRatio;
         this._state = state;
         LuxPaint.Glowing(this);
     }
@@ -112,33 +120,21 @@ public sealed class ChipView : Android.Views.View
     #region Public methods
 
     /// <summary>
-    /// The room a chip of <paramref name="side"/> keeps around its body for its pins, its glow and its focus ring
-    /// </summary>
-    /// <param name="side">The side of the body, in dp</param>
-    /// <returns>The room on each side, in dp</returns>
-    public static double Reach(double side)
-    {
-        ChipGeometry shape = ChipGeometry.For(side);
-
-        return Math.Max(LuxElevation.Glow.Reach, shape.PinOffset + shape.PinLength + LuxShape.FocusOffset + LuxShape.StrokeLight);
-    }
-
-    /// <summary>
-    /// Shows on the chip of the foot or of the player the state of the track: lit while it plays, outlined in
+    /// Shows on the tile of the foot or of the player the state of the track: lit while it plays, outlined in
     /// <c>text.1</c> otherwise, in <c>line</c> without a track and in <c>warning</c> while LuxDSP is coming back, dashed
-    /// while LuxDSP is out of reach. A chip that plays or pauses shows pause while the track plays and play otherwise,
+    /// while LuxDSP is out of reach. A tile that plays or pauses shows pause while the track plays and play otherwise,
     /// is named after what a tap does and takes taps; any other is empty.
     /// </summary>
     /// <param name="state">The state of the track</param>
     /// <param name="reconnecting">LuxDSP is coming back</param>
-    /// <param name="toggles">The chip plays or pauses the track</param>
+    /// <param name="toggles">The tile plays or pauses the track</param>
     public void Play(FootState state, bool reconnecting, bool toggles)
     {
         this._state = state switch
         {
-            FootState.Unreachable => ChipState.Dead,
-            FootState.Playing when !reconnecting => ChipState.On,
-            _ => ChipState.Idle,
+            FootState.Unreachable => TileState.Dead,
+            FootState.Playing when !reconnecting => TileState.On,
+            _ => TileState.Idle,
         };
         this._outline = state == FootState.NoTrack ? Palette.Line : reconnecting ? Palette.Warning : Palette.Text1;
         this._icon = !toggles ? null : state == FootState.Playing ? LuxIcons.Pause : LuxIcons.Play;
@@ -156,7 +152,7 @@ public sealed class ChipView : Android.Views.View
     /// <inheritdoc />
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
     {
-        int box = this.Context!.Px(this._shape.Side + 2 * Reach(this._shape.Side));
+        int box = this.Context!.Px(this._shape.Side + 2 * Reach);
 
         this.SetMeasuredDimension(ResolveSize(box, widthMeasureSpec), ResolveSize(box, heightMeasureSpec));
     }
@@ -179,36 +175,14 @@ public sealed class ChipView : Android.Views.View
         float left = (this.Width - side) / 2f;
         float top = (this.Height - side) / 2f;
         float radius = context.Px(this._shape.CornerRadius);
-        float pinWidth = context.Px(this._shape.PinWidth);
-        float pinLength = context.Px(this._shape.PinLength);
-        float pinOffset = context.Px(this._shape.PinOffset);
-        float pitch = context.Px(this._shape.PinPitch);
-        float pinRadius = pinWidth / 2f;
-        float centre = this.Width / 2f;
-        ThemeColor pins = this._state switch
-        {
-            ChipState.On => Palette.Accent,
-            ChipState.Idle => this._outline,
-            ChipState.Nav => Palette.OnRibbon,
-            _ => Palette.Error,
-        };
-
-        this._paint.SetStyle(Paint.Style.Fill);
-        this._paint.Color = Natives.Native(pins);
-        for (int index = -1; index <= 1; index++)
-        {
-            float x = centre + index * pitch - pinWidth / 2f;
-            canvas.DrawRoundRect(x, top - pinOffset - pinLength, x + pinWidth, top - pinOffset, pinRadius, pinRadius, this._paint);
-            canvas.DrawRoundRect(x, top + side + pinOffset, x + pinWidth, top + side + pinOffset + pinLength, pinRadius, pinRadius, this._paint);
-        }
 
         switch (this._state)
         {
-            case ChipState.On:
+            case TileState.On:
                 this._paint.Color = Natives.Native(Palette.Accent);
                 LuxPaint.DrawGlowing(context, this._paint, paint => canvas.DrawRoundRect(left, top, left + side, top + side, radius, radius, paint));
                 break;
-            case ChipState.Idle:
+            case TileState.Idle:
                 float half = context.Px(LuxShape.StrokeControl) / 2f;
                 this._paint.Color = Natives.Native(Palette.SurfaceBg);
                 canvas.DrawRoundRect(left, top, left + side, top + side, radius, radius, this._paint);
@@ -217,7 +191,7 @@ public sealed class ChipView : Android.Views.View
                 this._paint.Color = Natives.Native(this._outline);
                 canvas.DrawRoundRect(left + half, top + half, left + side - half, top + side - half, radius, radius, this._paint);
                 break;
-            case ChipState.Nav:
+            case TileState.Nav:
                 this._paint.Color = Natives.Native(Palette.SurfaceBg);
                 canvas.DrawRoundRect(left, top, left + side, top + side, radius, radius, this._paint);
                 break;
@@ -229,7 +203,7 @@ public sealed class ChipView : Android.Views.View
         }
 
         if (this._icon is not null)
-            this.DrawIcon(canvas, context, centre, top + side / 2f);
+            this.DrawIcon(canvas, context, this.Width / 2f, top + side / 2f);
         if (this.IsFocused)
             this.DrawFocus(canvas, context, left, top, side);
     }
@@ -239,7 +213,7 @@ public sealed class ChipView : Android.Views.View
     #region Private methods
 
     /// <summary>
-    /// Draws the icon at the centre of the body, in <c>on-accent</c> on a lit chip, in <c>accent</c> on the active
+    /// Draws the icon at the centre of the body, in <c>on-accent</c> on a lit tile, in <c>accent</c> on the active
     /// destination and in <c>text.1</c> otherwise
     /// </summary>
     /// <param name="canvas">The canvas</param>
@@ -251,13 +225,13 @@ public sealed class ChipView : Android.Views.View
         Android.Graphics.Drawables.Drawable icon = context.GetDrawable(Icons.Drawable(this._icon!))!.Mutate()!;
         int half = context.Px(this._iconSide) / 2;
 
-        icon.SetTint(Natives.Native(this._state switch { ChipState.On => Palette.OnAccent, ChipState.Nav => Palette.Accent, _ => Palette.Text1 }));
+        icon.SetTint(Natives.Native(this._state switch { TileState.On => Palette.OnAccent, TileState.Nav => Palette.Accent, _ => Palette.Text1 }));
         icon.SetBounds((int)x - half, (int)y - half, (int)x + half, (int)y + half);
         icon.Draw(canvas);
     }
 
     /// <summary>
-    /// Draws the focus ring around the body and its pins
+    /// Draws the focus ring around the body
     /// </summary>
     /// <param name="canvas">The canvas</param>
     /// <param name="context">The context of Android</param>
@@ -266,7 +240,7 @@ public sealed class ChipView : Android.Views.View
     /// <param name="side">The side of the body, in pixels</param>
     private void DrawFocus(Canvas canvas, Context context, float left, float top, float side)
     {
-        float distance = context.Px(LuxShape.FocusOffset + this._shape.PinOffset + this._shape.PinLength);
+        float distance = context.Px(LuxShape.FocusOffset);
         float radius = context.Px(LuxShape.RadiusControl);
         Paint ring = LuxPaint.Thread(context, Palette.Accent);
 
@@ -278,9 +252,9 @@ public sealed class ChipView : Android.Views.View
     #region Properties
 
     /// <summary>
-    /// The state of the chip
+    /// The state of the tile
     /// </summary>
-    public ChipState State
+    public TileState State
     {
         set
         {
@@ -290,7 +264,7 @@ public sealed class ChipView : Android.Views.View
     }
 
     /// <summary>
-    /// The icon in the body; null for an empty chip
+    /// The icon in the body; null for an empty tile
     /// </summary>
     public LuxIcon? Icon
     {
@@ -310,15 +284,15 @@ public sealed class ChipView : Android.Views.View
         {
             if (value == this._shape.Side)
                 return;
-            this._shape = ChipGeometry.For(value);
-            this._iconSide = value * ChipGeometry.IconRatio;
+            this._shape = TileGeometry.For(value);
+            this._iconSide = value * TileGeometry.IconRatio;
             this.RequestLayout();
             this.Invalidate();
         }
     }
 
     /// <summary>
-    /// The side of the icon in dp, <see cref="ChipGeometry.IconRatio"/> of the side of the body unless told otherwise
+    /// The side of the icon in dp, <see cref="TileGeometry.IconRatio"/> of the side of the body unless told otherwise
     /// </summary>
     public double IconSide
     {
@@ -330,7 +304,7 @@ public sealed class ChipView : Android.Views.View
     }
 
     /// <summary>
-    /// The outline and the pins of an idle chip, <c>text.1</c> unless told otherwise
+    /// The outline of an idle tile, <c>text.1</c> unless told otherwise
     /// </summary>
     public ThemeColor Outline
     {

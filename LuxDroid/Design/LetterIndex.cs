@@ -15,7 +15,7 @@ namespace LuxDroid.Design;
 /// <summary>
 /// The letter index at the right of a list the music server indexes: <c>#</c> and A to Z in <c>type.index</c> spread
 /// over its height down to the fade above the foot, a letter without items dimmed, in a column 28 dp wide that the list leaves to it. A touch or a drag
-/// on a letter lights it in <c>accent</c> 700, shows it in the letter bubble, an action chip 16 dp at the left of the
+/// on a letter lights it in <c>accent</c> 700, shows it in the letter bubble, an action tile 16 dp at the left of the
 /// column level with the finger, and jumps to where the letter starts: while the finger moves to the rows already
 /// read, once it lifts to any. Without a touch the letter of the first row in view is lit, following the scrolling. Only
 /// the column takes the touches; the room of the bubble lets them through to the list.
@@ -102,7 +102,7 @@ public sealed class LetterIndexView : NativeView
         this.HorizontalOptions = LayoutOptions.End;
         // The column ends above the fade over the bottom of the list, where its last letters would fade
         this.Margin = new Thickness(0, 0, 0, PageContent.BOTTOM_FADE);
-        this.WidthRequest = LuxChips.LetterBubble + ChipView.Reach(LuxChips.LetterBubble) + BUBBLE_GAP + STRIP_WIDTH;
+        this.WidthRequest = LuxTiles.LetterBubble + TileView.Reach + BUBBLE_GAP + STRIP_WIDTH;
         this.Shown = false;
     }
 
@@ -155,20 +155,20 @@ public sealed class LetterIndexView : NativeView
         Context android = context.Context!;
         FrameLayout frame = new FrameLayout(android);
         FrameLayout bubble = new FrameLayout(android) { Visibility = ViewStates.Gone };
-        ChipView chip = new ChipView(android, LuxChips.LetterBubble, ChipState.On);
+        TileView tile = new TileView(android, LuxTiles.LetterBubble, TileState.On);
         TextView letterText = new TextView(android) { Gravity = GravityFlags.Center };
-        int box = android.Px(LuxChips.LetterBubble + 2 * ChipView.Reach(LuxChips.LetterBubble));
+        int box = android.Px(LuxTiles.LetterBubble + 2 * TileView.Reach);
 
         frame.SetClipChildren(false);
         Typography.Apply(letterText, BUBBLE_LETTER);
         letterText.SetTextColor(Natives.Native(Palette.OnAccent));
         letterText.SetIncludeFontPadding(false);
-        bubble.AddView(chip, new FrameLayout.LayoutParams(box, box));
+        bubble.AddView(tile, new FrameLayout.LayoutParams(box, box));
         bubble.AddView(letterText, new FrameLayout.LayoutParams(box, box));
-        // The body of the chip ends 16 dp before the column; its room for the pins and the glow passes over it
+        // The body of the tile ends 16 dp before the column; its room for the glow passes over it
         frame.AddView(bubble, new FrameLayout.LayoutParams(box, box, GravityFlags.Top | GravityFlags.End)
         {
-            RightMargin = android.Px(STRIP_WIDTH + BUBBLE_GAP - ChipView.Reach(LuxChips.LetterBubble)),
+            RightMargin = android.Px(STRIP_WIDTH + BUBBLE_GAP - TileView.Reach),
         });
 
         this._strip = new LetterStripView(android, this._present, (letter, centre) =>

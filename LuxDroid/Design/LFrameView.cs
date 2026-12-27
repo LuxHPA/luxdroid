@@ -19,7 +19,7 @@ namespace LuxDroid.Design;
 /// starts 12 under the status bar (8 on a landscape phone), the way back stands under the shoulder on inner pages, the
 /// destinations stand in the lower half, and at the bottom the ribbon bends to the right and thins into the thread of
 /// the <see cref="FootView"/>, whose axis lies 35 above the bottom bar of the system. The window keeps its size under
-/// the keyboard, which covers the frame. Only the way back, the destinations, the track and the chip of the foot take a
+/// the keyboard, which covers the frame. Only the way back, the destinations, the track and the tile of the foot take a
 /// touch: anywhere else the touch reaches the page under the frame.
 /// </summary>
 internal sealed class LFrameView : ViewGroup
@@ -59,7 +59,7 @@ internal sealed class LFrameView : ViewGroup
 
     /// <summary>
     /// The smallest distance between two destinations on a short stem, and the height of their touch areas there: the
-    /// chip of the destination shown keeps a little ribbon above and below it
+    /// tile of the destination shown keeps a little ribbon above and below it
     /// </summary>
     private const double NAV_PITCH_MIN = 31;
 
@@ -207,7 +207,8 @@ internal sealed class LFrameView : ViewGroup
         double high;
         double highestBack;
         double lowestDestination;
-        ChipGeometry chip = ChipGeometry.For(frame.NavChip);
+        double corner;
+        TileGeometry tile = TileGeometry.For(frame.NavTile);
         double pitch = frame.NavPitch;
         int count = this._items.Count;
 
@@ -224,44 +225,36 @@ internal sealed class LFrameView : ViewGroup
         this._ribbon = LuxPaint.Ribbon(context.Px(stemTop), context.Px(axis + GRADIENT_BELOW));
 
         // The way back keeps its place also on the first pages, so the destinations stay where they are on a push. On a
-        // short stem, as in landscape, the destinations go down into the curve as far as it holds the chip of the one
-        // shown with its pins, and the way back goes up into the shoulder above them, no higher than where the outer edge
+        // short stem, as in landscape, the destinations go down into the curve as far as it holds the tile of the one
+        // shown, and the way back goes up into the shoulder above them, no higher than where the outer edge
         // of the shoulder passes the left side of its icon, so the icon stays whole on the ribbon; past that the
         // destinations come closer, down to NAV_PITCH_MIN, and only below it they go lower. The lowest destination
         // stands where the outer edge of the curve, moved inwards by a radius, passes the centre of the lower left corner
-        // of the chip, or of the rounded end of its lower left pin
-        lowestDestination = axis;
-        foreach ((double x, double radius, double drop) in new (double, double, double)[]
-                 {
-                     ((frame.StemWidth - frame.NavChip) / 2 + chip.CornerRadius, chip.CornerRadius, frame.NavChip / 2 - chip.CornerRadius),
-                     (frame.StemWidth / 2 - chip.PinPitch, chip.PinWidth / 2, frame.NavChip / 2 + chip.PinOffset + chip.PinLength - chip.PinWidth / 2),
-                 })
+        // of the tile
+        corner = (frame.StemWidth - frame.NavTile) / 2 + tile.CornerRadius;
+        lowestDestination = axis + StemBend.Below - tile.CornerRadius;
+        low = 0;
+        high = 1;
+        for (int step = 0; step < 24; step++)
         {
-            double edge = axis + StemBend.Below - radius;
+            double t = (low + high) / 2;
+            double u = 1 - t;
+            double dx = 6 * u * t * OUTER_PULL_RIGHT + 3 * t * t * (CURVE_REACH - OUTER_PULL_RIGHT);
+            double dy = 3 * u * u * (StemBend.OuterStart - StemBend.OuterPullDown) + 6 * u * t * (StemBend.OuterPullDown + StemBend.Below);
+            double normal = Math.Sqrt(dx * dx + dy * dy);
 
-            low = 0;
-            high = 1;
-            for (int step = 0; step < 24; step++)
+            if (3 * u * t * t * OUTER_PULL_RIGHT + t * t * t * CURVE_REACH + tile.CornerRadius * dy / normal < corner)
             {
-                double t = (low + high) / 2;
-                double u = 1 - t;
-                double dx = 6 * u * t * OUTER_PULL_RIGHT + 3 * t * t * (CURVE_REACH - OUTER_PULL_RIGHT);
-                double dy = 3 * u * u * (StemBend.OuterStart - StemBend.OuterPullDown) + 6 * u * t * (StemBend.OuterPullDown + StemBend.Below);
-                double normal = Math.Sqrt(dx * dx + dy * dy);
-
-                if (3 * u * t * t * OUTER_PULL_RIGHT + t * t * t * CURVE_REACH + radius * dy / normal < x)
-                {
-                    low = t;
-                }
-                else
-                {
-                    high = t;
-                    edge = axis - StemBend.OuterStart + 3 * u * u * t * (StemBend.OuterStart - StemBend.OuterPullDown)
-                        + (3 * u * t * t + t * t * t) * (StemBend.OuterStart + StemBend.Below) - radius * dx / normal;
-                }
+                low = t;
             }
-            lowestDestination = Math.Min(lowestDestination, edge - drop);
+            else
+            {
+                high = t;
+                lowestDestination = axis - StemBend.OuterStart + 3 * u * u * t * (StemBend.OuterStart - StemBend.OuterPullDown)
+                    + (3 * u * t * t + t * t * t) * (StemBend.OuterStart + StemBend.Below) - tile.CornerRadius * dx / normal;
+            }
         }
+        lowestDestination = Math.Min(axis, lowestDestination - frame.NavTile / 2 + tile.CornerRadius);
         side = (frame.StemWidth - LuxSizes.Icon) / 2;
         low = 0;
         high = 1;
@@ -423,7 +416,7 @@ internal sealed class LFrameView : ViewGroup
     #region Nested classes
 
     /// <summary>
-    /// A destination on the stem: its icon in <c>on-ribbon</c>, or, while shown, the chip of the active destination
+    /// A destination on the stem: its icon in <c>on-ribbon</c>, or, while shown, the tile of the active destination
     /// scooped into the ribbon with the icon in <c>accent</c>. The name is for assistive technologies.
     /// </summary>
     private sealed class NavItem : FrameLayout
@@ -436,9 +429,9 @@ internal sealed class LFrameView : ViewGroup
         private readonly ImageView _icon;
 
         /// <summary>
-        /// The chip while the destination is shown
+        /// The tile while the destination is shown
         /// </summary>
-        private readonly ChipView _chip;
+        private readonly TileView _tile;
 
         #endregion
 
@@ -462,9 +455,9 @@ internal sealed class LFrameView : ViewGroup
             this._icon.Show(destination.Icon, Palette.OnRibbon);
             this._icon.ImportantForAccessibility = ImportantForAccessibility.No;
             this.AddView(this._icon);
-            this._chip = new ChipView(context, LuxChips.Nav, ChipState.Nav) { Icon = destination.Icon };
-            this._chip.ImportantForAccessibility = ImportantForAccessibility.No;
-            this.AddView(this._chip);
+            this._tile = new TileView(context, LuxTiles.Nav, TileState.Nav) { Icon = destination.Icon };
+            this._tile.ImportantForAccessibility = ImportantForAccessibility.No;
+            this.AddView(this._tile);
         }
 
         #endregion
@@ -472,20 +465,20 @@ internal sealed class LFrameView : ViewGroup
         #region Public methods
 
         /// <summary>
-        /// Takes the measures of the destinations of <paramref name="frame"/>: the icon of <c>nav.icon</c>, the chip of
-        /// <c>nav.chip</c> with an icon 2 smaller
+        /// Takes the measures of the destinations of <paramref name="frame"/>: the icon of <c>nav.icon</c>, the tile of
+        /// <c>nav.tile</c> with an icon 2 smaller
         /// </summary>
         /// <param name="frame">The measures of the frame</param>
         public void Fit(LuxFrame frame)
         {
             Context context = this.Context!;
             int icon = context.Px(frame.NavIcon);
-            int chip = context.Px(frame.NavChip + 2 * ChipView.Reach(frame.NavChip));
+            int tile = context.Px(frame.NavTile + 2 * TileView.Reach);
 
             this._icon.LayoutParameters = new LayoutParams(icon, icon, GravityFlags.Center);
-            this._chip.LayoutParameters = new LayoutParams(chip, chip, GravityFlags.Center);
-            this._chip.Side = frame.NavChip;
-            this._chip.IconSide = frame.NavIcon - 2;
+            this._tile.LayoutParameters = new LayoutParams(tile, tile, GravityFlags.Center);
+            this._tile.Side = frame.NavTile;
+            this._tile.IconSide = frame.NavIcon - 2;
         }
 
         #endregion
@@ -502,7 +495,7 @@ internal sealed class LFrameView : ViewGroup
             {
                 base.Selected = value;
                 this._icon.Visibility = value ? ViewStates.Invisible : ViewStates.Visible;
-                this._chip.Visibility = value ? ViewStates.Visible : ViewStates.Invisible;
+                this._tile.Visibility = value ? ViewStates.Visible : ViewStates.Invisible;
             }
         }
 

@@ -49,27 +49,27 @@ public sealed record FrameBack(string Name, Func<Task> Go);
 public enum FootState
 {
     /// <summary>
-    /// No track, neither playing nor loaded: a thin thread and an empty chip in <c>line</c>
+    /// No track, neither playing nor loaded: a thin thread and an empty tile in <c>line</c>
     /// </summary>
     NoTrack,
 
     /// <summary>
-    /// The track plays: the chip lit, with pause, and the light after it
+    /// The track plays: the tile lit, with pause, and the light after it
     /// </summary>
     Playing,
 
     /// <summary>
-    /// The track is paused or stopped: the chip outlined, with play, the light off
+    /// The track is paused or stopped: the tile outlined, with play, the light off
     /// </summary>
     Paused,
 
     /// <summary>
-    /// The track loads: the chip outlined and empty, until it plays
+    /// The track loads: the tile outlined and empty, until it plays
     /// </summary>
     Loading,
 
     /// <summary>
-    /// LuxDSP cannot be reached: a dashed chip in <c>error</c>, neither the track nor its thread
+    /// LuxDSP cannot be reached: a dashed tile in <c>error</c>, neither the track nor its thread
     /// </summary>
     Unreachable,
 }
@@ -81,7 +81,7 @@ public enum FootState
 /// <param name="Title">The title of the track; null without a track</param>
 /// <param name="Artist">The artist of the track; null without one</param>
 /// <param name="Progress">How far the track played, from 0 to 1</param>
-/// <param name="Reconnecting">The link to LuxDSP is opening again: the chip outlined in <c>warning</c></param>
+/// <param name="Reconnecting">The link to LuxDSP is opening again: the tile outlined in <c>warning</c></param>
 /// <param name="Envelope">The envelope of the track; null for the plain thread</param>
 public sealed record FootTrack(
     FootState State,
@@ -168,7 +168,7 @@ public sealed class LFrame
     public event Action? FootOpened;
 
     /// <summary>
-    /// Raised by a tap on the chip of the foot: the track plays or pauses
+    /// Raised by a tap on the tile of the foot: the track plays or pauses
     /// </summary>
     public event Action? FootToggled;
 
@@ -226,7 +226,7 @@ public sealed class LFrame
     }
 
     /// <summary>
-    /// The chip of the foot was tapped
+    /// The tile of the foot was tapped
     /// </summary>
     internal void ToggleFoot()
     {

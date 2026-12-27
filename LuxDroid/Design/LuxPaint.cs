@@ -9,8 +9,8 @@ using Paint = Android.Graphics.Paint;
 namespace LuxDroid.Design;
 
 /// <summary>
-/// The paints of the drawn components: the ribbon with its gradient, the thread of light and the light after a chip,
-/// the waveform, the dashed outline of a dead chip, the node, and the glow of what is on. The glow is a shadow layer of
+/// The paints of the drawn components: the ribbon with its gradient, the thread of light and the light after a tile,
+/// the waveform, the dashed outline of a dead tile, the node, and the glow of what is on. The glow is a shadow layer of
 /// the paint, which Android draws around shapes from API 28 with hardware acceleration; below, a view with a glow draws
 /// on a software layer.
 /// </summary>
@@ -19,7 +19,7 @@ public static class LuxPaint
     #region Constants
 
     /// <summary>
-    /// The length of a dash and of the gap after it in the outline of a dead chip, in dp
+    /// The length of a dash and of the gap after it in the outline of a dead tile, in dp
     /// </summary>
     private const double DASH = 3;
 
@@ -48,13 +48,13 @@ public static class LuxPaint
     }
 
     /// <summary>
-    /// Draws the light that leaves a lit chip: the thread of <paramref name="light"/> from <paramref name="from"/> to
+    /// Draws the light that leaves a lit tile: the thread of <paramref name="light"/> from <paramref name="from"/> to
     /// <paramref name="to"/>, in <c>accent</c> at full strength for most of its length, then fading out, with its glow
     /// </summary>
     /// <param name="canvas">The canvas</param>
     /// <param name="context">The context of Android</param>
     /// <param name="light">The paint of the light, from <see cref="Thread"/></param>
-    /// <param name="from">Where the light starts, after the chip, in pixels</param>
+    /// <param name="from">Where the light starts, after the tile, in pixels</param>
     /// <param name="to">Where the light ends, at the edge of the screen, in pixels</param>
     /// <param name="y">The height of the light, in pixels</param>
     public static void DrawLight(Canvas canvas, Android.Content.Context context, Paint light, float from, float to, float y)
@@ -129,7 +129,7 @@ public static class LuxPaint
     }
 
     /// <summary>
-    /// The dashed outline of a dead chip: <c>error</c>, <c>stroke.control</c> wide, dashes of 3 every 3
+    /// The dashed outline of a dead tile: <c>error</c>, <c>stroke.control</c> wide, dashes of 3 every 3
     /// </summary>
     /// <param name="context">The context of Android</param>
     /// <returns>The paint</returns>
