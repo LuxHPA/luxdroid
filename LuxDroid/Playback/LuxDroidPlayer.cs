@@ -14,7 +14,6 @@ using LuxHPA.Player.Configuration;
 using LuxHPA.Player.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
-using PlayerPaths = LuxHPA.Protocol.PlayerPaths;
 using RejectCode = LuxHPA.Protocol.Messages.RejectCode;
 
 namespace LuxDroid.Playback;
@@ -352,12 +351,6 @@ public sealed class LuxDroidPlayer
             OutputBytes = setup.OutputBufferBytes,
             IdleSeconds = setup.IdleSeconds,
             Name = setup.Name,
-            // The lanes go to the host and the port of LuxDSP, over TLS when its address is https
-            Middleware = new UriBuilder(setup.Server)
-            {
-                Scheme = setup.Server.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
-                Path = PlayerPaths.Control,
-            }.Uri.AbsoluteUri,
             Cookie = this._client.SessionCookieAsync,
             CertificateCheck = this._client.Trust.Check,
             PlayerId = this.PlayerId,
@@ -369,6 +362,7 @@ public sealed class LuxDroidPlayer
             OpusDecoders = () => new OpusMediaDecoder(),
         };
 
+        config.ConnectTo(setup.Server);
         config.Android.Driver = setup.Driver.Backend;
         config.Android.OutputId = setup.Output.Id;
         config.Android.Name = $"LuxDroid · {this._texts.Driver(setup.Driver)}";
