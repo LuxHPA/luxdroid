@@ -214,6 +214,8 @@ public sealed class SignalChain : NativeView
         this._route.SetMaxLines(int.MaxValue);
         this._column.AddView(this._route, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(LuxSpace.Space4) });
         this._stages = new LinearLayout(android) { Orientation = Orientation.Vertical };
+        // The glow of the block of the engine reaches past its bounds
+        this._stages.SetClipChildren(false);
         this._column.AddView(this._stages, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent) { TopMargin = android.Px(LuxSpace.Space16) });
         this.Build(android);
         this.ShowState();

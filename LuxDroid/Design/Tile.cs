@@ -176,6 +176,8 @@ public sealed class TileView : Android.Views.View
         float top = (this.Height - side) / 2f;
         float radius = context.Px(this._shape.CornerRadius);
 
+        // The outline of an idle tile leaves the paint on its stroke
+        this._paint.SetStyle(Paint.Style.Fill);
         switch (this._state)
         {
             case TileState.On:
