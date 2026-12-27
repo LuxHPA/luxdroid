@@ -22,7 +22,7 @@ public class CarBrowseTests
     public void TheTabsStartWithHome()
     {
         CarNode[] tabs = { CarNode.Home, CarNode.Library, CarNode.Favorites, CarNode.ServicesAndRadio };
-        ControlInfo info = new ControlInfo("LMS", ControlState.Connected, false, true, false);
+        ControlInfo info = new ControlInfo("LMS", ControlState.Connected, false, true, false, Services: false, Radio: false);
 
         Assert.Equal(tabs, CarTree.Tabs(null));
         Assert.Equal(tabs, CarTree.Tabs(info with { Services = true }));
