@@ -140,7 +140,9 @@ public sealed class SignalChip : NativeView
         if (this._text.Text != text)
             this._text.Text = text;
         this._dot!.Visibility = dot;
-        // MAUI keeps the width it measured before: a new text or dot asks it to measure the chip again
+        // A text whose width is a share of the row does not ask its row for a new width when it changes, and MAUI
+        // keeps the width it measured before: both measure again
+        this._text.RequestLayout();
         this.InvalidateMeasure();
     }
 
