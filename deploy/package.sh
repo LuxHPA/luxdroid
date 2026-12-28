@@ -40,7 +40,7 @@ version=$4
 publish="$work/publish"
 rm -rf "$publish" "$work/artifacts"
 dotnet publish "$repo/LuxDroid/LuxDroid.csproj" -nodeReuse:false -c Release -f net10.0-android \
-  -p:ApplicationDisplayVersion="$version" -p:AndroidPackageFormats=apk \
+  -p:Version="$version" -p:ApplicationDisplayVersion="$version" -p:AndroidPackageFormats=apk \
   -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$LUXDROID_KEYSTORE" -p:AndroidSigningKeyAlias=luxdroid \
   -p:AndroidSigningStorePass=env:LUXDROID_KEYSTORE_PASSWORD -p:AndroidSigningKeyPass=env:LUXDROID_KEYSTORE_PASSWORD \
   --artifacts-path "$work/artifacts" -o "$publish"
