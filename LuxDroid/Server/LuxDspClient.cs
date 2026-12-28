@@ -68,6 +68,16 @@ public sealed class LuxDspClient : SessionClient
 
     #endregion
 
+    #region Static fields
+
+    /// <summary>
+    /// How long LuxDSP has to answer the check of the session: after the network dropped the check may go out on a
+    /// connection that is dead, and the connection that follows it opens a new one
+    /// </summary>
+    private static readonly TimeSpan s_checkTimeout = TimeSpan.FromSeconds(3);
+
+    #endregion
+
     #region Class fields
 
     /// <summary>
@@ -179,7 +189,8 @@ public sealed class LuxDspClient : SessionClient
     /// <summary>
     /// The <c>Cookie</c> header of a session LuxDSP takes, for the player and the WebView: the session in the cookies
     /// is checked and, when LuxDSP no longer takes it, opened again without asking the user. A LuxDSP that does not
-    /// answer leaves the cookies as they are, and the connection that follows tells it
+    /// answer within <see cref="s_checkTimeout"/> leaves the cookies as they are, and the connection that follows
+    /// tells it
     /// </summary>
     /// <param name="cancellationToken">Stops the check</param>
     /// <returns>The header; null without an address or without cookies</returns>
@@ -191,16 +202,19 @@ public sealed class LuxDspClient : SessionClient
 
         if (address is null)
             return null;
+        using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             session = this.Session;
-            using HttpResponseMessage check = await this.Http.GetAsync("api/auth/session", cancellationToken);
+            limit.CancelAfter(s_checkTimeout);
+            using HttpResponseMessage check = await this.Http.GetAsync("api/auth/session", limit.Token);
             if (check.StatusCode == HttpStatusCode.Unauthorized)
                 await this.RenewAsync(session, cancellationToken);
         }
         catch (Exception error)
         {
-            if (!IsUnanswered(error) || cancellationToken.IsCancellationRequested)
+            // A request the limit cancels may end with the exception of Java for its connection
+            if (!(limit.IsCancellationRequested || IsUnanswered(error)) || cancellationToken.IsCancellationRequested)
                 throw;
             this._logger.LogDebug("LuxDSP session not checked: {Error}", error.Message);
         }
