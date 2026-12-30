@@ -836,6 +836,8 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         {
             this._session.Active = true;
             this.Update();
+            // The car may have read the tabs before the projection was told, when the changes of the link do not reach it
+            this.ReloadTabs();
             if (this._feed?.Snapshot is not null)
                 this.FollowQueue(this._feed.Snapshot);
             return;
@@ -872,8 +874,16 @@ public sealed class PlaybackService : MediaBrowserServiceCompat
         }
         if (this._attached is not null || this._car)
             this.Update();
-        if (!this._car)
-            return;
+        if (this._car)
+            this.ReloadTabs();
+    }
+
+    /// <summary>
+    /// Has the car read again the tabs, whose lists depend on the control of the music server and on the player of the
+    /// phone
+    /// </summary>
+    private void ReloadTabs()
+    {
         this.NotifyChildrenChanged(new CarMediaId(CarNode.Root).ToString());
         foreach (CarNode tab in CarTree.Tabs(this._server.Info))
             this.NotifyChildrenChanged(new CarMediaId(tab).ToString());

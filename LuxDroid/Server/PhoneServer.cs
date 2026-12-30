@@ -211,9 +211,9 @@ public sealed class PhoneServer
     private long _nowPlayingAt;
 
     /// <summary>
-    /// <see cref="Link"/> and <see cref="Ready"/> as <see cref="LinkChanged"/> last told them
+    /// <see cref="Link"/>, <see cref="Ready"/> and <see cref="Info"/> as <see cref="LinkChanged"/> last told them
     /// </summary>
-    private (ServerLink Link, bool Ready) _toldLink;
+    private (ServerLink Link, bool Ready, ControlInfo? Info) _toldLink;
 
     #endregion
 
@@ -308,7 +308,8 @@ public sealed class PhoneServer
     public event Action? NowPlayingChanged;
 
     /// <summary>
-    /// Raised on the main thread when <see cref="Link"/> or <see cref="Ready"/> changed, also off the screen
+    /// Raised on the main thread when <see cref="Link"/>, <see cref="Ready"/> or <see cref="Info"/> changed, also off the
+    /// screen: the control of the music server arrives after the link, and without a player of the phone nothing else tells it
     /// </summary>
     public event Action? LinkChanged;
 
@@ -520,9 +521,9 @@ public sealed class PhoneServer
             this._nowPlayingAt = this.ReceivedAt;
             this.NowPlayingChanged?.Invoke();
         }
-        if (this._toldLink != (this.Link, this.Ready))
+        if (this._toldLink != (this.Link, this.Ready, this.Info))
         {
-            this._toldLink = (this.Link, this.Ready);
+            this._toldLink = (this.Link, this.Ready, this.Info);
             this.LinkChanged?.Invoke();
         }
         if (this._visibility.Visible)
