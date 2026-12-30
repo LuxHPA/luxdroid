@@ -132,6 +132,7 @@ internal sealed class PlayerRunner
     public Task Start(PlayerSetup setup)
     {
         this.Queued = setup;
+        this.OutputLost = false;
         return this.Run(PlayerMessageKind.StartFailed, () =>
         {
             bool needed;
@@ -193,10 +194,12 @@ internal sealed class PlayerRunner
     /// <summary>
     /// Queues a stop of the player, whose failure the user learns
     /// </summary>
+    /// <param name="outputLost">Whether the player stops because its output went, and not for the user</param>
     /// <returns>A task that completes once the player stopped</returns>
-    public Task Stop()
+    public Task Stop(bool outputLost = false)
     {
         this.Queued = null;
+        this.OutputLost = outputLost;
         return this.Run(PlayerMessageKind.Ended, this.StopRun);
     }
 
@@ -207,6 +210,7 @@ internal sealed class PlayerRunner
     public Task ShutDown()
     {
         this.Queued = null;
+        this.OutputLost = false;
         return this.Run(null, this.StopRun);
     }
 
@@ -315,6 +319,12 @@ internal sealed class PlayerRunner
     /// What the last start queued runs with, until a stop is queued
     /// </summary>
     public PlayerSetup? Queued { get; private set; }
+
+    /// <summary>
+    /// The last command stopped the player because Android played media on no output listed, as it does for a moment
+    /// while a Bluetooth device connects: the player starts again once there is one
+    /// </summary>
+    public bool OutputLost { get; private set; }
 
     /// <summary>
     /// The last command was a start that did not run: LuxDSP is on the local network and the app lacks its permission.

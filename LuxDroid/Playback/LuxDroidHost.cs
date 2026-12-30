@@ -234,6 +234,8 @@ public sealed class LuxDroidHost
         this._runner = new PlayerRunner(this._context, player, test, texts, logger);
         this._states = new PlayerStateReader(store, this.OutputList, this._runner, player);
         this._runner.Changed += this.Publish;
+        // The output may be back before the stop that its loss queued is over
+        this._runner.Changed += this.FollowLostOutput;
         this._runner.Failed += message => this.Message?.Invoke(message);
         this._runner.LocalNetworkNeeded += this.AskLocalNetwork;
         AndroidLibrary.Configure(new AndroidConfiguration(Usb: this._usb, BuiltInDac: this._builtInDac));
@@ -723,6 +725,7 @@ public sealed class LuxDroidHost
         this.OutputList.Show(arranged);
         this.OutputsChanged?.Invoke();
         this.FollowOutputs(arranged.Media);
+        this.FollowLostOutput();
 
         // The activity follows the outputs while it lives; the state follows them also without it, as for a command of
         // the car that starts the player
@@ -757,7 +760,7 @@ public sealed class LuxDroidHost
         {
             this._logger.LogInformation("media moved to {Output}: the player follows it", media?.Id ?? "no output");
             VolumeKeys.LowerMusic(this._context, this._logger);
-            this._runner.Stop();
+            this._runner.Stop(outputLost: next is null);
             if (next is not null && !this.StoppedByUser)
                 this._runner.Start(next);
         }
@@ -770,6 +773,16 @@ public sealed class LuxDroidHost
             if (!this.StoppedByUser)
                 this._runner.Start(next);
         }
+    }
+
+    /// <summary>
+    /// The player that stopped as Android played media on no output listed starts again once there is one, also without
+    /// the activity, as a player that follows media from an output to another
+    /// </summary>
+    private void FollowLostOutput()
+    {
+        if (this._runner.OutputLost)
+            this.StartStopped();
     }
 
     /// <summary>
