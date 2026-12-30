@@ -123,9 +123,9 @@ internal sealed class PlayerRunner
 
     /// <summary>
     /// Queues a start of the player with <paramref name="setup"/>, which fails while a test file plays; on a driver of
-    /// Android the music volume goes to its minimum first. From Android 17, without the permission of the local
-    /// network, the address of LuxDSP is resolved as the player starts, since the phone moves between networks: when it
-    /// is on the local network now the start waits for the permission
+    /// Android the music volume goes to its minimum first. A player that already runs with the same setup goes on. From
+    /// Android 17, without the permission of the local network, the address of LuxDSP is resolved as the player starts,
+    /// since the phone moves between networks: when it is on the local network now the start waits for the permission
     /// </summary>
     /// <param name="setup">What the player runs with</param>
     /// <returns>A task that completes once the start was tried</returns>
@@ -134,10 +134,15 @@ internal sealed class PlayerRunner
         this.Queued = setup;
         return this.Run(PlayerMessageKind.StartFailed, () =>
         {
-            bool needed = OperatingSystem.IsAndroidVersionAtLeast(37)
+            bool needed;
+
+            // Two starts may be queued before the first ran, as when the user turns the player on and the settings saved
+            // with it start it too
+            if (this._player.Running && this._player.Setup?.SameAs(setup) == true)
+                return null;
+            needed = OperatingSystem.IsAndroidVersionAtLeast(37)
                 && this._context.CheckSelfPermission(LuxDroidHost.LOCAL_NETWORK) != Android.Content.PM.Permission.Granted
                 && LocalAddress.Is(setup.Server, System.Net.Dns.GetHostAddresses);
-
             // Set from the thread of the commands, so that the last command queued gives the value
             MainThread.BeginInvokeOnMainThread(() =>
             {
