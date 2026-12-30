@@ -529,6 +529,9 @@ public sealed class LuxDroidHost
         }
         this._inFront = true;
         this.Refresh();
+        // A start that failed is tried again; one that waits for the local network has its own way back
+        if (this._runner.Queued is not null && !this._runner.WaitingForLocalNetwork)
+            this.StartStopped();
     }
 
     /// <summary>

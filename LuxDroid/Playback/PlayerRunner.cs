@@ -8,6 +8,7 @@ using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Platform;
 using LuxHPA.Player;
+using System.Diagnostics;
 using RejectCode = LuxHPA.Protocol.Messages.RejectCode;
 
 namespace LuxDroid.Playback;
@@ -18,6 +19,21 @@ namespace LuxDroid.Playback;
 /// </summary>
 internal sealed class PlayerRunner
 {
+    #region Constants
+
+    /// <summary>
+    /// How long a start waits for the music volume of Android to reach its minimum, in milliseconds: while Android moves
+    /// media to another output it still tells the volume of the output before
+    /// </summary>
+    private const int VOLUME_SETTLE_MS = 2_000;
+
+    /// <summary>
+    /// The pause between two tries to lower the music volume of Android, in milliseconds
+    /// </summary>
+    private const int VOLUME_RETRY_MS = 200;
+
+    #endregion
+
     #region Class fields
 
     /// <summary>
@@ -144,12 +160,17 @@ internal sealed class PlayerRunner
             try
             {
                 int? device = setup.Driver.AndroidDevice;
+                long lowering = Stopwatch.GetTimestamp();
                 RunningPlayer started;
 
                 AndroidLibrary.Configure(new AndroidConfiguration(Chosen: new ChosenDriver(setup.Output.Id, setup.Driver.Backend)));
                 // The music volume attenuates only from its minimum; a device with a fixed volume has none
-                if (device is not null && !VolumeKeys.LowerMusic(this._context, this._logger))
-                    throw new PlayerException("the music volume of Android does not go to its minimum");
+                while (device is not null && !VolumeKeys.LowerMusic(this._context, this._logger))
+                {
+                    if (Stopwatch.GetElapsedTime(lowering).TotalMilliseconds >= VOLUME_SETTLE_MS)
+                        throw new PlayerException("the music volume of Android does not go to its minimum");
+                    Thread.Sleep(VOLUME_RETRY_MS);
+                }
                 this._player.Start(setup);
                 started = new RunningPlayer(setup.Name, $"{this._texts.Device(setup.Output)} · {this._texts.Driver(setup.Driver)}", device, this._player.Volume!);
                 MainThread.BeginInvokeOnMainThread(() => PlaybackService.PlayerStarted(started));
