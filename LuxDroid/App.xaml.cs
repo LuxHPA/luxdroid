@@ -10,12 +10,14 @@ using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxDroid.Settings;
 using LuxDroid.Theme;
+using LuxHPA.Api.Presentation;
 
 namespace LuxDroid;
 
 /// <summary>
 /// The MAUI application, in the theme of the settings, with one window: the first run until a LuxDSP is set, then
-/// the tabs. The errors of the player of the phone come as a Snackbar over any page.
+/// the tabs. The errors of the player of the phone, and the tracks the player the app controls could not play, come as a
+/// Snackbar over any page.
 /// </summary>
 public partial class App : Application
 {
@@ -63,6 +65,8 @@ public partial class App : Application
                     _ => message.Text,
                 },
                 error: true));
+        services.GetRequiredService<PhoneServer>().TrackFailed +=
+            title => Snackbar.Show(texts.TrackFailure(title), error: true);
         services.GetRequiredService<PhoneServer>().SignInNeeded += () => SignInSheet.Show(services);
         services.GetRequiredService<PhoneServer>().Start();
         services.GetRequiredService<FootPlayer>().Start();

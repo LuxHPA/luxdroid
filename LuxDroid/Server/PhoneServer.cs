@@ -245,6 +245,11 @@ public sealed class PhoneServer
         this._takeHub = new Java.Lang.Runnable(this.TakeHub);
         this._followed = new FollowedPlayer(hub, MainThread.BeginInvokeOnMainThread, SystemClock.ElapsedRealtime, logger);
         this._followed.Answered += this.Raise;
+        this._followed.TrackFailed += title =>
+        {
+            if (this._visibility.Visible)
+                this.TrackFailed?.Invoke(title);
+        };
         hub.ReadWholeControl(visibility.Visible);
         hub.Opened += () => MainThread.BeginInvokeOnMainThread(() =>
         {
@@ -300,6 +305,12 @@ public sealed class PhoneServer
     /// the screen; after that the user signs in from the state of the phone
     /// </summary>
     public event Action? SignInNeeded;
+
+    /// <summary>
+    /// Raised on the main thread when the target could not play a track while a page is on the screen, with the title of
+    /// the track
+    /// </summary>
+    public event Action<string>? TrackFailed;
 
     /// <summary>
     /// Raised on the main thread when <see cref="NowPlaying"/> changed, also off the screen; a state that only moves
