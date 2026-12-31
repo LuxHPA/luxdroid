@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Logging;
 using LuxHPA.Output;
+using LuxHPA.Player;
 using System.Diagnostics;
 
 namespace LuxDroid.Core;
@@ -165,14 +166,17 @@ public sealed class PlayTest : IDisposable
     /// <summary>
     /// Starts playing <paramref name="file"/> on <paramref name="output"/> with <paramref name="driver"/>, replacing the
     /// test that plays; with <paramref name="repeat"/>, the file plays in a loop until <see cref="Stop"/>. It returns at
-    /// once: the test closes the one it replaces, then opens the output, and reports what fails in <see cref="State"/>.
+    /// once: the test closes the one it replaces, runs <paramref name="prepare"/>, then opens the output, and reports
+    /// what fails in <see cref="State"/>.
     /// The output of a USB driver is read only while it is the chosen one of <see cref="AndroidLibrary.Configure"/>
     /// </summary>
     /// <param name="output">The output</param>
     /// <param name="driver">The driver of the output</param>
     /// <param name="file">The test file</param>
     /// <param name="repeat">The file plays in a loop</param>
-    public void Start(AndroidOutputInfo output, AndroidDriverInfo driver, TestFile file, bool repeat)
+    /// <param name="prepare">Prepares the output on the thread of the test; the output stays closed when it throws a
+    /// <see cref="PlayerException"/></param>
+    public void Start(AndroidOutputInfo output, AndroidDriverInfo driver, TestFile file, bool repeat, Action prepare)
     {
         lock (this._gate)
         {
@@ -181,7 +185,7 @@ public sealed class PlayTest : IDisposable
 
             previous?.Stop();
             this._state = opening;
-            this._session = new Session(this, output, driver, file, repeat, previous, opening);
+            this._session = new Session(this, output, driver, file, repeat, prepare, previous, opening);
         }
     }
 
@@ -313,6 +317,11 @@ public sealed class PlayTest : IDisposable
         private readonly bool _repeat;
 
         /// <summary>
+        /// Prepares the output before it opens
+        /// </summary>
+        private readonly Action _prepare;
+
+        /// <summary>
         /// The test this one replaces, which closes its output first
         /// </summary>
         private readonly Session? _previous;
@@ -360,15 +369,19 @@ public sealed class PlayTest : IDisposable
         /// <param name="driver">The driver of the output</param>
         /// <param name="file">The test file</param>
         /// <param name="repeat">The file plays in a loop</param>
+        /// <param name="prepare">Prepares the output before it opens</param>
         /// <param name="previous">The test it replaces</param>
         /// <param name="opening">The state while the output opens</param>
-        public Session(PlayTest owner, AndroidOutputInfo output, AndroidDriverInfo driver, TestFile file, bool repeat, Session? previous, PlayTestState opening)
+        public Session(
+            PlayTest owner, AndroidOutputInfo output, AndroidDriverInfo driver, TestFile file, bool repeat, Action prepare,
+            Session? previous, PlayTestState opening)
         {
             this._owner = owner;
             this._output = output;
             this._driver = driver;
             this._file = file;
             this._repeat = repeat;
+            this._prepare = prepare;
             this._previous = previous;
             this._opening = opening;
             this._thread = new Thread(this.Run) { IsBackground = true, Name = "luxdroid-session" };
@@ -473,8 +486,8 @@ public sealed class PlayTest : IDisposable
         }
 
         /// <summary>
-        /// Opens the output in the format that carries the file unchanged, once the driver plays the file and its asset
-        /// holds what the index declares. A failure to open fails the test with its reason
+        /// Prepares the output and opens it in the format that carries the file unchanged, once the driver plays the file
+        /// and its asset holds what the index declares. A failure to prepare or to open it fails the test with its reason
         /// </summary>
         /// <returns>The open output, or null when the test failed</returns>
         private OpenedOutput? Open()
@@ -494,6 +507,7 @@ public sealed class PlayTest : IDisposable
             openedAt = Stopwatch.GetTimestamp();
             try
             {
+                this._prepare();
                 // The output library carries stereo frames
                 if (this._file.Channels != 2)
                     throw new PlayTestException($"{this._driver.Id} plays stereo only");
@@ -538,7 +552,7 @@ public sealed class PlayTest : IDisposable
             }
             catch (Exception error)
             {
-                if (error is not OutputException && error is not PlayTestException && error is not FormatException && error is not IOException)
+                if (error is not (OutputException or PlayTestException or PlayerException or FormatException or IOException))
                     throw;
                 logger.LogError("play {File} on {Output} failed: {Error}", this._file.Id, this._output.Id, error.Message);
                 lock (this._owner._gate)

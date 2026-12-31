@@ -647,7 +647,7 @@ public sealed class LuxDroidHost
     /// <summary>
     /// Plays <paramref name="file"/> on the output and the driver of the settings, replacing the test that plays; with
     /// <paramref name="repeat"/> until <see cref="StopTest"/>. On a driver of Android the music volume goes to its
-    /// minimum first.
+    /// minimum first, or the test fails.
     /// </summary>
     /// <param name="file">The test file</param>
     /// <param name="repeat">Whether the file plays in a loop</param>
