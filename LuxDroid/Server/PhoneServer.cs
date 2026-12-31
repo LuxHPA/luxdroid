@@ -730,7 +730,7 @@ public sealed class PhoneServer
             return false;
         this._seenControl = revision;
         this.Control = snapshot;
-        this._control.Take(snapshot.Control, snapshot.Settings.Revision, this._run.Token);
+        this._control.Take(ControlHeader.Of(snapshot), this._run.Token);
         return true;
     }
 
