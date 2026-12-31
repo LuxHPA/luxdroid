@@ -389,7 +389,7 @@ public sealed class AppSettingsStore
     /// The options of the USB driver: the USB page with the warm-up of the output page
     /// </summary>
     public UsbOptions UsbOptions => new UsbOptions(
-        this.Usb.Buffer, this.Usb.Packets, this.Usb.BusSpeed, true, (uint)this.Output.WarmUpMs);
+        this.Usb.Buffer, this.Usb.Packets, this.Usb.BusSpeed, (uint)this.Output.WarmUpMs);
 
     #endregion
 

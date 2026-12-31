@@ -132,10 +132,8 @@ public sealed record ChosenDriver(string Output, Backend? Backend)
 /// <param name="Buffer">Audio queued in the kernel ahead of the DAC</param>
 /// <param name="Packets">How the queue is cut into URBs</param>
 /// <param name="BusSpeed">The bus speed of a device whose speed the kernel does not report</param>
-/// <param name="ReleaseBandwidth">The interfaces go idle at the end of a stream, which frees the bus bandwidth they
-/// hold</param>
 /// <param name="WarmUpMs">Milliseconds of silence a stream plays before the audio, while the DAC locks on it</param>
-public sealed record UsbOptions(UsbBuffer Buffer, UsbPackets Packets, UsbBusSpeed BusSpeed, bool ReleaseBandwidth, uint WarmUpMs);
+public sealed record UsbOptions(UsbBuffer Buffer, UsbPackets Packets, UsbBusSpeed BusSpeed, uint WarmUpMs);
 
 /// <summary>
 /// Audio queued in the kernel ahead of the DAC: <c>{"ms": n}</c> or <c>{"frames": n}</c> in JSON

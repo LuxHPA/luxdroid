@@ -19,11 +19,11 @@ public class AndroidModelsTests
     [Fact]
     public void AUsbBufferIsAnObjectOfOneMember()
     {
-        AndroidConfiguration configuration = new AndroidConfiguration(Usb: new UsbOptions(new UsbBuffer(UsbBufferUnit.Ms, 20), UsbPackets.Large, UsbBusSpeed.High, true, 100));
+        AndroidConfiguration configuration = new AndroidConfiguration(Usb: new UsbOptions(new UsbBuffer(UsbBufferUnit.Ms, 20), UsbPackets.Large, UsbBusSpeed.High, 100));
         string json = JsonSerializer.Serialize(configuration, AndroidJsonContext.Default.AndroidConfiguration);
         AndroidConfiguration? read = JsonSerializer.Deserialize(json.Replace("\"ms\"", "\"frames\""), AndroidJsonContext.Default.AndroidConfiguration);
 
-        Assert.Equal("{\"usb\":{\"buffer\":{\"ms\":20},\"packets\":\"large\",\"busSpeed\":\"high\",\"releaseBandwidth\":true,\"warmUpMs\":100}}", json);
+        Assert.Equal("{\"usb\":{\"buffer\":{\"ms\":20},\"packets\":\"large\",\"busSpeed\":\"high\",\"warmUpMs\":100}}", json);
         Assert.Equal(new UsbBuffer(UsbBufferUnit.Frames, 20), read!.Usb!.Buffer);
     }
 
@@ -65,7 +65,7 @@ public class AndroidModelsTests
     /// <returns>The configuration</returns>
     private static string ConfigurationJson(string buffer)
     {
-        return "{\"usb\":{\"buffer\":" + buffer + ",\"packets\":\"default\",\"busSpeed\":\"automatic\",\"releaseBandwidth\":false,\"warmUpMs\":0}}";
+        return "{\"usb\":{\"buffer\":" + buffer + ",\"packets\":\"default\",\"busSpeed\":\"automatic\",\"warmUpMs\":0}}";
     }
 
     /// <summary>
