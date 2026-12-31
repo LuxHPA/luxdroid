@@ -137,7 +137,7 @@ public static partial class OutputTexts
     /// <summary>
     /// A gap the output library counts, as «3 underruns»
     /// </summary>
-    [GeneratedRegex(@"^(\d+) (packets lost|underruns|frames of silence)$")]
+    [GeneratedRegex(@"^(\d+) (packets lost|underruns)$")]
     private static partial Regex GapCount();
 
     /// <summary>

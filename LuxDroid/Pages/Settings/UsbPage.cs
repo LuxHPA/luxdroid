@@ -31,11 +31,6 @@ public sealed class UsbPage : SettingsFormPage
     /// </summary>
     private readonly Select<UsbPackets> _packets;
 
-    /// <summary>
-    /// Whether the interfaces go idle at the end of a stream
-    /// </summary>
-    private readonly ToggleRow _releaseBandwidth;
-
     #endregion
 
     #region Constructor
@@ -72,8 +67,7 @@ public sealed class UsbPage : SettingsFormPage
                 new Choice<UsbPackets>(UsbPackets.Two, texts["usb.packetsTwo"]),
             },
             usb.Packets);
-        this._releaseBandwidth = new ToggleRow(texts["usb.releaseBandwidth"], usb.ReleaseBandwidth);
-        this.AddFields(this._buffer, this._busSpeed, this._packets, this._releaseBandwidth);
+        this.AddFields(this._buffer, this._busSpeed, this._packets);
     }
 
     #endregion
@@ -98,7 +92,7 @@ public sealed class UsbPage : SettingsFormPage
     /// <inheritdoc />
     protected override bool Collect()
     {
-        this.Settings.Save(new UsbSettings(this._buffer.Value, this._busSpeed.Value, this._packets.Value, this._releaseBandwidth.On));
+        this.Settings.Save(new UsbSettings(this._buffer.Value, this._busSpeed.Value, this._packets.Value));
         return true;
     }
 

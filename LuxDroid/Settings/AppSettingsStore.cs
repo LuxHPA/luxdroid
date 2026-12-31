@@ -137,7 +137,6 @@ public sealed class AppSettingsStore
         this._preferences.Set(Keys.USB_BUFFER, BufferKey(value.Buffer));
         this._preferences.Set(Keys.USB_BUS_SPEED, value.BusSpeed.ToString());
         this._preferences.Set(Keys.USB_PACKETS, value.Packets.ToString());
-        this._preferences.Set(Keys.USB_RELEASE_BANDWIDTH, value.ReleaseBandwidth);
         this.Usb = value;
         this.Changed?.Invoke();
     }
@@ -268,8 +267,7 @@ public sealed class AppSettingsStore
         return new UsbSettings(
             UsbSettings.Buffers.FirstOrDefault(option => BufferKey(option) == buffer, usb.Buffer),
             Enum.Parse<UsbBusSpeed>(preferences.Get(Keys.USB_BUS_SPEED, usb.BusSpeed.ToString())),
-            Enum.Parse<UsbPackets>(preferences.Get(Keys.USB_PACKETS, usb.Packets.ToString())),
-            preferences.Get(Keys.USB_RELEASE_BANDWIDTH, usb.ReleaseBandwidth));
+            Enum.Parse<UsbPackets>(preferences.Get(Keys.USB_PACKETS, usb.Packets.ToString())));
     }
 
     /// <summary>
@@ -390,7 +388,8 @@ public sealed class AppSettingsStore
     /// <summary>
     /// The options of the USB driver: the USB page with the warm-up of the output page
     /// </summary>
-    public UsbOptions UsbOptions => new UsbOptions(this.Usb.Buffer, this.Usb.Packets, this.Usb.BusSpeed, this.Usb.ReleaseBandwidth, (uint)this.Output.WarmUpMs);
+    public UsbOptions UsbOptions => new UsbOptions(
+        this.Usb.Buffer, this.Usb.Packets, this.Usb.BusSpeed, true, (uint)this.Output.WarmUpMs);
 
     #endregion
 
@@ -521,11 +520,6 @@ public sealed class AppSettingsStore
         /// How the USB queue is cut into transfers
         /// </summary>
         public const string USB_PACKETS = "usbPackets";
-
-        /// <summary>
-        /// Whether the DAC frees the bus bandwidth when the stream stops
-        /// </summary>
-        public const string USB_RELEASE_BANDWIDTH = "usbReleaseBandwidth";
 
         /// <summary>
         /// Whether the app starts for a DAC plugged in

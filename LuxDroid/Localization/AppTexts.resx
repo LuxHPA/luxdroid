@@ -233,13 +233,11 @@
   <data name="usb.packetsLarge" xml:space="preserve"><value>Fewer, larger transfers</value></data>
   <data name="usb.packetsOne" xml:space="preserve"><value>1 packet per transfer</value></data>
   <data name="usb.packetsTwo" xml:space="preserve"><value>2 packets per transfer</value></data>
-  <data name="usb.releaseBandwidth" xml:space="preserve"><value>Release bandwidth when stopped</value></data>
   <data name="verification.bit-exact path" xml:space="preserve"><value>bit-exact path</value></data>
   <data name="verification.bit-exact path with gaps" xml:space="preserve"><value>bit-exact path with gaps</value></data>
   <data name="verification.bit-perfect by Android" xml:space="preserve"><value>bit-perfect by Android</value></data>
   <data name="verification.bit-perfect guaranteed" xml:space="preserve"><value>bit-perfect guaranteed</value></data>
   <data name="verification.direct to HAL" xml:space="preserve"><value>direct to HAL</value></data>
-  <data name="verification.gap.frames of silence" xml:space="preserve"><value>{0} frames of silence</value></data>
   <data name="verification.gap.packets lost" xml:space="preserve"><value>{0} packets lost</value></data>
   <data name="verification.gap.underruns" xml:space="preserve"><value>{0} underruns</value></data>
   <data name="verification.mixed/resampled possible" xml:space="preserve"><value>mixed/resampled possible</value></data>

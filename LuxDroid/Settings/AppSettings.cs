@@ -142,13 +142,13 @@ public sealed record VolumeSettings(
 /// <param name="Buffer">Audio queued ahead of the DAC</param>
 /// <param name="BusSpeed">The bus speed of a DAC whose speed Android does not report</param>
 /// <param name="Packets">How the queue is cut into transfers</param>
-/// <param name="ReleaseBandwidth">The DAC frees the bus bandwidth when the stream stops</param>
-public sealed record UsbSettings(UsbBuffer Buffer, UsbBusSpeed BusSpeed, UsbPackets Packets, bool ReleaseBandwidth)
+public sealed record UsbSettings(UsbBuffer Buffer, UsbBusSpeed BusSpeed, UsbPackets Packets)
 {
     /// <summary>
-    /// 200 ms in transfers of 4 ms, the bus speed of the descriptors, the bandwidth released
+    /// 200 ms in transfers of 4 ms, the bus speed of the descriptors
     /// </summary>
-    public static UsbSettings Default { get; } = new UsbSettings(new UsbBuffer(UsbBufferUnit.Ms, 200), UsbBusSpeed.Automatic, UsbPackets.Default, true);
+    public static UsbSettings Default { get; } = new UsbSettings(
+        new UsbBuffer(UsbBufferUnit.Ms, 200), UsbBusSpeed.Automatic, UsbPackets.Default);
 
     /// <summary>
     /// The USB buffers the settings offer
@@ -374,7 +374,7 @@ public enum ThemeSetting
 public sealed record AdvancedSettings(string PlayerName, long OutputBufferKb, ThemeSetting Theme)
 {
     /// <summary>
-    /// The buffers are in KB of 1024 bytes, as the <c>-b</c> option of LuxPlayer
+    /// The bytes in a KB of the buffers
     /// </summary>
     public const long KB = 1024;
 
