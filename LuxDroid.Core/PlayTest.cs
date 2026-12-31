@@ -51,19 +51,24 @@ public enum PlayTestStatus
 /// <param name="FileId">The file that plays or played last</param>
 /// <param name="PositionSeconds">Seconds of the file played; with repeat, within the file</param>
 /// <param name="DurationSeconds">Seconds the file lasts</param>
-/// <param name="Underruns">Times the ring of the output ran empty while the file played, once the output is open</param>
 /// <param name="Error">Why the test failed</param>
 /// <param name="Verification">What the driver granted, once it is open; at the end, the last one, without the hardware
 /// volume</param>
 public sealed record PlayTestState(
-    PlayTestStatus Status, string? FileId, double PositionSeconds, double DurationSeconds, ulong? Underruns, string? Error, Verification? Verification)
+    PlayTestStatus Status, string? FileId, double PositionSeconds, double DurationSeconds, string? Error,
+    Verification? Verification)
 {
     #region Properties
 
     /// <summary>
     /// The state before the first test
     /// </summary>
-    public static PlayTestState Idle { get; } = new PlayTestState(PlayTestStatus.Idle, null, 0.0, 0.0, null, null, null);
+    public static PlayTestState Idle { get; } = new PlayTestState(PlayTestStatus.Idle, null, 0.0, 0.0, null, null);
+
+    /// <summary>
+    /// Times the output ran dry while the file played, in its ring or in the device, once the driver is open
+    /// </summary>
+    public ulong? Underruns => this.Verification?.Gaps.Underruns;
 
     #endregion
 }
@@ -589,7 +594,9 @@ public sealed class PlayTest : IDisposable
                 filler.Stop();
             }
             this._holdsUsb = false;
-            this._owner._logger.LogInformation("playback {Status} after {Seconds:F2} s, xruns {Xruns}", outcome.Status, Stopwatch.GetElapsedTime(startedAt).TotalSeconds, outcome.Underruns);
+            this._owner._logger.LogInformation(
+                "playback {Status} after {Seconds:F2} s, xruns {Xruns}", outcome.Status,
+                Stopwatch.GetElapsedTime(startedAt).TotalSeconds, outcome.Verification?.Gaps.Underruns);
             lock (this._owner._gate)
             {
                 this._owner._state = this._owner._state with
@@ -642,17 +649,12 @@ public sealed class PlayTest : IDisposable
                     logger.LogError("playback failed at {Seconds:F2} s: {Error}", seconds, lost);
                     lock (this._owner._gate)
                         this._owner._state = this._owner._state with { Error = lost };
-                    return new PlayOutcome(PlayTestStatus.Failed, verification, underruns);
+                    return new PlayOutcome(PlayTestStatus.Failed, verification);
                 }
                 if (played > 0 && !firstFrames)
                 {
                     firstFrames = true;
                     logger.LogInformation("first frames played {Milliseconds} ms after start", (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
-                }
-                if (position.Underruns > underruns)
-                {
-                    logger.LogWarning("xruns: {Count} (+{Added}) at {Seconds:F2} s", position.Underruns, position.Underruns - underruns, seconds);
-                    underruns = position.Underruns;
                 }
                 this.ApplyHardwareRequests(output);
                 // What a USB DAC granted follows its open at the first frames
@@ -666,17 +668,23 @@ public sealed class PlayTest : IDisposable
                     if (error.Status != OutputStatus.Invalid)
                         throw;
                 }
+                if (verification?.Gaps.Underruns > underruns)
+                {
+                    logger.LogWarning(
+                        "xruns: {Count} (+{Added}) at {Seconds:F2} s", verification.Gaps.Underruns,
+                        verification.Gaps.Underruns - underruns, seconds);
+                    underruns = verification.Gaps.Underruns;
+                }
                 lock (this._owner._gate)
                 {
                     this._owner._state = this._owner._state with
                     {
                         PositionSeconds = this._repeat ? seconds % this._file.DurationSeconds : seconds,
-                        Underruns = position.Underruns,
                         Verification = verification,
                     };
                 }
                 if (draining && output.Drained())
-                    return new PlayOutcome(PlayTestStatus.Finished, verification, underruns);
+                    return new PlayOutcome(PlayTestStatus.Finished, verification);
                 if (played != progressPlayed)
                 {
                     progressPlayed = played;
@@ -688,10 +696,10 @@ public sealed class PlayTest : IDisposable
                     logger.LogError("playback failed at {Seconds:F2} s: {Error}", seconds, stalled);
                     lock (this._owner._gate)
                         this._owner._state = this._owner._state with { Error = stalled };
-                    return new PlayOutcome(PlayTestStatus.Failed, verification, underruns);
+                    return new PlayOutcome(PlayTestStatus.Failed, verification);
                 }
                 if (this._stopping)
-                    return new PlayOutcome(PlayTestStatus.Stopped, verification, underruns);
+                    return new PlayOutcome(PlayTestStatus.Stopped, verification);
             }
         }
 
@@ -894,8 +902,7 @@ public sealed class PlayTest : IDisposable
     /// </summary>
     /// <param name="Status">Finished, stopped or failed</param>
     /// <param name="Verification">What the driver granted, read last</param>
-    /// <param name="Underruns">Underruns the output counted</param>
-    private sealed record PlayOutcome(PlayTestStatus Status, Verification? Verification, ulong Underruns);
+    private sealed record PlayOutcome(PlayTestStatus Status, Verification? Verification);
 
     #endregion
 }
