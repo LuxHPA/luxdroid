@@ -424,12 +424,12 @@ public sealed class PhoneServer
     /// <summary>
     /// Keeps a state of the control of the hub in place of the one not taken yet. A thread of the hub
     /// </summary>
-    /// <param name="state">The state of the control</param>
+    /// <param name="header">The state of the control with the revision of the settings</param>
     /// <param name="revision">The revision of its control plane</param>
-    private void KeepControlState(ControlState state, ulong revision)
+    private void KeepControlState(ControlHeader header, ulong revision)
     {
         lock (this._hubGate)
-            this._hubControlState = new HubControlState(state, revision);
+            this._hubControlState = new HubControlState(header, revision);
         this.QueueHub();
     }
 
@@ -474,8 +474,8 @@ public sealed class PhoneServer
 
     /// <summary>
     /// Takes the messages of the hub kept so far: the control plane, then the player and the players in the order of
-    /// their revisions. A state of the control other than the one of the control plane taken last has the whole state
-    /// read again.
+    /// their revisions. A state of the control or a revision of the settings other than those of the control plane
+    /// taken last has the whole state read again.
     /// </summary>
     private void TakeHub()
     {
@@ -501,7 +501,8 @@ public sealed class PhoneServer
             changed |= this.TakeControl(control.Value.Snapshot, control.Value.Revision);
         // Before the first control plane, the reading of the hub just opened brings the state
         if (controlState.HasValue && this.Control is not null && controlState.Value.Revision > this._seenControl
-            && controlState.Value.State != this.Control.Control)
+            && (controlState.Value.Header.Control != this.Control.Control
+                || controlState.Value.Header.Settings.Revision != this.Control.Settings.Revision))
             this.Read();
         if (followed.HasValue && players is not null && followed.Value.Live.Revision < players.Revision)
         {
@@ -715,7 +716,8 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Takes a control plane newer than the one seen; a control that connected or went reads its capabilities again
+    /// Takes a control plane newer than the one seen; a control that connected or went, or that new settings may have
+    /// named, reads its capabilities again
     /// </summary>
     /// <param name="snapshot">The control plane</param>
     /// <param name="revision">Its revision</param>
@@ -725,9 +727,10 @@ public sealed class PhoneServer
         if (revision <= this._seenControl)
             return false;
         this._seenControl = revision;
-        ControlState? before = this.Control?.Control;
+        ControlSnapshot? before = this.Control;
         this.Control = snapshot;
-        if (snapshot.Control != before || (snapshot.Control == ControlState.Connected && this.Info is null))
+        if (snapshot.Control != before?.Control || snapshot.Settings.Revision != before.Settings.Revision
+            || (snapshot.Control == ControlState.Connected && this.Info is null))
             this.ReadInfo();
         return true;
     }
@@ -917,9 +920,9 @@ public sealed class PhoneServer
     /// <summary>
     /// A state of the control of the hub not taken yet
     /// </summary>
-    /// <param name="State">The state of the control</param>
+    /// <param name="Header">The state of the control with the revision of the settings</param>
     /// <param name="Revision">The revision of its control plane</param>
-    private readonly record struct HubControlState(ControlState State, ulong Revision);
+    private readonly record struct HubControlState(ControlHeader Header, ulong Revision);
 
     /// <summary>
     /// A state of the followed player of the hub not taken yet
