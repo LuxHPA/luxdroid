@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxDroid.Core;
 using LuxDroid.Pages.Music;
 using LuxDroid.Playback;
 using LuxDroid.Server;
 using LuxHPA.Api;
+using LuxHPA.Api.Presentation;
 using Microsoft.Extensions.Logging;
 using ServerVolume = LuxHPA.Api.PlayerVolume;
 using LuxDroid.Design;
@@ -14,7 +16,8 @@ namespace LuxDroid.Pages.Player;
 /// <summary>
 /// The volume of the player: the mute, the bar in dB or by position over the levels of its scale with the level, − and
 /// + for a volume by steps, the mute alone on an output with one level; hidden for a fixed volume. The bar shows the
-/// level under the finger while it is dragged, and sets it where the drag ends.
+/// level under the finger while it is dragged, and sets it where the drag ends. A drag ends without setting anything
+/// when the scale, the output or the player changes under it.
 /// </summary>
 public sealed class PlayerVolumeRow : VolumeRow
 {
@@ -51,9 +54,14 @@ public sealed class PlayerVolumeRow : VolumeRow
     private PhoneVolume? _phoneVolume;
 
     /// <summary>
-    /// The volume is being dragged
+    /// The control of the volume, which holds the bar while it is dragged
     /// </summary>
-    private bool _sliding;
+    private readonly VolumeSlider _slider = new VolumeSlider();
+
+    /// <summary>
+    /// The levels the drag under way started on; null without one
+    /// </summary>
+    private IReadOnlyList<double?>? _dragged;
 
     #endregion
 
@@ -74,22 +82,17 @@ public sealed class PlayerVolumeRow : VolumeRow
         this._server = server;
         this._commands = commands;
         this._logger = logger;
-        this.Bar.DragStarted += (_, _) => this._sliding = true;
+        this.Bar.DragStarted += (_, _) =>
+        {
+            this._dragged = this._slider.Levels;
+            this._slider.Hold(this._dragged, this.Bar.Value);
+        };
         this.Bar.ValueChanged += (_, change) =>
         {
-            PhoneVolume? target = this._phoneVolume;
-            List<double?>? scale = target?.Volume?.Scale;
-            if (target is not null && scale is not null && scale.Count > 0)
-                this.Level = target.Level(scale[(int)Math.Round(Math.Clamp(change.NewValue, 0, scale.Count - 1))]);
+            if (this._dragged is null || this._slider.Hold(this._dragged, change.NewValue))
+                this.Level = this._phoneVolume?.Level(this._slider.LevelAt(change.NewValue));
         };
-        this.Bar.DragCompleted += async (_, _) =>
-        {
-            PhoneVolume? target = this._phoneVolume;
-            List<double?>? scale = target?.Volume?.Scale;
-            this._sliding = false;
-            if (target is not null && scale is not null && scale.Count > 0)
-                await this._commands.RunAsync("player.volumeFailed", () => target.SetLevelAsync(scale[(int)Math.Round(this.Bar.Value)]));
-        };
+        this.Bar.DragCompleted += (_, _) => this.SetDragged();
 
         this._phoneVolume = new PhoneVolume(this._player, this._host, this._server, this._logger);
         this._phoneVolume.Changed += this.Show;
@@ -147,30 +150,59 @@ public sealed class PlayerVolumeRow : VolumeRow
     #region Private methods
 
     /// <summary>
+    /// Sets the level the drag ended at; a drag whose levels are no longer those of the volume gives the bar back to it
+    /// </summary>
+    private void SetDragged()
+    {
+        IReadOnlyList<double?> levels = this._dragged!;
+        double position = this.Bar.Value;
+
+        // The output or the player can have changed since the volume was last shown
+        this.Show();
+        this._dragged = null;
+        if (!this._slider.Hold(levels, position))
+            return;
+        PhoneVolume target = this._phoneVolume!;
+        double? level = this._slider.LevelAt(position);
+        this._slider.Settle(levels, position);
+        _ = this._commands.RunAsync("player.volumeFailed", () => target.SetLevelAsync(level));
+    }
+
+    /// <summary>
     /// Shows the volume: the bar in dB or by position over the levels of its scale, − and + for a volume by steps, the
     /// mute alone on an output with one level; nothing for a fixed volume
     /// </summary>
     private void Show()
     {
         PhoneVolume? target = this._phoneVolume;
-        ServerVolume? shown = target?.Volume;
-        bool bar;
 
-        if (target is null || shown is null)
+        this._slider.Show(target?.Volume, this.Owner);
+        this.IsVisible = this._slider.Offer != VolumeOffer.None;
+        this.Muted = target?.Volume?.Muted == true;
+        this.Offer(this._slider.Offer == VolumeOffer.Slider, this._slider.Offer == VolumeOffer.Steps);
+        if (this._slider.Offer == VolumeOffer.Slider)
         {
-            this.IsVisible = false;
-            return;
+            this.Bar.Maximum = this._slider.Maximum;
+            this.Bar.Value = this._slider.Position;
+            this.Level = target!.Level(this._slider.Level);
         }
+    }
 
-        this.IsVisible = shown.Kind != VolumeKind.Fixed;
-        this.Muted = shown.Muted;
-        bar = shown.Kind == VolumeKind.Absolute && shown.Scale is not null && shown.Scale.Count > 1;
-        this.Offer(bar, shown.Kind == VolumeKind.Incremental && shown.Value is null);
-        if (bar && !this._sliding)
+    #endregion
+
+    #region Properties
+
+    /// <summary>
+    /// What the volume shown belongs to: the run of the player of the phone and the output it plays on, which moves
+    /// before the player starts again there, and the player of the music server the app controls
+    /// </summary>
+    private object Owner
+    {
+        get
         {
-            this.Bar.Maximum = shown.Scale!.Count - 1;
-            this.Bar.Value = Math.Max(0, shown.Scale.IndexOf(shown.Value));
-            this.Level = target.Level(shown.Value);
+            OutputChoice? output = this._host.OutputList.ChosenOutput();
+
+            return (this._player.Volume, output?.Output.Id, output?.Driver.Id, this._server.MusicServerPlayerId);
         }
     }
 
