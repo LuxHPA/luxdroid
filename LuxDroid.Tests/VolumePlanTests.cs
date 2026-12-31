@@ -23,7 +23,7 @@ public class VolumePlanTests
     [Fact]
     public void BuiltInDacWithNativeDsdDeclaresIt()
     {
-        AppConfig config = Configured(Backend.AndroidBuiltInDac, ["u8"], () => null);
+        AppConfig config = Configured(Backend.AndroidBuiltInDac, [DsdFormat.U8], () => null);
 
         Assert.True(config.DeclaresDsd);
         Assert.Equal(DsdFormat.U8, config.Android.Bitstream);
@@ -36,7 +36,7 @@ public class VolumePlanTests
     [Fact]
     public void BuiltInDacWithDopDeclaresIt()
     {
-        AppConfig config = Configured(Backend.AndroidBuiltInDac, ["dop"], () => null);
+        AppConfig config = Configured(Backend.AndroidBuiltInDac, [DsdFormat.DopS32LeftLe], () => null);
 
         Assert.True(config.DeclaresDsd);
         Assert.Equal(DsdFormat.DopS32LeftLe, config.Android.Bitstream);
@@ -64,7 +64,7 @@ public class VolumePlanTests
         VolumePlan plan = VolumePlan.Of(Backend.AndroidAAudioShared, () => null, true, "output", NullLogger.Instance);
         AppConfig config = Configured(Backend.AndroidAAudioShared, [], () => null);
 
-        Assert.Equal(new VolumePlan(VolumeMode.Fixed, VolumeSteps.SoftwareScale, VolumeOwner.Android), plan);
+        Assert.Equal(new VolumePlan(VolumeMode.Fixed, DeviceScale.Software, VolumeOwner.Android), plan);
         Assert.False(config.DeclaresDsd);
     }
 
@@ -80,19 +80,20 @@ public class VolumePlanTests
         Assert.Equal(
             new VolumePlan(VolumeMode.Hardware, new DeviceScale(-60.0, 0.0), VolumeOwner.Steps),
             VolumePlan.Of(Backend.AndroidUsb, () => control, true, "output", NullLogger.Instance));
-        Assert.True(Configured(Backend.AndroidUsb, ["dop"], () => control).DeclaresDsd);
+        Assert.True(Configured(Backend.AndroidUsb, [DsdFormat.DopS32LeftLe], () => control).DeclaresDsd);
         Assert.Equal(
-            new VolumePlan(VolumeMode.Fixed, VolumeSteps.SoftwareScale, VolumeOwner.Fixed),
+            new VolumePlan(VolumeMode.Fixed, DeviceScale.Software, VolumeOwner.Fixed),
             VolumePlan.Of(Backend.AndroidUsb, () => noControl, true, "output", NullLogger.Instance));
-        Assert.True(Configured(Backend.AndroidUsb, ["dop"], () => noControl).DeclaresDsd);
+        Assert.True(Configured(Backend.AndroidUsb, [DsdFormat.DopS32LeftLe], () => noControl).DeclaresDsd);
         Assert.Equal(
-            new VolumePlan(VolumeMode.Software, VolumeSteps.SoftwareScale, VolumeOwner.Steps),
+            new VolumePlan(VolumeMode.Software, DeviceScale.Software, VolumeOwner.Steps),
             VolumePlan.Of(Backend.AndroidUsb, () => control, false, "output", NullLogger.Instance));
-        Assert.False(Configured(Backend.AndroidUsb, ["dop"], () => control, hardwareVolume: false).DeclaresDsd);
+        Assert.False(
+            Configured(Backend.AndroidUsb, [DsdFormat.DopS32LeftLe], () => control, hardwareVolume: false).DeclaresDsd);
         Assert.Equal(
-            new VolumePlan(VolumeMode.Software, VolumeSteps.SoftwareScale, VolumeOwner.Steps),
+            new VolumePlan(VolumeMode.Software, DeviceScale.Software, VolumeOwner.Steps),
             VolumePlan.Of(Backend.AndroidUsb, () => null, true, "output", NullLogger.Instance));
-        Assert.False(Configured(Backend.AndroidUsb, ["dop"], () => null).DeclaresDsd);
+        Assert.False(Configured(Backend.AndroidUsb, [DsdFormat.DopS32LeftLe], () => null).DeclaresDsd);
     }
 
     #endregion
@@ -104,11 +105,12 @@ public class VolumePlanTests
     /// <paramref name="formats"/>, with DoP preferred
     /// </summary>
     /// <param name="backend">The backend of the driver</param>
-    /// <param name="formats">The DSD formats of the driver, by their configuration names</param>
+    /// <param name="formats">The DSD formats of the driver</param>
     /// <param name="readDac">Reads the USB DAC</param>
     /// <param name="hardwareVolume">Whether the settings ask the DAC to set the volume</param>
     /// <returns>The configuration</returns>
-    private static AppConfig Configured(Backend backend, IReadOnlyList<string> formats, Func<DeviceQuery?> readDac, bool hardwareVolume = true)
+    private static AppConfig Configured(
+        Backend backend, IReadOnlyList<DsdFormat> formats, Func<DeviceQuery?> readDac, bool hardwareVolume = true)
     {
         AppConfig config = new AppConfig { Output = OutputTarget.Android };
 

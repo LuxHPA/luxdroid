@@ -93,12 +93,12 @@ public sealed class PlayerVolume
         if (owner == VolumeOwner.Steps)
         {
             int volume = steps.Volume(0);
-            int gain = steps.Gain(volume);
+            int gain = steps.Scale.Gain(volume);
             this._step = 0;
             this.Embedder.Set(gain, gain);
             if (align)
                 this.Embedder.Report(volume);
-            logger.LogInformation("volume set to {Volume}, {Db:F2} dB, step 0 of {Count}", volume, steps.Db(volume), steps.Count);
+            logger.LogInformation("volume set to {Volume}, {Db:F2} dB, step 0 of {Count}", volume, steps.Scale.Db(volume), steps.Count);
         }
         else
         {
@@ -140,7 +140,7 @@ public sealed class PlayerVolume
     /// <returns>The level</returns>
     public double Db(uint step)
     {
-        return this._steps.Db(this._steps.Volume(step));
+        return this._steps.Scale.Db(this._steps.Volume(step));
     }
 
     /// <summary>
@@ -200,7 +200,7 @@ public sealed class PlayerVolume
                 this._logger.LogInformation("Player page: music volume of Android {What}", mute ? "muted" : "unmuted");
                 return;
             }
-            gain = mute ? 0 : this._steps.Gain(this.Held);
+            gain = mute ? 0 : this._steps.Scale.Gain(this.Held);
             this.Embedder.Set(gain, gain);
             this._logger.LogInformation("Player page: {What} at step {Step} of {Count}", mute ? "muted" : "unmuted", current.Value, this._steps.Count);
         }
@@ -259,7 +259,7 @@ public sealed class PlayerVolume
     {
         // Hundredths of a dB; none for a control that reads no level, or reads minus infinity
         int? held = volume.Level.Kind == LevelKind.Decibels && volume.Level.Left != int.MinValue
-            ? this._steps.VolumeOf(volume.Level.Left / 100.0)
+            ? this._steps.Scale.VolumeOf(volume.Level.Left / 100.0)
             : null;
         uint followed;
 
@@ -322,7 +322,7 @@ public sealed class PlayerVolume
             else if (current is not null)
             {
                 int held = this._steps.Held(volume);
-                int gain = this._steps.Gain(held);
+                int gain = this._steps.Scale.Gain(held);
                 this._step = this._steps.Nearest(held);
                 this._held = held;
                 this._muted = false;
@@ -330,7 +330,7 @@ public sealed class PlayerVolume
                 // The music server shows what plays: LuxDSP marks the volume reported back, which does not return here
                 if (held != volume && !levelFixed)
                     this.Embedder.Report(held);
-                this._logger.LogDebug("music server volume {Volume}: volume {Held}, {Db:F2} dB, at step {Step} of {Count}", volume, held, this._steps.Db(held), this._step, this._steps.Count);
+                this._logger.LogDebug("music server volume {Volume}: volume {Held}, {Db:F2} dB, at step {Step} of {Count}", volume, held, this._steps.Scale.Db(held), this._step, this._steps.Count);
                 followed = this._step;
             }
         }
@@ -357,13 +357,13 @@ public sealed class PlayerVolume
     private void Apply(uint target, string cause)
     {
         int volume = this._steps.Volume(target);
-        int gain = this._steps.Gain(volume);
+        int gain = this._steps.Scale.Gain(volume);
 
         this._step = target;
         this._held = null;
         this._muted = false;
         this.Embedder.Set(gain, gain);
-        this._logger.LogDebug("{Cause}: step {Step} of {Count}, volume {Volume}, {Db:F2} dB", cause, target, this._steps.Count, volume, this._steps.Db(volume));
+        this._logger.LogDebug("{Cause}: step {Step} of {Count}, volume {Volume}, {Db:F2} dB", cause, target, this._steps.Count, volume, this._steps.Scale.Db(volume));
     }
 
     /// <summary>

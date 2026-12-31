@@ -1,22 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Simone Filippini <info@simonefilippini.it>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using LuxHPA.Player.Configuration;
 using LuxHPA.Protocol;
 
 namespace LuxDroid.Core;
 
 /// <summary>
-/// The levels of a device scale in dB: at neutral volume 0 and at the top neutral volume
-/// </summary>
-/// <param name="Bottom">The level of neutral volume 0, in dB</param>
-/// <param name="Top">The level of the top neutral volume, in dB</param>
-public readonly record struct DeviceScale(double Bottom, double Top);
-
-/// <summary>
 /// The steps of the volume keys on the neutral volume, 0 to <see cref="ProtocolLimits.MaxVolume"/>: step 0 is the
-/// minimum, step <see cref="Count"/> the maximum. A neutral volume stands for a level on the device scale, linear in dB
-/// from <see cref="BottomDb"/> at 0 to <see cref="TopDb"/> at <see cref="ProtocolLimits.MaxVolume"/>, which a USB DAC
-/// applies on its Feature Unit, the player on the samples otherwise
+/// minimum, step <see cref="Count"/> the maximum. A neutral volume stands for a level on <see cref="Scale"/>, which a
+/// USB DAC applies on its Feature Unit, the player on the samples otherwise
 /// </summary>
 public readonly record struct VolumeSteps
 {
@@ -33,8 +26,8 @@ public readonly record struct VolumeSteps
 
     /// <summary>
     /// The steps the settings ask for, from <paramref name="minVolume"/> to <paramref name="maxVolume"/>, on the device
-    /// scale of <paramref name="scale"/>: the range of the Feature Unit, or <see cref="SoftwareScale"/> for the player on
-    /// the samples. The scale goes down to <see cref="GAIN_FLOOR_DB"/> at most and up to 0 dB at most
+    /// scale of <paramref name="scale"/>: the range of the Feature Unit, or <see cref="DeviceScale.Software"/> for the
+    /// player on the samples. The scale goes down to <see cref="GAIN_FLOOR_DB"/> at most and up to 0 dB at most
     /// </summary>
     /// <param name="count">Steps above the minimum; at least one</param>
     /// <param name="minVolume">The neutral volume of step 0</param>
@@ -42,11 +35,13 @@ public readonly record struct VolumeSteps
     /// <param name="scale">The levels of the device scale in dB, at neutral 0 and at its top</param>
     public VolumeSteps(uint count, int minVolume, int maxVolume, DeviceScale scale)
     {
+        double top;
+
         this.Count = Math.Max(count, 1);
         this.MinVolume = Math.Clamp(minVolume, 0, ProtocolLimits.MaxVolume);
         this.MaxVolume = Math.Clamp(maxVolume, this.MinVolume, ProtocolLimits.MaxVolume);
-        this.TopDb = Math.Min(scale.Top, 0.0);
-        this.BottomDb = Math.Min(Math.Max(scale.Bottom, GAIN_FLOOR_DB), this.TopDb);
+        top = Math.Min(scale.Top, 0.0);
+        this.Scale = new DeviceScale(Math.Min(Math.Max(scale.Bottom, GAIN_FLOOR_DB), top), top);
     }
 
     #endregion
@@ -102,16 +97,6 @@ public readonly record struct VolumeSteps
     }
 
     /// <summary>
-    /// The level of the neutral <paramref name="volume"/> on the device scale
-    /// </summary>
-    /// <param name="volume">The neutral volume, 0 to <see cref="ProtocolLimits.MaxVolume"/></param>
-    /// <returns>The level in dB</returns>
-    public double Db(int volume)
-    {
-        return this.BottomDb + volume * (this.TopDb - this.BottomDb) / ProtocolLimits.MaxVolume;
-    }
-
-    /// <summary>
     /// The neutral volume the player plays at for the neutral <paramref name="volume"/> of the music server: capped
     /// within <see cref="MinVolume"/> and <see cref="MaxVolume"/>
     /// </summary>
@@ -122,44 +107,9 @@ public readonly record struct VolumeSteps
         return Math.Clamp(volume, this.MinVolume, this.MaxVolume);
     }
 
-    /// <summary>
-    /// The 16.16 fixed point gain of the neutral <paramref name="volume"/> on the device scale, rounded down: never above
-    /// its level
-    /// </summary>
-    /// <param name="volume">The neutral volume, 0 to <see cref="ProtocolLimits.MaxVolume"/></param>
-    /// <returns>The gain</returns>
-    public int Gain(int volume)
-    {
-        return (int)Math.Floor(Math.Pow(10.0, this.Db(volume) / 20.0) * ProtocolLimits.UnityGainQ16_16);
-    }
-
-    /// <summary>
-    /// The neutral volume of <paramref name="db"/> on the device scale: where it lies between its bottom and its top,
-    /// rounded, within 0 and <see cref="ProtocolLimits.MaxVolume"/>. Minus infinity is 0; on a scale of a single level
-    /// any other level is the top
-    /// </summary>
-    /// <param name="db">The level in dB</param>
-    /// <returns>The neutral volume</returns>
-    public int VolumeOf(double db)
-    {
-        double volume;
-
-        if (double.IsNegativeInfinity(db))
-            return 0;
-        if (this.TopDb <= this.BottomDb)
-            return ProtocolLimits.MaxVolume;
-        volume = Math.Round((db - this.BottomDb) / (this.TopDb - this.BottomDb) * ProtocolLimits.MaxVolume, MidpointRounding.AwayFromZero);
-        return (int)Math.Clamp(volume, 0, ProtocolLimits.MaxVolume);
-    }
-
     #endregion
 
     #region Properties
-
-    /// <summary>
-    /// The device scale of the player on the samples, from <see cref="ProtocolLimits.SoftwareVolumeMinDb"/> to 0 dB
-    /// </summary>
-    public static DeviceScale SoftwareScale => new DeviceScale(ProtocolLimits.SoftwareVolumeMinDb, 0.0);
 
     /// <summary>
     /// Steps above the minimum
@@ -177,14 +127,9 @@ public readonly record struct VolumeSteps
     public int MaxVolume { get; }
 
     /// <summary>
-    /// The level of neutral volume 0 on the device scale, in dB
+    /// The device scale of the neutral volume
     /// </summary>
-    public double BottomDb { get; }
-
-    /// <summary>
-    /// The level of the top neutral volume on the device scale, in dB
-    /// </summary>
-    public double TopDb { get; }
+    public DeviceScale Scale { get; }
 
     #endregion
 }

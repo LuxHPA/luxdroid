@@ -60,20 +60,20 @@ public readonly record struct VolumePlan(VolumeMode Mode, DeviceScale Scale, Vol
         if (backend != Backend.AndroidUsb)
         {
             logger.LogInformation("volume: the music volume of Android attenuates {Device}", device);
-            return new VolumePlan(VolumeMode.Fixed, VolumeSteps.SoftwareScale, VolumeOwner.Android);
+            return new VolumePlan(VolumeMode.Fixed, DeviceScale.Software, VolumeOwner.Android);
         }
         query = readDac();
         // A DAC that was not read keeps the volume on the samples
         if (query is null)
-            return new VolumePlan(VolumeMode.Software, VolumeSteps.SoftwareScale, VolumeOwner.Steps);
+            return new VolumePlan(VolumeMode.Software, DeviceScale.Software, VolumeOwner.Steps);
         // A control without a range takes no level
         if (!query.HardwareVolume || !query.HardwareVolumeMinDb.HasValue || !query.HardwareVolumeMaxDb.HasValue)
         {
             logger.LogInformation("volume: {Device} has no volume control, fixed at full scale", device);
-            return new VolumePlan(VolumeMode.Fixed, VolumeSteps.SoftwareScale, VolumeOwner.Fixed);
+            return new VolumePlan(VolumeMode.Fixed, DeviceScale.Software, VolumeOwner.Fixed);
         }
         if (!hardwareVolume)
-            return new VolumePlan(VolumeMode.Software, VolumeSteps.SoftwareScale, VolumeOwner.Steps);
+            return new VolumePlan(VolumeMode.Software, DeviceScale.Software, VolumeOwner.Steps);
         return new VolumePlan(
             VolumeMode.Hardware, new DeviceScale(query.HardwareVolumeMinDb.Value, query.HardwareVolumeMaxDb.Value), VolumeOwner.Steps);
     }
