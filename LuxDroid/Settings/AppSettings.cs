@@ -67,8 +67,8 @@ public enum DsdMode
 /// <see cref="AutomaticOutput"/></param>
 /// <param name="DriverId">The driver of the output chosen; null until one is chosen</param>
 /// <param name="DsdMode">How DSD reaches a driver that carries both DoP and native DSD</param>
-/// <param name="RateDelayMs">Pause, in milliseconds, before playing after a change of sample rate</param>
-/// <param name="DsdDelayMs">Pause, in milliseconds, before playing after a switch between PCM and DSD</param>
+/// <param name="RateDelayMs">Silence at a change of sample rate, half before the change and half after it, in milliseconds</param>
+/// <param name="DsdDelayMs">Silence at a switch between PCM and DSD, half before the switch and half after it, in milliseconds</param>
 /// <param name="MaxRate">The highest PCM rate the player declares, the server resampling above it; null for no
 /// limit</param>
 /// <param name="WarmUpMs">Milliseconds of silence a USB stream plays before the audio, while the DAC locks on

@@ -21,10 +21,10 @@ namespace LuxDroid.Playback;
 /// <param name="HardwareVolume">On a USB DAC with a volume control of its own, the DAC sets the volume; the player
 /// sets it on the samples otherwise</param>
 /// <param name="AlignVolume">The steps align to the volume of the music server</param>
-/// <param name="RateDelayMs">Pause before playing after a change of sample rate</param>
+/// <param name="RateDelayMs">Silence at a change of sample rate, half before the change and half after it</param>
 /// <param name="OutputBufferBytes">Decoded audio the player holds before the output</param>
 /// <param name="Dsd">The DSD format the player sends, when the driver carries DSD; null plays PCM only</param>
-/// <param name="DsdDelayMs">Pause before playing after a switch between PCM and DSD</param>
+/// <param name="DsdDelayMs">Silence at a switch between PCM and DSD, half before the switch and half after it</param>
 /// <param name="MaxRate">The highest PCM rate the player offers, the server resampling above it; null for no
 /// limit</param>
 /// <param name="IdleSeconds">Seconds of idle playback before the output closes; 0 keeps it open</param>
