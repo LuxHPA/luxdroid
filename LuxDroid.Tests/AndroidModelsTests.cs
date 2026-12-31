@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using LuxDroid.Core;
+using LuxHPA.Output;
 using System.Text.Json;
 
 namespace LuxDroid.Tests;
@@ -41,16 +42,39 @@ public class AndroidModelsTests
     }
 
     /// <summary>
-    /// A verification reads its facts as two-string arrays, and fails on a fact of another shape
+    /// The outputs read the backend and the DSD formats of their drivers as the codes of the library
     /// </summary>
     [Fact]
-    public void AVerificationReadsItsFactsAsPairs()
+    public void TheDriversReadTheirCodes()
+    {
+        IReadOnlyList<AndroidOutputInfo>? outputs = JsonSerializer.Deserialize(
+            """
+            [{"id":"usb",
+              "device":{"kind":"usbDac","androidType":null,"product":"DAC","address":null,"deviceId":null},
+              "builtInDac":false,
+              "drivers":[
+                {"id":"usb","backend":6,"androidDevice":null,"needsPermission":false,"dsdFormats":[13,5]}]}]
+            """,
+            AndroidJsonContext.Default.IReadOnlyListAndroidOutputInfo);
+        AndroidDriverInfo driver = Assert.Single(Assert.Single(outputs!).Drivers);
+
+        Assert.Equal(Backend.AndroidUsb, driver.Backend);
+        Assert.Equal([DsdFormat.DopPacked24Le, DsdFormat.U32Le], driver.DsdFormats);
+    }
+
+    /// <summary>
+    /// A verification reads its certainty by name, its gaps as numbers and its facts as two-string arrays, and fails on
+    /// a fact of another shape
+    /// </summary>
+    [Fact]
+    public void AVerificationReadsItsTypedValues()
     {
         Verification verification = Verification.Parse(VerificationJson("[\"Rate\",\"44100 Hz\"]"));
         JsonException malformed = Assert.Throws<JsonException>(() => Verification.Parse(VerificationJson("[\"Rate\",\"44100 Hz\",\"48000 Hz\"]")));
 
         Assert.Equal([new SpecItem("Rate", "44100 Hz")], verification.Facts);
-        Assert.Equal("bit-perfect", verification.Certainty);
+        Assert.Equal(Certainty.BitExactWithGaps, verification.Certainty);
+        Assert.Equal(new Gaps(2, 3), verification.Gaps);
         Assert.Equal("a specification is an array of two strings", malformed.Message);
     }
 
@@ -75,7 +99,7 @@ public class AndroidModelsTests
     /// <returns>The verification</returns>
     private static string VerificationJson(string fact)
     {
-        return "{\"certainty\":\"bit-perfect\",\"reasons\":[\"exclusive\"],\"facts\":[" + fact + "],\"hardwareVolume\":null}";
+        return "{\"certainty\":\"bitExactWithGaps\",\"gaps\":{\"lostPackets\":2,\"underruns\":3},\"reasons\":[\"exclusive\"],\"facts\":[" + fact + "],\"hardwareVolume\":null}";
     }
 
     #endregion

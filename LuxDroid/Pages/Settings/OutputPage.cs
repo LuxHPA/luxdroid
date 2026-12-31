@@ -197,16 +197,6 @@ public sealed class OutputPage : SettingsFormPage
     #region Private methods
 
     /// <summary>
-    /// Whether <paramref name="format"/> is a DoP format of the player; the others carry native DSD
-    /// </summary>
-    /// <param name="format">The DSD format, by its configuration name</param>
-    /// <returns>Whether it is DoP</returns>
-    private static bool IsDop(string format)
-    {
-        return format == "dop" || format == "dop24_3";
-    }
-
-    /// <summary>
     /// Takes the output picked: a new output keeps the driver when it has it, otherwise takes its most direct one;
     /// the automatic mode takes its own
     /// </summary>
@@ -290,7 +280,9 @@ public sealed class OutputPage : SettingsFormPage
         this._driver.Fill(drivers, driver?.Id);
         this._driver.Error = chosen is not null && this._driverId is not null && driver is null ? this.Texts["errors.notAvailable"].Value : null;
         this._access.IsVisible = this.Waiting is not null;
-        this._dsd.IsVisible = driver is not null && driver.DsdFormats.Any(IsDop) && driver.DsdFormats.Any(format => !IsDop(format));
+        this._dsd.IsVisible = driver is not null
+            && driver.DsdFormats.Any(format => format.IsDop())
+            && driver.DsdFormats.Any(format => !format.IsDop());
         this._dsdDelay.IsVisible = driver is not null && driver.DsdFormats.Count > 0;
     }
 

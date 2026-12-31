@@ -40,9 +40,9 @@ public sealed record OutputDevice(string Kind, int? AndroidType, string? Product
 /// <param name="AndroidDevice">The Android device the driver plays on, where the music volume of Android attenuates; null
 /// for the USB driver, which sets the volume itself</param>
 /// <param name="NeedsPermission">The driver plays once the user grants access to the device</param>
-/// <param name="DsdFormats">The DSD formats of the player the driver plays, by their configuration names</param>
+/// <param name="DsdFormats">The DSD formats the driver plays</param>
 public sealed record AndroidDriverInfo(
-    string Id, Backend Backend, int? AndroidDevice, bool NeedsPermission, IReadOnlyList<string> DsdFormats);
+    string Id, Backend Backend, int? AndroidDevice, bool NeedsPermission, IReadOnlyList<DsdFormat> DsdFormats);
 
 /// <summary>
 /// A titled group of specifications of an output
@@ -60,16 +60,58 @@ public sealed record SpecSection(string Title, IReadOnlyList<SpecItem> Items);
 public readonly record struct SpecItem(string Key, string Value);
 
 /// <summary>
+/// How certain it is that playback is bit-perfect
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<Certainty>))]
+public enum Certainty
+{
+    /// <summary>
+    /// The library drives the DAC itself
+    /// </summary>
+    [JsonStringEnumMemberName("bitPerfectGuaranteed")]
+    BitPerfectGuaranteed,
+    /// <summary>
+    /// Android set the bit-perfect mixer behavior on the device and the track matches it
+    /// </summary>
+    [JsonStringEnumMemberName("bitPerfectByAndroid")]
+    BitPerfectByAndroid,
+    /// <summary>
+    /// The samples reach the DAC in an exact format, in a stream with gaps
+    /// </summary>
+    [JsonStringEnumMemberName("bitExactWithGaps")]
+    BitExactWithGaps,
+    /// <summary>
+    /// The stream reaches the HAL without the Android mixer
+    /// </summary>
+    [JsonStringEnumMemberName("directToHal")]
+    DirectToHal,
+    /// <summary>
+    /// The samples may be mixed or resampled
+    /// </summary>
+    [JsonStringEnumMemberName("mixedOrResampledPossible")]
+    MixedOrResampledPossible,
+}
+
+/// <summary>
+/// The gaps of a stream: audio that did not reach the DAC, or reached it late
+/// </summary>
+/// <param name="LostPackets">Packets that failed on the bus or went out shorter than queued</param>
+/// <param name="Underruns">Times the output ran dry and played silence</param>
+public readonly record struct Gaps(ulong LostPackets, ulong Underruns);
+
+/// <summary>
 /// What the open driver of an output granted: how certain it is that playback is bit-perfect, why, the facts that decide
 /// it and the hardware volume of a USB DAC
 /// </summary>
-/// <param name="Certainty">The certainty as the library words it, with the gaps of the stream</param>
+/// <param name="Certainty">The certainty</param>
+/// <param name="Gaps">The gaps of the stream</param>
 /// <param name="Reasons">The facts that decide the certainty</param>
 /// <param name="Facts">What Android or the DAC granted: rate, format, sharing and performance mode, routed device, live
 /// statistics</param>
 /// <param name="HardwareVolume">The hardware volume of the USB DAC, while the USB driver plays on one that has it</param>
 public sealed record Verification(
-    string Certainty, IReadOnlyList<string> Reasons, IReadOnlyList<SpecItem> Facts, HardwareVolume? HardwareVolume)
+    Certainty Certainty, Gaps Gaps, IReadOnlyList<string> Reasons, IReadOnlyList<SpecItem> Facts,
+    HardwareVolume? HardwareVolume)
 {
     #region Public methods
 

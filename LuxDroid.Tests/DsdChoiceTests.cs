@@ -28,7 +28,7 @@ public class DsdChoiceTests
     [Fact]
     public void BothWaysTakeTheWayAskedForFirstOfItsKind()
     {
-        List<string> formats = ["u32be", "dop24_3", "u8", "dop"];
+        List<DsdFormat> formats = [DsdFormat.U32Be, DsdFormat.DopPacked24Le, DsdFormat.U8, DsdFormat.DopS32LeftLe];
 
         Assert.Equal(DsdFormat.DopPacked24Le, DsdChoice.Pick(formats, preferDop: true));
         Assert.Equal(DsdFormat.U32Be, DsdChoice.Pick(formats, preferDop: false));
@@ -40,21 +40,8 @@ public class DsdChoiceTests
     [Fact]
     public void OneWayIsTakenWhateverIsAskedFor()
     {
-        Assert.Equal(DsdFormat.DopS32LeftLe, DsdChoice.Pick(["dop"], preferDop: false));
-        Assert.Equal(DsdFormat.U16Le, DsdChoice.Pick(["u16le", "u32le"], preferDop: true));
-    }
-
-    /// <summary>
-    /// Each native name maps to its format, and an unknown name to 32-bit big-endian
-    /// </summary>
-    [Fact]
-    public void NativeNamesMapToTheirFormats()
-    {
-        Assert.Equal(DsdFormat.U8, DsdChoice.Pick(["u8"], preferDop: false));
-        Assert.Equal(DsdFormat.U16Be, DsdChoice.Pick(["u16be"], preferDop: false));
-        Assert.Equal(DsdFormat.U32Le, DsdChoice.Pick(["u32le"], preferDop: false));
-        Assert.Equal(DsdFormat.U32Be, DsdChoice.Pick(["u32be"], preferDop: false));
-        Assert.Equal(DsdFormat.U32Be, DsdChoice.Pick(["other"], preferDop: false));
+        Assert.Equal(DsdFormat.DopS32LeftLe, DsdChoice.Pick([DsdFormat.DopS32LeftLe], preferDop: false));
+        Assert.Equal(DsdFormat.U16Le, DsdChoice.Pick([DsdFormat.U16Le, DsdFormat.U32Le], preferDop: true));
     }
 
     #endregion

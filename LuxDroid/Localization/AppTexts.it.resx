@@ -233,14 +233,13 @@
   <data name="usb.packetsLarge" xml:space="preserve"><value>Meno trasferimenti, più grandi</value></data>
   <data name="usb.packetsOne" xml:space="preserve"><value>1 pacchetto per trasferimento</value></data>
   <data name="usb.packetsTwo" xml:space="preserve"><value>2 pacchetti per trasferimento</value></data>
-  <data name="verification.bit-exact path" xml:space="preserve"><value>percorso bit-exact</value></data>
-  <data name="verification.bit-exact path with gaps" xml:space="preserve"><value>percorso bit-exact con interruzioni</value></data>
-  <data name="verification.bit-perfect by Android" xml:space="preserve"><value>bit-perfect da Android</value></data>
-  <data name="verification.bit-perfect guaranteed" xml:space="preserve"><value>bit-perfect garantito</value></data>
-  <data name="verification.direct to HAL" xml:space="preserve"><value>diretto all'HAL</value></data>
-  <data name="verification.gap.packets lost" xml:space="preserve"><value>{0} pacchetti persi</value></data>
+  <data name="verification.BitExactWithGaps" xml:space="preserve"><value>percorso bit-exact</value></data>
+  <data name="verification.BitPerfectByAndroid" xml:space="preserve"><value>bit-perfect da Android</value></data>
+  <data name="verification.BitPerfectGuaranteed" xml:space="preserve"><value>bit-perfect garantito</value></data>
+  <data name="verification.DirectToHal" xml:space="preserve"><value>diretto all'HAL</value></data>
+  <data name="verification.gap.lostPackets" xml:space="preserve"><value>{0} pacchetti persi</value></data>
   <data name="verification.gap.underruns" xml:space="preserve"><value>{0} underrun</value></data>
-  <data name="verification.mixed/resampled possible" xml:space="preserve"><value>mix o ricampionamento possibili</value></data>
+  <data name="verification.MixedOrResampledPossible" xml:space="preserve"><value>mix o ricampionamento possibili</value></data>
   <data name="volume.align" xml:space="preserve"><value>Allinea il volume al server musicale</value></data>
   <data name="volume.control" xml:space="preserve"><value>Controllo (DAC con volume hardware)</value></data>
   <data name="volume.fix" xml:space="preserve"><value>Correzione volume Android 12+</value></data>
