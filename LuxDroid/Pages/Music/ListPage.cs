@@ -362,13 +362,17 @@ public sealed class ListPage : AppPage, IReloadable
     }
 
     /// <summary>
-    /// Edits the rows of an editable list, one edit at a time, and reads them again
+    /// Edits the rows of an editable playlist, one edit at a time, and reads them again; an edit asked while they
+    /// change is dropped with a Snackbar
     /// </summary>
     /// <param name="edit">The edit, on the places of the rows shown</param>
     /// <returns>A task that completes once the rows are read again</returns>
     public Task EditAsync(Func<Task> edit)
     {
-        return this._edits.RunAsync(edit, this.ReloadAsync);
+        return this._edits.RunAsync(
+            edit,
+            this.ReloadAsync,
+            () => Snackbars.ListChanged(this._texts, "player.playlistFailed", "playlist.changed"));
     }
 
     #endregion

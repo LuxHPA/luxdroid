@@ -43,15 +43,20 @@ public sealed class PlacedEdits
 
     /// <summary>
     /// Runs <paramref name="edit"/> and then <paramref name="reread"/>, whatever the edit did; on rows that may have
-    /// moved only <paramref name="reread"/>, and nothing while another edit runs, whose reading brings the rows back
+    /// moved only <paramref name="reread"/>, and nothing while another edit runs, whose reading brings the rows back:
+    /// <paramref name="dropped"/> then tells that the edit was not made
     /// </summary>
     /// <param name="edit">Edits the list on the music server</param>
     /// <param name="reread">Reads the rows again</param>
+    /// <param name="dropped">Tells that the edit was not made</param>
     /// <returns>A task that completes once the rows are read again</returns>
-    public async Task RunAsync(Func<Task> edit, Func<Task> reread)
+    public async Task RunAsync(Func<Task> edit, Func<Task> reread, Action dropped)
     {
         if (this._editing)
+        {
+            dropped();
             return;
+        }
 
         this._editing = true;
         try
@@ -60,6 +65,10 @@ public sealed class PlacedEdits
             {
                 this._placed = false;
                 await edit();
+            }
+            else
+            {
+                dropped();
             }
         }
         finally

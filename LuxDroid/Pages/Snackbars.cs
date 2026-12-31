@@ -28,4 +28,13 @@ public static class Snackbars
         logger.LogWarning(error, "{Failure}", failure);
         Snackbar.Show(texts.Failure(failure, error), error: true, action: action);
     }
+
+    /// <summary>
+    /// Shows that an edit of a list was not made, as the list changed in the meantime
+    /// </summary>
+    /// <param name="texts">The texts of the app</param>
+    /// <param name="failure">The key of the text of the edit that was not made</param>
+    /// <param name="changed">The key of the text of the list that changed</param>
+    public static void ListChanged(IStringLocalizer<AppTexts> texts, string failure, string changed) =>
+        Snackbar.Show(texts["music.failed", texts[failure], texts[changed]], error: true);
 }

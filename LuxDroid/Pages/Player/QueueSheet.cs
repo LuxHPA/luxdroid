@@ -215,7 +215,8 @@ public sealed class QueueSheet : Grid
     #region Private methods
 
     /// <summary>
-    /// Asks for the name of the playlist, and saves the queue as a playlist with that name
+    /// Asks for the name of the playlist, saves the queue as a playlist with that name and reads the page in
+    /// front again
     /// </summary>
     /// <returns>A task that completes once the music server answered</returns>
     private async Task SaveAsync()
@@ -230,6 +231,7 @@ public sealed class QueueSheet : Grid
             await this._server.SendAsync(new PlayerCommand.SaveQueue(name));
             Snackbar.Show(this._texts["player.queueSaved", name]);
         });
+        TabsPage.Shown.ReloadFront();
     }
 
     /// <summary>
@@ -296,8 +298,8 @@ public sealed class QueueSheet : Grid
     }
 
     /// <summary>
-    /// Edits the queue by the places of its rows, one edit at a time, and reads the rows again; a failure comes as a
-    /// Snackbar
+    /// Edits the queue by the places of its rows, one edit at a time, and reads the rows again; a failure, or an edit
+    /// dropped as the rows were changing, comes as a Snackbar
     /// </summary>
     /// <param name="command">The edit</param>
     /// <returns>A task that completes once the rows are read again</returns>
@@ -305,7 +307,8 @@ public sealed class QueueSheet : Grid
     {
         return this._edits.RunAsync(
             () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(command)),
-            () => this.LoadAsync(0));
+            () => this.LoadAsync(0),
+            () => Snackbars.ListChanged(this._texts, "player.commandFailed", "queue.changed"));
     }
 
     /// <summary>

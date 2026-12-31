@@ -178,7 +178,7 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     }
 
     /// <summary>
-    /// Reads again the page in front after an edit, and the page shown in its detail
+    /// Reads again the page in front after an edit, also under the player, and the page shown in its detail
     /// </summary>
     public void ReloadFront()
     {
@@ -386,14 +386,14 @@ public sealed class TabsPage : Microsoft.Maui.Controls.TabbedPage
     }
 
     /// <summary>
-    /// The page in front: the modal one on top, or the last of the stack of the tab in front
+    /// The last page of the stack of the tab in front, also under the player
     /// </summary>
     public Page FrontPage
     {
         get
         {
             IReadOnlyList<Page> stack = this.TabNavigation.NavigationStack;
-            return this.TabNavigation.ModalStack.LastOrDefault() ?? stack[stack.Count - 1];
+            return stack[stack.Count - 1];
         }
     }
 

@@ -13,7 +13,8 @@ public class PlacedEditsTests
     #region Public methods
 
     /// <summary>
-    /// While an edit runs, up to the reading of the rows after it, another one does nothing; the next one runs after
+    /// While an edit runs, up to the reading of the rows after it, another one is told as dropped; the next one runs
+    /// after
     /// </summary>
     /// <returns>A task that completes with the test</returns>
     [Fact(Timeout = 10_000)]
@@ -35,19 +36,20 @@ public class PlacedEditsTests
         {
             done.Add("first");
             await answered.Task;
-        }, reread);
-        await edits.RunAsync(() => Edit(done, "while it runs"), reread);
+        }, reread, Unexpected);
+        await edits.RunAsync(() => Edit(done, "while it runs"), reread, () => done.Add("dropped"));
         answered.SetResult();
-        await edits.RunAsync(() => Edit(done, "while the rows are read"), reread);
+        await edits.RunAsync(() => Edit(done, "while the rows are read"), reread, () => done.Add("dropped again"));
         read.SetResult();
         await first;
-        await edits.RunAsync(() => Edit(done, "after"), reread);
+        await edits.RunAsync(() => Edit(done, "after"), reread, Unexpected);
 
-        Assert.Equal(["first", "after"], done);
+        Assert.Equal(["first", "dropped", "dropped again", "after"], done);
     }
 
     /// <summary>
-    /// Rows not read since the last edit, or being read, are read again in place of the edit
+    /// Rows not read since the last edit, or being read, are read again in place of the edit,
+    /// which is told as dropped
     /// </summary>
     /// <returns>A task that completes with the test</returns>
     [Fact]
@@ -57,15 +59,15 @@ public class PlacedEditsTests
         List<string> done = [];
 
         edits.Shown();
-        await edits.RunAsync(() => Edit(done, "first"), () => Edit(done, "reading failed"));
+        await edits.RunAsync(() => Edit(done, "first"), () => Edit(done, "reading failed"), Unexpected);
         await edits.RunAsync(() => Edit(done, "on old rows"), () =>
         {
             edits.Shown();
             return Edit(done, "rows read");
-        });
-        await edits.RunAsync(() => Edit(done, "second"), () => Edit(done, "rows read"));
+        }, () => done.Add("dropped"));
+        await edits.RunAsync(() => Edit(done, "second"), () => Edit(done, "rows read"), Unexpected);
 
-        Assert.Equal(["first", "reading failed", "rows read", "second", "rows read"], done);
+        Assert.Equal(["first", "reading failed", "dropped", "rows read", "second", "rows read"], done);
     }
 
     /// <summary>
@@ -80,7 +82,7 @@ public class PlacedEditsTests
 
         edits.Shown();
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => edits.RunAsync(() => throw new InvalidOperationException(), () => Edit(done, "rows read")));
+            () => edits.RunAsync(() => throw new InvalidOperationException(), () => Edit(done, "rows read"), Unexpected));
 
         Assert.Equal(["rows read"], done);
     }
@@ -88,6 +90,11 @@ public class PlacedEditsTests
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Fails the test: an edit that runs is not dropped
+    /// </summary>
+    private static void Unexpected() => Assert.Fail("the edit was dropped");
 
     /// <summary>
     /// Notes what ran
