@@ -150,9 +150,14 @@ public sealed class PhoneServer
     private ulong _seenControl;
 
     /// <summary>
-    /// Counts the readings of the state: the answer of a reading overtaken by another one is dropped
+    /// Counts the readings of the state: a reading overtaken by another one, or by a hub that dropped, ends
     /// </summary>
     private int _readings;
+
+    /// <summary>
+    /// Counts the readings of the control of the music server: a reading overtaken by another one ends
+    /// </summary>
+    private int _infoReadings;
 
     /// <summary>
     /// The LuxDSP player <see cref="MusicServerPlayerId"/> was looked for last
@@ -258,6 +263,7 @@ public sealed class PhoneServer
         });
         hub.Interrupted += () => MainThread.BeginInvokeOnMainThread(() =>
         {
+            this._readings++;
             if (this.Link != ServerLink.Live)
                 return;
             this.Link = ServerLink.Reconnecting;
@@ -580,6 +586,7 @@ public sealed class PhoneServer
         this._run.Cancel();
         this._run = new CancellationTokenSource();
         this._readings++;
+        this._infoReadings++;
         this.Control = null;
         this.Info = null;
         this._followed.Clear();
@@ -679,8 +686,8 @@ public sealed class PhoneServer
 
     /// <summary>
     /// Reads the whole state on the hub just opened: the control plane, the control of the music server, its players
-    /// and the target; a failure waits for the next opening. A connection opened again follows the target again, as
-    /// LuxDSP follows a player for each connection
+    /// and the target, again after a failure while the hub is open. A connection opened again follows the target again,
+    /// as LuxDSP follows a player for each connection
     /// </summary>
     private void Read()
     {
@@ -689,30 +696,44 @@ public sealed class PhoneServer
 
         this._followed.ReadAgain(reopened: this.Link != ServerLink.Live);
         this._seenControl = 0;
-        _ = Task.Run(async () =>
+        this.ReadUntilAnswered("state of LuxDSP", () => reading == Volatile.Read(ref this._readings), async () =>
         {
-            try
+            LiveSnapshot snapshot = await this._hub.SnapshotAsync(token);
+            PlayerListLive players = await this._hub.PlayersAsync(token);
+            return () =>
             {
-                LiveSnapshot snapshot = await this._hub.SnapshotAsync(token);
-                PlayerListLive players = await this._hub.PlayersAsync(token);
+                this.Link = ServerLink.Live;
+                this._refusals = 0;
+                this.TakeControl(snapshot.Snapshot, snapshot.Revision);
+                this.TakePlayers(players);
+            };
+        });
+    }
+
+    /// <summary>
+    /// Reads a part of the state off the main thread, again after each failure with the delays of the hub, and takes it
+    /// on the main thread while <paramref name="wanted"/>
+    /// </summary>
+    /// <param name="what">What is read, for the log</param>
+    /// <param name="wanted">Whether the reading was not overtaken</param>
+    /// <param name="read">Reads the part and returns what takes it</param>
+    private void ReadUntilAnswered(string what, Func<bool> wanted, Func<Task<Action>> read)
+    {
+        CancellationToken token = this._run.Token;
+
+        _ = Task.Run(() => RepeatedReading.RunAsync(
+            async () =>
+            {
+                Action take = await read();
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    if (reading != this._readings)
+                    if (!wanted())
                         return;
-                    this.Link = ServerLink.Live;
-                    this._refusals = 0;
-                    this.TakeControl(snapshot.Snapshot, snapshot.Revision);
-                    this.TakePlayers(players);
+                    take();
                     this.Raise();
                 });
-            }
-            catch (Exception error)
-            {
-                if (token.IsCancellationRequested)
-                    throw;
-                this._logger.LogWarning(error, "state of LuxDSP not read");
-            }
-        }, token);
+            },
+            wanted, LiveRetry.Delay, error => this._logger.LogWarning(error, "{What} not read", what), token), token);
     }
 
     /// <summary>
@@ -736,11 +757,11 @@ public sealed class PhoneServer
     }
 
     /// <summary>
-    /// Reads the control of the music server
+    /// Reads the control of the music server, again after a failure
     /// </summary>
     private void ReadInfo()
     {
-        int reading = this._readings;
+        int reading = ++this._infoReadings;
         CancellationToken token = this._run.Token;
 
         if (this.Control?.Control != ControlState.Connected)
@@ -748,26 +769,13 @@ public sealed class PhoneServer
             this.Info = null;
             return;
         }
-        _ = Task.Run(async () =>
+        Func<bool> wanted = () => reading == Volatile.Read(ref this._infoReadings);
+
+        this.ReadUntilAnswered("control of the music server", wanted, async () =>
         {
-            try
-            {
-                ControlInfo info = await this._client.InfoAsync(token);
-                MainThread.BeginInvokeOnMainThread(() =>
-                {
-                    if (reading != this._readings)
-                        return;
-                    this.Info = info;
-                    this.Raise();
-                });
-            }
-            catch (Exception error)
-            {
-                if (token.IsCancellationRequested)
-                    throw;
-                this._logger.LogWarning(error, "control of the music server not read");
-            }
-        }, token);
+            ControlInfo info = await this._client.InfoAsync(token);
+            return () => this.Info = info;
+        });
     }
 
     /// <summary>
@@ -785,14 +793,22 @@ public sealed class PhoneServer
 
     /// <summary>
     /// Follows the target again once it changed, as the player of the phone is turned on or off, Android Auto projects
-    /// the phone or stops, or the settings choose another player; on the hub just opened the reading of the state
-    /// follows it
+    /// the phone or stops, or the settings choose another player. While the hub is not open the app follows no player,
+    /// so that no command reaches the target before, and the reading of the state follows the new one
     /// </summary>
     private void Retarget()
     {
-        if (this.Link != ServerLink.Live || this.Target == this._followedTarget)
+        if (this.Target == this._followedTarget)
             return;
-        this.Follow();
+        if (this.Link == ServerLink.Live)
+        {
+            this.Follow();
+        }
+        else
+        {
+            this._followedTarget = this.Target;
+            this._followed.Clear();
+        }
         this.Raise();
     }
 
