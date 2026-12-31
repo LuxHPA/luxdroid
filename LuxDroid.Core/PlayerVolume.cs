@@ -75,7 +75,7 @@ public sealed class PlayerVolume
     /// <summary>
     /// The volume of the player that is about to start, which the player takes as its first: at the lowest step when
     /// the player sets the level of the <paramref name="plan"/>, at full scale otherwise. With <paramref name="align"/> the steps align
-    /// to the volume of the music server, which takes the lowest step at once.
+    /// to the volume of the music server, which takes the lowest step at once, or volume 0 while Android attenuates.
     /// </summary>
     /// <param name="steps">The steps of the volume keys</param>
     /// <param name="plan">How the player sets its volume, and who sets the level</param>
@@ -103,6 +103,9 @@ public sealed class PlayerVolume
         else
         {
             this.Embedder.Set(ProtocolLimits.UnityGainQ16_16, ProtocolLimits.UnityGainQ16_16);
+            // The music volume of Android is at its minimum as the player starts
+            if (align && owner == VolumeOwner.Android)
+                this.Embedder.Report(0);
             logger.LogInformation("volume at full scale: {Who}", owner == VolumeOwner.Fixed ? "the volume is fixed" : "Android attenuates");
         }
     }
