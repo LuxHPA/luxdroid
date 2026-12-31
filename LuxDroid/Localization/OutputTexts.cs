@@ -107,8 +107,7 @@ public static class OutputTexts
     }
 
     /// <summary>
-    /// The label of a verification: the certainty, then the gaps of a stream that reaches the DAC or the HAL directly,
-    /// as «bit-exact path, 3 underruns»
+    /// The label of a verification: the certainty, then the gaps of the stream, as «bit-exact path, 3 underruns»
     /// </summary>
     /// <param name="texts">The texts of the app</param>
     /// <param name="formats">The labels of numbers</param>
@@ -118,13 +117,10 @@ public static class OutputTexts
     {
         List<string> parts = new List<string> { texts[$"verification.{verification.Certainty}"] };
 
-        if (verification.Certainty != Certainty.MixedOrResampledPossible)
-        {
-            if (verification.Gaps.LostPackets > 0)
-                parts.Add(texts["verification.gap.lostPackets", formats.NumberLabel(verification.Gaps.LostPackets)]);
-            if (verification.Gaps.Underruns > 0)
-                parts.Add(texts["verification.gap.underruns", formats.NumberLabel(verification.Gaps.Underruns)]);
-        }
+        if (verification.Gaps.LostPackets > 0)
+            parts.Add(texts["verification.gap.lostPackets", formats.NumberLabel(verification.Gaps.LostPackets)]);
+        if (verification.Gaps.Underruns > 0)
+            parts.Add(texts["verification.gap.underruns", formats.NumberLabel(verification.Gaps.Underruns)]);
         return string.Join(", ", parts);
     }
 
