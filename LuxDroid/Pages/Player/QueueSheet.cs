@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Pages.Music;
 using LuxDroid.Server;
@@ -98,6 +99,16 @@ public sealed class QueueSheet : Grid
     private List<MediaItem> _before = new List<MediaItem>();
 
     /// <summary>
+    /// The items of <see cref="_before"/>
+    /// </summary>
+    private readonly List<QueueItem> _entries = new List<QueueItem>();
+
+    /// <summary>
+    /// The edits of the rows
+    /// </summary>
+    private readonly PlacedEdits _edits = new PlacedEdits();
+
+    /// <summary>
     /// The version of the queue the rows show
     /// </summary>
     private string? _version;
@@ -165,11 +176,11 @@ public sealed class QueueSheet : Grid
             if (this._items.Count < this._total)
                 _ = this.LoadAsync(this._items.Count);
         };
-        list.ReorderCompleted += async (_, _) =>
+        list.ReorderCompleted += (_, _) =>
         {
             int from = Reorder.Moved(this._before, this._items);
             if (from >= 0)
-                await this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.MoveInQueue(from, this._items.IndexOf(this._before[from]))));
+                _ = this.EditAsync(new PlayerCommand.MoveInQueue(from, this._items.IndexOf(this._before[from])));
         };
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
         this.Add(this._title, 0, 0);
@@ -237,7 +248,7 @@ public sealed class QueueSheet : Grid
     }
 
     /// <summary>
-    /// Shows the summary, and reads the items again when the queue changed
+    /// Shows the summary and marks the current item, and reads the items again when the queue changed
     /// </summary>
     private void Follow()
     {
@@ -249,17 +260,62 @@ public sealed class QueueSheet : Grid
         this._title.ActionEnabled = queue?.Others() > 0;
         this._empty.Message = this._total == 0 ? this._texts["player.queueEmpty"].Value : null;
 
-        if (queue?.Version != this._version || queue?.CurrentIndex != this._currentIndex)
+        if (queue?.CurrentIndex != this._currentIndex)
+        {
+            this._currentIndex = queue?.CurrentIndex;
+            this.Mark();
+        }
+        if (queue?.Version != this._version)
         {
             this._version = queue?.Version;
-            this._currentIndex = queue?.CurrentIndex;
             _ = this.LoadAsync(0);
         }
     }
 
     /// <summary>
-    /// Reads the page from <paramref name="offset"/>; the first page replaces the rows, and a next page is read once and
-    /// added while it is still the next one
+    /// Marks the current item and those already played on the rows shown
+    /// </summary>
+    private void Mark()
+    {
+        for (int at = 0; at < this._before.Count; at++)
+        {
+            MediaItem row = this._before[at];
+            MediaItem marked = Marked(row, at, this._currentIndex);
+            if (marked == row)
+                continue;
+            this._items[this._items.IndexOf(row)] = marked;
+            this._before[at] = marked;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="row"/> marked by its place: the current item, or one already played before it
+    /// </summary>
+    /// <param name="row">The row</param>
+    /// <param name="at">The index of its item in the queue</param>
+    /// <param name="current">The index of the current item; null for none</param>
+    /// <returns>The row marked</returns>
+    private static MediaItem Marked(MediaItem row, int at, int? current)
+    {
+        return row with { Current = at == current, Played = at < current };
+    }
+
+    /// <summary>
+    /// Edits the queue by the places of its rows, one edit at a time, and reads the rows again; a failure comes as a
+    /// Snackbar
+    /// </summary>
+    /// <param name="command">The edit</param>
+    /// <returns>A task that completes once the rows are read again</returns>
+    private Task EditAsync(PlayerCommand command)
+    {
+        return this._edits.RunAsync(
+            () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(command)),
+            () => this.LoadAsync(0));
+    }
+
+    /// <summary>
+    /// Reads the page from <paramref name="offset"/>; the first page, as long as the rows shown, takes their place, and a
+    /// next page is read once and added while it is still the next one
     /// </summary>
     /// <param name="offset">The index of the first item of the page</param>
     private async Task LoadAsync(int offset)
@@ -270,12 +326,15 @@ public sealed class QueueSheet : Grid
         if (playerId is null)
         {
             this._items.Clear();
+            this._before.Clear();
+            this._entries.Clear();
             return;
         }
         if (offset == 0)
         {
             this._reading.Cancel();
             this._reading = new CancellationTokenSource();
+            this._edits.Reading();
         }
         else if (offset == this._readingOffset)
         {
@@ -289,28 +348,42 @@ public sealed class QueueSheet : Grid
 
         try
         {
-            QueuePage page = await this._client.QueueAsync(playerId, offset, PAGE_SIZE, ApiJsonContext.Tolerant.QueuePage, token);
+            int count = offset == 0 ? Math.Max(PAGE_SIZE, this._items.Count) : PAGE_SIZE;
+            List<QueueItem> read = new List<QueueItem>(count);
             int? current;
             bool editable;
 
-            if (token.IsCancellationRequested || (offset != 0 && page.Offset != this._items.Count))
+            await foreach (QueueItem entry in PagedList.ReadAsync(
+                async (from, size) =>
+                {
+                    QueuePage page = await this._client.QueueAsync(
+                        playerId, from, size, ApiJsonContext.Tolerant.QueuePage, token);
+                    return new Page<QueueItem>(page.Offset, page.Count, page.Items);
+                }, PAGE_SIZE, offset, count))
+                read.Add(entry);
+            if (token.IsCancellationRequested || (offset != 0 && offset != this._items.Count))
                 return;
-            if (offset == 0)
-                this._items.Clear();
 
             current = this._server.Current?.Queue.CurrentIndex;
             editable = this._server.Info?.EditableQueue == true;
-            for (int index = 0; index < page.Items.Count; index++)
-                this._items.Add(this.Row(page.Items[index], page.Offset + index, current, editable));
+            RowsInPlace.Take(
+                this._items, offset + read.Count,
+                at => at < offset
+                    || (ReferenceEquals(this._items[at], this._before[at]) && this._entries[at] == read[at]),
+                at => this.Row(read[at - offset], at, current, editable));
             this._before = new List<MediaItem>(this._items);
+            this._entries.RemoveRange(offset, this._entries.Count - offset);
+            this._entries.AddRange(read);
+            this._currentIndex = current;
+            this.Mark();
+            if (offset == 0)
+                this._edits.Shown();
         }
         catch (Exception error)
         {
-            bool serverError = error is ApiException || error is HttpRequestException;
-
             if (error is OperationCanceledException && token.IsCancellationRequested)
                 return;
-            if (!serverError || token.IsCancellationRequested)
+            if (!PhoneServer.IsUnavailable(error) || token.IsCancellationRequested)
                 throw;
             Snackbars.Failure(this._texts, this._texts["player.queueFailed"], error, this._logger);
         }
@@ -331,16 +404,14 @@ public sealed class QueueSheet : Grid
     /// <returns>The row</returns>
     private MediaItem Row(QueueItem entry, int at, int? current, bool editable)
     {
-        return new MediaItem(entry.Line1, Formats.JoinedParts(entry.Line2, entry.Line3))
+        return Marked(new MediaItem(entry.Line1, Formats.JoinedParts(entry.Line2, entry.Line3))
         {
             ImageKey = entry.ImageKey,
             Trailing = entry.Duration is null ? null : Formats.TrackTimeLabel(entry.Duration.Value),
-            Current = at == current,
-            Played = at < current,
             Elapsed = this._elapsed,
             Open = () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.PlayFromQueue(entry.Id))),
-            Remove = editable ? () => this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.RemoveFromQueue(at))) : null,
-        };
+            Remove = editable ? () => this.EditAsync(new PlayerCommand.RemoveFromQueue(at)) : null,
+        }, at, current);
     }
 
     #endregion

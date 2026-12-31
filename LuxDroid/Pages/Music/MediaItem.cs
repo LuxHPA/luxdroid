@@ -130,11 +130,14 @@ public sealed record MediaItem(string Title, string? Subtitle = null)
 /// A page of a list of the music tabs
 /// </summary>
 /// <param name="Items">The rows of the page</param>
-/// <param name="Total">The rows of the whole list</param>
+/// <param name="Total">The items of the whole list on the music server</param>
 /// <param name="Header">The heading of a detail, on the first page</param>
 /// <param name="Shelves">Reads the shelves of a detail, shown under its last row, on the first page; null for none</param>
+/// <param name="Headings">The headings the app put among the rows, which <paramref name="Total"/> does not
+/// count</param>
 public sealed record MediaPage(
-    IReadOnlyList<MediaItem> Items, int Total, DetailHeader? Header = null, Func<CancellationToken, Task<IReadOnlyList<ShelfItems>>>? Shelves = null);
+    IReadOnlyList<MediaItem> Items, int Total, DetailHeader? Header = null,
+    Func<CancellationToken, Task<IReadOnlyList<ShelfItems>>>? Shelves = null, int Headings = 0);
 
 /// <summary>
 /// A shelf of Home: the first items of a list of the music server, as cards in a row, and «see all» for the whole list

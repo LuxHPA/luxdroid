@@ -3,6 +3,7 @@
 
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
+using LuxDroid.Core;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
@@ -200,14 +201,14 @@ public sealed class ListPage : AppPage, IReloadable
     private LetterIndexView? _index;
 
     /// <summary>
-    /// The index in the list of the first row read: past 0 after a jump to a letter
+    /// The items read, which start past 0 after a jump to a letter
     /// </summary>
-    private int _first;
+    private readonly ListWindow _window = new ListWindow();
 
     /// <summary>
-    /// The list has rows past those read
+    /// The edits of the rows of an editable list
     /// </summary>
-    private bool _more;
+    private readonly PlacedEdits _edits = new PlacedEdits();
 
     /// <summary>
     /// The page before the rows read is being read
@@ -357,17 +358,17 @@ public sealed class ListPage : AppPage, IReloadable
     /// <inheritdoc />
     public void Reload()
     {
-        bool lettered;
+        _ = this.ReloadAsync();
+    }
 
-        this.Equip();
-        lettered = this._indexLoader is not null && string.IsNullOrWhiteSpace(this._search?.Text);
-        // The letters are those of the whole list: a list filtered goes without them
-        if (this._indexLoader is not null && !lettered)
-            this._index!.Shown = false;
-        _ = this.LoadAsync(0, true, lettered);
-        // The data of the heading come apart from the rows, with the reading just started
-        if (this._facts is not null)
-            _ = this.LoadFactsAsync(this._facts, this._reading.Token);
+    /// <summary>
+    /// Edits the rows of an editable list, one edit at a time, and reads them again
+    /// </summary>
+    /// <param name="edit">The edit, on the places of the rows shown</param>
+    /// <returns>A task that completes once the rows are read again</returns>
+    public Task EditAsync(Func<Task> edit)
+    {
+        return this._edits.RunAsync(edit, this.ReloadAsync);
     }
 
     #endregion
@@ -397,6 +398,26 @@ public sealed class ListPage : AppPage, IReloadable
     #endregion
 
     #region Private methods
+
+    /// <summary>
+    /// Reads the rows again from the first one, with the tools of the list and the data of the heading
+    /// </summary>
+    /// <returns>A task that completes once the rows are read, or another reading replaced this one</returns>
+    private Task ReloadAsync()
+    {
+        bool lettered;
+
+        this.Equip();
+        lettered = this._indexLoader is not null && string.IsNullOrWhiteSpace(this._search?.Text);
+        // The letters are those of the whole list: a list filtered goes without them
+        if (this._indexLoader is not null && !lettered)
+            this._index!.Shown = false;
+        Task rows = this.LoadAsync(0, true, lettered);
+        // The data of the heading come apart from the rows, with the reading just started
+        if (this._facts is not null)
+            _ = this.LoadFactsAsync(this._facts, this._reading.Token);
+        return rows;
+    }
 
     /// <summary>
     /// Gives a list of the library its tools, once the music server tells what it offers: the order, the search, the
@@ -524,25 +545,21 @@ public sealed class ListPage : AppPage, IReloadable
 
         list.RemainingItemsThresholdReached += (_, _) =>
         {
-            if (this._more)
-                _ = this.LoadAsync(this._first + this._items.Count, false);
+            if (this._window.More)
+                _ = this.LoadAsync(this._window.Next, false);
         };
         if (move is not null)
         {
-            _ = new RowDrag<MediaItem>(list, this._items, async (from, to) =>
-            {
-                await move(from, to);
-                this.Reload();
-            });
+            _ = new RowDrag<MediaItem>(list, this._items, (from, to) => _ = this.EditAsync(() => move(from, to)));
         }
         this.Contents.Follow(list);
         list.Scrolled += (_, scrolled) =>
         {
             if (this._header is not null)
                 this.Contents.ShowHeader(scrolled.VerticalOffset > this._header.TitleBottom - PageHeader.SCROLLED_ROW);
-            this._index?.Follow(this._first + scrolled.FirstVisibleItemIndex);
+            this._index?.Follow(this._window.First + scrolled.FirstVisibleItemIndex);
             // The rows before those read come as the first ones near the top, as the next ones near the end
-            if (this._first > 0 && scrolled.FirstVisibleItemIndex < list.RemainingItemsThreshold)
+            if (this._window.First > 0 && scrolled.FirstVisibleItemIndex < list.RemainingItemsThreshold)
                 _ = this.LoadEarlierAsync();
         };
         return list;
@@ -586,7 +603,7 @@ public sealed class ListPage : AppPage, IReloadable
 
         try
         {
-            string? text = this._search is not null && !string.IsNullOrEmpty(this._search.Text) ? this._search.Text.Trim() : null;
+            string? text = string.IsNullOrWhiteSpace(this._search?.Text) ? null : this._search.Text.Trim();
             if (text is null && this._search is not null && !this._filtered)
             {
                 this._status.Loading = false;
@@ -607,6 +624,8 @@ public sealed class ListPage : AppPage, IReloadable
             if (token.IsCancellationRequested)
                 throw;
 
+            if (!fresh)
+                this._window.Fail();
             this._status.Message = this._items.Count == 0 ? this._texts["player.browseFailed"].Value : null;
             this._status.Cause = this._texts.Cause(error);
             this._status.Retry = this._items.Count == 0;
@@ -615,7 +634,7 @@ public sealed class ListPage : AppPage, IReloadable
                 this._texts, this._texts["player.browseFailed"], error, this._logger,
                 new SnackbarAction(this._texts["common.retry"], () =>
                 {
-                    _ = fresh ? this.LoadAsync(offset, true, lettered) : this.LoadAsync(this._first + this._items.Count, false);
+                    _ = fresh ? this.LoadAsync(offset, true, lettered) : this.LoadAsync(this._window.Next, false);
                 }));
         }
         this._status.Loading = false;
@@ -640,7 +659,8 @@ public sealed class ListPage : AppPage, IReloadable
             this._reading.Cancel();
             this._reading = new CancellationTokenSource();
             this._items.Clear();
-            this._first = offset;
+            this._window.Start(offset);
+            this._edits.Reading();
             this._earlier = false;
         }
         if (lettered)
@@ -649,7 +669,7 @@ public sealed class ListPage : AppPage, IReloadable
             this._index!.Shown = false;
             letters = this.LoadIndexAsync(this._reading.Token);
         }
-        this._more = false;
+        this._window.Ask();
         this._ended = false;
         this._status.Loading = fresh;
         this._paging.IsVisible = !fresh;
@@ -674,7 +694,7 @@ public sealed class ListPage : AppPage, IReloadable
         if (letters is not null && letters.Count > 0)
         {
             this._index!.Show(letters);
-            this._index.Follow(this._first);
+            this._index.Follow(this._window.First);
             this._index.Shown = true;
         }
 
@@ -689,8 +709,10 @@ public sealed class ListPage : AppPage, IReloadable
         foreach (MediaItem item in page.Items)
             this._items.Add(this.Marked(this.Choosable(item), now));
         _ = this.LoadFormatsAsync(page.Items, this._reading.Token);
-        this._more = this._first + this._items.Count < page.Total && page.Items.Count > 0;
-        this._ended = !this._more;
+        this._window.Add(page.Items.Count - page.Headings, page.Total);
+        this._ended = !this._window.More;
+        if (fresh)
+            this._edits.Shown();
         if (offset == 0 && page.Shelves is not null && !this._shelvesAsked)
             _ = this.LoadShelvesAsync(page.Shelves, this._reading.Token);
         this.ShowShelves();
@@ -701,7 +723,7 @@ public sealed class ListPage : AppPage, IReloadable
         else
             this._status.Message = this._texts["player.searchEmpty"].Value;
         // The rows of a letter start at the top of the list, which cannot scroll up to ask for those before
-        if (fresh && this._first > 0)
+        if (fresh && this._window.First > 0)
             _ = this.LoadEarlierAsync();
     }
 
@@ -814,7 +836,7 @@ public sealed class ListPage : AppPage, IReloadable
     private async Task LoadEarlierAsync()
     {
         CancellationToken token = this._reading.Token;
-        int from = Math.Max(0, this._first - PAGE_SIZE);
+        int from = Math.Max(0, this._window.First - PAGE_SIZE);
 
         if (this._earlier)
             return;
@@ -822,7 +844,7 @@ public sealed class ListPage : AppPage, IReloadable
         this._earlier = true;
         try
         {
-            MediaPage page = await this._loader(from, this._first - from, null, token);
+            MediaPage page = await this._loader(from, this._window.First - from, null, token);
             if (token.IsCancellationRequested)
                 return;
 
@@ -831,7 +853,7 @@ public sealed class ListPage : AppPage, IReloadable
             for (int index = 0; index < page.Items.Count; index++)
                 this._items.Insert(index, this.Marked(this.Choosable(page.Items[index]), now));
             _ = this.LoadFormatsAsync(page.Items, token);
-            this._first = from;
+            this._window.Precede(from);
             this._earlier = false;
         }
         catch (Exception error)
@@ -898,8 +920,8 @@ public sealed class ListPage : AppPage, IReloadable
     /// <param name="lifted">The finger lifted on the letter</param>
     private void JumpTo(int offset, bool lifted)
     {
-        if (offset >= this._first && offset < this._first + this._items.Count)
-            this._list.ScrollTo(offset - this._first, position: ScrollToPosition.Start, animate: false);
+        if (offset >= this._window.First && offset < this._window.Next)
+            this._list.ScrollTo(offset - this._window.First, position: ScrollToPosition.Start, animate: false);
         else if (lifted)
             _ = this.LoadAsync(offset, true);
     }

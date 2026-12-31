@@ -104,10 +104,9 @@ public sealed class CatalogPages
     /// <returns>A task that completes once the page opened</returns>
     public Task OpenCatalogAsync(string title, string path)
     {
-        string playerId = this._commands.PlayerId;
-
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, title, async (offset, count, _, token) =>
         {
+            string playerId = this._commands.PlayerId;
             Page<CatalogItem> page = await this._client.CatalogAsync(playerId, path, offset, count, token);
             return new MediaPage(page.Items.Select(this.Row).ToList(), page.Total);
         }));

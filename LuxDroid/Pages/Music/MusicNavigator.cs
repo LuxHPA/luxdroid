@@ -302,7 +302,9 @@ public sealed class MusicNavigator
                 });
             }
 
-            return new MediaPage(rows, detail.Tracks.Total, this.Header(album), album.FromService ? null : reading => this.AlbumShelvesAsync(album, reading));
+            return new MediaPage(
+                rows, detail.Tracks.Total, this.Header(album),
+                album.FromService ? null : reading => this.AlbumShelvesAsync(album, reading), rows.Count - tracks.Count);
         }, header: header));
     }
 
@@ -365,7 +367,10 @@ public sealed class MusicNavigator
                 int from = offset + index;
                 rows.Add(this.Row(detail.Tracks.Items[index], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow, from)) with
                 {
-                    Remove = editable ? () => this._commands.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.RemoveTrack(from), page!.Reload) : null,
+                    Remove = editable
+                        ? () => page!.EditAsync(
+                            () => this._commands.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.RemoveTrack(from), () => { }))
+                        : null,
                 });
             }
 

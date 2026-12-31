@@ -148,7 +148,7 @@ public sealed class PlaylistSheet : Grid
         {
             if (error is OperationCanceledException && token.IsCancellationRequested)
                 return;
-            if (!(error is ApiException || error is HttpRequestException) || token.IsCancellationRequested)
+            if (!PhoneServer.IsUnavailable(error) || token.IsCancellationRequested)
                 throw;
             Snackbars.Failure(this._texts, this._texts["player.browseFailed"], error, this._logger);
         }
