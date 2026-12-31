@@ -2,12 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using Microsoft.Extensions.Logging;
-using LuxDroid.Core;
 using LuxHPA.Output;
 using LuxHPA.Player.Configuration;
 using LuxHPA.Protocol;
 
-namespace LuxDroid.Playback;
+namespace LuxDroid.Core;
 
 /// <summary>
 /// The volume of the running player, which the phone owns: whatever volume the music server asks for, the player keeps
@@ -25,15 +24,6 @@ namespace LuxDroid.Playback;
 /// full scale: the keys, the pages and the music server change nothing.</remarks>
 public sealed class PlayerVolume
 {
-    #region Constants
-
-    /// <summary>
-    /// Unity in the 16.16 fixed point of the gains of the player
-    /// </summary>
-    private const int UNITY = 0x10000;
-
-    #endregion
-
     #region Class fields
 
     /// <summary>
@@ -112,7 +102,7 @@ public sealed class PlayerVolume
         }
         else
         {
-            this.Embedder.Set(UNITY, UNITY);
+            this.Embedder.Set(ProtocolLimits.UnityGainQ16_16, ProtocolLimits.UnityGainQ16_16);
             logger.LogInformation("volume at full scale: {Who}", owner == VolumeOwner.Fixed ? "the volume is fixed" : "Android attenuates");
         }
     }
@@ -210,7 +200,7 @@ public sealed class PlayerVolume
                 this._logger.LogInformation("Player page: music volume of Android {What}", mute ? "muted" : "unmuted");
                 return;
             }
-            gain = mute ? 0 : this._steps.Gain(this._held ?? this._steps.Volume(current.Value));
+            gain = mute ? 0 : this._steps.Gain(this.Held);
             this.Embedder.Set(gain, gain);
             this._logger.LogInformation("Player page: {What} at step {Step} of {Count}", mute ? "muted" : "unmuted", current.Value, this._steps.Count);
         }
@@ -232,11 +222,9 @@ public sealed class PlayerVolume
             return 0;
         lock (this._gate)
         {
-            // A player that never set a step plays at full scale, the top step
-            uint current = this._step ?? this._steps.Count;
-            next = this._steps.Past(this._held ?? this._steps.Volume(current), Math.Sign(direction));
+            next = this._steps.Past(this.Held, Math.Sign(direction));
             if (next is null)
-                return current;
+                return this._step ?? this._steps.Count;
             this.Apply(next.Value, "volume key");
             this.Report();
         }
@@ -296,7 +284,7 @@ public sealed class PlayerVolume
 
     #endregion
 
-    #region Private methods
+    #region Internal methods
 
     /// <summary>
     /// The music server asks for the gains <paramref name="left"/> and <paramref name="right"/> and the neutral
@@ -304,15 +292,15 @@ public sealed class PlayerVolume
     /// while the player aligns to the music server and not for the levels reported. The player takes from the gains
     /// only gain 0, the music server muting, which mutes it at its step. Otherwise the player that sets the volume
     /// takes the level of the neutral volume on the device scale, capped within the minimum and the maximum of the
-    /// steps, and the step nearest to it, and reports a capped volume back to the music server; at the output level the
-    /// music server holds fixed the player plays at unity, past the cap, and reports nothing. Where Android attenuates,
-    /// the neutral volume goes to the music volume of Android, and gain 0 silences it. A fixed volume takes none.
+    /// steps, and the step nearest to it, and reports a capped volume back to the music server, which takes no level while
+    /// it holds the output level fixed. Where Android attenuates, the neutral volume goes to the music volume of Android,
+    /// and gain 0 silences it. A fixed volume takes none.
     /// </summary>
     /// <param name="left">The gain of the left channel</param>
     /// <param name="right">The gain of the right channel</param>
     /// <param name="volume">The neutral volume, 0 to 100</param>
     /// <param name="levelFixed">The music server holds the output level fixed</param>
-    private void MusicServerAsked(int left, int right, int volume, bool levelFixed)
+    internal void MusicServerAsked(int left, int right, int volume, bool levelFixed)
     {
         bool silent = Math.Max(left, right) <= 0;
         uint? followed = null;
@@ -333,14 +321,14 @@ public sealed class PlayerVolume
             }
             else if (current is not null)
             {
-                int held = this._steps.Held(volume, levelFixed);
-                int gain = levelFixed ? ProtocolLimits.UnityGainQ16_16 : this._steps.Gain(held);
+                int held = this._steps.Held(volume);
+                int gain = this._steps.Gain(held);
                 this._step = this._steps.Nearest(held);
                 this._held = held;
                 this._muted = false;
                 this.Embedder.Set(gain, gain);
                 // The music server shows what plays: LuxDSP marks the volume reported back, which does not return here
-                if (held != volume)
+                if (held != volume && !levelFixed)
                     this.Embedder.Report(held);
                 this._logger.LogDebug("music server volume {Volume}: volume {Held}, {Db:F2} dB, at step {Step} of {Count}", volume, held, this._steps.Db(held), this._step, this._steps.Count);
                 followed = this._step;
@@ -355,6 +343,10 @@ public sealed class PlayerVolume
         this.Followed?.Invoke(followed.Value);
         this.Changed?.Invoke();
     }
+
+    #endregion
+
+    #region Private methods
 
     /// <summary>
     /// Applies <paramref name="target"/> to the player for <paramref name="cause"/>, which leaves the level the player
@@ -422,6 +414,19 @@ public sealed class PlayerVolume
         {
             lock (this._gate)
                 return this._muted;
+        }
+    }
+
+    /// <summary>
+    /// The neutral volume the player goes on from, muted as well: the one it holds away from its step, or the one of its
+    /// step. A player that never set a step plays at full scale, the top step.
+    /// </summary>
+    internal int Held
+    {
+        get
+        {
+            lock (this._gate)
+                return this._held ?? this._steps.Volume(this._step ?? this._steps.Count);
         }
     }
 

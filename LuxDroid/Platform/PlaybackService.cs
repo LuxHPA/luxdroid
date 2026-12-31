@@ -40,7 +40,7 @@ namespace LuxDroid.Platform;
 /// <param name="AndroidDevice">The Android device the player plays on, where Android plays media and its music volume
 /// attenuates; null on the USB driver, where the player sets the volume in the steps of the volume keys</param>
 /// <param name="Volume">The volume of the player</param>
-public sealed record RunningPlayer(string Name, string Output, int? AndroidDevice, Playback.PlayerVolume Volume);
+public sealed record RunningPlayer(string Name, string Output, int? AndroidDevice, Core.PlayerVolume Volume);
 
 /// <summary>
 /// Foreground service of type mediaPlayback that keeps playback running in the background: it enters the

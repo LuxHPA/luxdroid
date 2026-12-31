@@ -134,17 +134,16 @@ public class VolumeStepsTests
     }
 
     /// <summary>
-    /// A volume of the music server is capped within the steps, and a fixed level passes the cap
+    /// A volume of the music server is capped within the steps
     /// </summary>
     [Fact]
-    public void AMusicServerVolumeIsCappedWithinTheStepsButAFixedLevelPassesTheCap()
+    public void AMusicServerVolumeIsCappedWithinTheSteps()
     {
         VolumeSteps steps = new VolumeSteps(15, 20, 80, new DeviceScale(-97.0, 0.0));
 
-        Assert.Equal(80, steps.Held(100, false));
-        Assert.Equal(20, steps.Held(5, false));
-        Assert.Equal(50, steps.Held(50, false));
-        Assert.Equal(100, steps.Held(100, true));
+        Assert.Equal(80, steps.Held(100));
+        Assert.Equal(20, steps.Held(5));
+        Assert.Equal(50, steps.Held(50));
     }
 
     #endregion

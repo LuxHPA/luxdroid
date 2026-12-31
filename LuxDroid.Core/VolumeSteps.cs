@@ -113,15 +113,13 @@ public readonly record struct VolumeSteps
 
     /// <summary>
     /// The neutral volume the player plays at for the neutral <paramref name="volume"/> of the music server: capped
-    /// within <see cref="MinVolume"/> and <see cref="MaxVolume"/>, or as it is at the output level the music server holds
-    /// fixed
+    /// within <see cref="MinVolume"/> and <see cref="MaxVolume"/>
     /// </summary>
     /// <param name="volume">The neutral volume of the music server, 0 to <see cref="ProtocolLimits.MaxVolume"/></param>
-    /// <param name="levelFixed">The music server holds the output level fixed</param>
     /// <returns>The neutral volume played</returns>
-    public int Held(int volume, bool levelFixed)
+    public int Held(int volume)
     {
-        return levelFixed ? volume : Math.Clamp(volume, this.MinVolume, this.MaxVolume);
+        return Math.Clamp(volume, this.MinVolume, this.MaxVolume);
     }
 
     /// <summary>

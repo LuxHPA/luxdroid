@@ -74,7 +74,7 @@ public sealed class PhoneVolume : IDisposable
     /// <summary>
     /// The volume of the running player the page follows, if any
     /// </summary>
-    private Playback.PlayerVolume? _followed;
+    private Core.PlayerVolume? _followed;
 
     /// <summary>
     /// The volume of the phone shown, null while the volume of the player on the music server is shown
@@ -231,7 +231,7 @@ public sealed class PhoneVolume : IDisposable
     private void Follow()
     {
         PlayerSetup? setup = this._player.Setup;
-        Playback.PlayerVolume? running = null;
+        Core.PlayerVolume? running = null;
 
         if (this._player.Running && setup is not null
             && (setup.Driver.AndroidDevice is not null || !setup.AlignVolume || this._player.Volume?.Fixed == true))
@@ -253,7 +253,7 @@ public sealed class PhoneVolume : IDisposable
     /// </summary>
     private void Refresh()
     {
-        Playback.PlayerVolume? volume = this._followed;
+        Core.PlayerVolume? volume = this._followed;
 
         this._positions = null;
         if (volume is null)
@@ -283,7 +283,7 @@ public sealed class PhoneVolume : IDisposable
     /// <param name="volume">The volume of the running player</param>
     /// <param name="step">The step set</param>
     /// <returns>The control</returns>
-    private static Control StepLevels(Playback.PlayerVolume volume, uint step)
+    private static Control StepLevels(Core.PlayerVolume volume, uint step)
     {
         List<double?> levels = new List<double?>((int)volume.Count + 1);
         VolumeBar bar;
@@ -301,7 +301,7 @@ public sealed class PhoneVolume : IDisposable
     /// </summary>
     /// <param name="volume">The volume of the running player</param>
     /// <returns>The control</returns>
-    private Control MusicLevels(Playback.PlayerVolume volume)
+    private Control MusicLevels(Core.PlayerVolume volume)
     {
         MusicScale scale;
         int[] indices;
@@ -355,7 +355,7 @@ public sealed class PhoneVolume : IDisposable
     /// <param name="Player">The volume of the running player</param>
     /// <param name="Steps">Whether the levels are the steps of the player; otherwise they are the music volume of Android</param>
     /// <param name="Indices">The step, or the index of the music volume of Android, of each level of the scale</param>
-    private sealed record Phone(Playback.PlayerVolume Player, bool Steps, int[] Indices);
+    private sealed record Phone(Core.PlayerVolume Player, bool Steps, int[] Indices);
 
     /// <summary>
     /// The control of the volume of the phone
