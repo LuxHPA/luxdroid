@@ -437,7 +437,8 @@ public sealed class PlayerView : ContentView
         if (radio == RadioState.On || radio == RadioState.Off)
         {
             bool on = radio == RadioState.On;
-            actions.Add(new RowAction(this._texts["player.radio"], () => this._server.SendAsync(new PlayerCommand.SetRadio(!on)), on));
+            actions.Add(new RowAction(
+                this._texts["player.radio"], () => this.SendAsync(new PlayerCommand.SetRadio(!on)), on));
         }
         ActionSheet.Show(this._images, track is null
             ? new ActionHead(current?.Player.Name ?? string.Empty, null, null, LuxIcons.Players)
@@ -450,7 +451,17 @@ public sealed class PlayerView : ContentView
     /// <param name="command">The command</param>
     private void Send(PlayerCommand command)
     {
-        _ = this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(command));
+        _ = this.SendAsync(command);
+    }
+
+    /// <summary>
+    /// Sends a command to the player of the phone; a failure comes as a Snackbar
+    /// </summary>
+    /// <param name="command">The command</param>
+    /// <returns>A task that completes once the music server answered</returns>
+    private Task SendAsync(PlayerCommand command)
+    {
+        return this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(command));
     }
 
     #endregion
