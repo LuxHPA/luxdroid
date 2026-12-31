@@ -5,7 +5,6 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
-using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using LuxHPA.Design.Icons;
 using LuxHPA.Design.Player;
@@ -79,7 +78,7 @@ public sealed class CatalogPages
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, this._texts[LibraryLayout.TextKey(LibrarySection.Services)], async (offset, count, _, token) =>
         {
-            Page<Service> page = await this._client.BrowseAsync(this._commands.PlayerId, "services", null, offset, count, ApiJsonContext.Tolerant.PageService, token);
+            Page<Service> page = await this._client.ServicesAsync(this._commands.PlayerId, offset, count, token);
             List<MediaItem> rows = new List<MediaItem>(page.Items.Count);
 
             foreach (Service service in page.Items)

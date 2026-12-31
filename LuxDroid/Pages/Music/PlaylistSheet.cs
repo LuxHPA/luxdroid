@@ -94,7 +94,7 @@ public sealed class PlaylistSheet : Grid
         this._logger = services.GetRequiredService<ILogger<PlaylistSheet>>();
         this._itemRef = itemRef;
         this._added = added;
-        this._items.Add(new MediaItem(this._texts["player.newPlaylist"]) { Icon = LuxIcons.Add, Open = this.CreateAsync });
+        this._items.Add(new MediaItem(this._texts["player.newPlaylist"]) { Icon = LuxIcons.Add, Open = () => this._commands.CreatePlaylistAsync(this.AddAsync) });
 
         this.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)];
         this.Add(new SheetTitle(this._texts["player.addToPlaylist"]), 0, 0);
@@ -134,9 +134,7 @@ public sealed class PlaylistSheet : Grid
         {
             await foreach (Playlist playlist in this._client.EditablePlaylistsAsync(token))
             {
-                this._items.Add(new MediaItem(
-                    playlist.Name,
-                    playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null)
+                this._items.Add(new MediaItem(playlist.Name, this._formats.TracksLabel(playlist))
                 {
                     ImageKey = playlist.ImageKey,
                     Icon = LuxIcons.Playlist,
@@ -152,22 +150,6 @@ public sealed class PlaylistSheet : Grid
                 throw;
             Snackbars.Failure(this._texts, this._texts["player.browseFailed"], error, this._logger);
         }
-    }
-
-    /// <summary>
-    /// Asks for the name of a new playlist, creates it and adds the tracks of the item to it
-    /// </summary>
-    /// <returns>A task that completes once the music server answered</returns>
-    private async Task CreateAsync()
-    {
-        string? name = await PromptDialog.AskAsync(
-            this._texts["player.newPlaylist"], this._texts["player.name"], this._texts["player.createPlaylist"], this._texts["common.cancel"]);
-
-        if (string.IsNullOrWhiteSpace(name))
-            return;
-
-        await this._commands.RunAsync(
-            "player.playlistFailed", async () => await this.AddAsync(await this._client.CreatePlaylistAsync(name.Trim(), CancellationToken.None)));
     }
 
     /// <summary>

@@ -5,7 +5,6 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
-using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Globalization;
 using LuxDroid.Design;
@@ -206,7 +205,7 @@ public sealed class MusicNavigator
     /// <returns>The row</returns>
     public MediaItem Row(Playlist playlist)
     {
-        return new MediaItem(playlist.Name, playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null)
+        return new MediaItem(playlist.Name, this._formats.TracksLabel(playlist))
         {
             ImageKey = playlist.ImageKey,
             Icon = LuxIcons.Playlist,
@@ -260,7 +259,7 @@ public sealed class MusicNavigator
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
-            ArtistDetail detail = await this._client.LibraryAsync("artists", artistRef, offset, count, ApiJsonContext.Tolerant.ArtistDetail, token);
+            ArtistDetail detail = await this._client.ArtistAsync(artistRef, offset, count, token);
             Artist artist = detail.Artist;
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(artist));
         }, header: header, albums: true));
@@ -280,7 +279,7 @@ public sealed class MusicNavigator
 
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
-            AlbumDetail detail = await this._client.LibraryAsync("albums", albumRef, offset, count, ApiJsonContext.Tolerant.AlbumDetail, token);
+            AlbumDetail detail = await this._client.AlbumAsync(albumRef, offset, count, token);
             Album album = detail.Album;
             List<Track> tracks = detail.Tracks.Items;
             List<MediaItem> rows = new List<MediaItem>();
@@ -295,7 +294,7 @@ public sealed class MusicNavigator
                     rows.Add(new MediaItem(this._texts["player.disc", track.Disc!.Value]) { Heading = true });
                 rows.Add(this.Row(track, () => this._commands.PlayAsync(album.Ref, ItemAction.PlayNow, from)) with
                 {
-                    Subtitle = track.Artist != album.Artist ? track.Artist : null,
+                    Subtitle = track.ArtistOn(album),
                     ImageKey = null,
                     Icon = null,
                     Number = track.Number?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
@@ -339,7 +338,7 @@ public sealed class MusicNavigator
     {
         return TabsPage.Shown.OpenAsync(new ListPage(this._services, header.Title, async (offset, count, _, token) =>
         {
-            GenreDetail detail = await this._client.LibraryAsync("genres", genreRef, offset, count, ApiJsonContext.Tolerant.GenreDetail, token);
+            GenreDetail detail = await this._client.GenreAsync(genreRef, offset, count, token);
             return new MediaPage(detail.Albums.Items.Select(this.Row).ToList(), detail.Albums.Total, this.Header(detail.Genre));
         }, header: header, albums: true));
     }
@@ -357,7 +356,7 @@ public sealed class MusicNavigator
 
         page = new ListPage(this._services, opened.Name, async (offset, count, _, token) =>
         {
-            PlaylistDetail detail = await this._client.LibraryAsync("playlists", playlistRef, offset, count, ApiJsonContext.Tolerant.PlaylistDetail, token);
+            PlaylistDetail detail = await this._client.PlaylistAsync(playlistRef, offset, count, token);
             Playlist playlist = detail.Playlist;
             List<MediaItem> rows = new List<MediaItem>(detail.Tracks.Items.Count);
 
@@ -447,7 +446,7 @@ public sealed class MusicNavigator
             await TabsPage.Shown.GoBackAsync();
             TabsPage.Shown.ReloadFront();
         });
-        return new DetailHeader(playlist.Name, playlist.TrackCount.HasValue ? this._formats.TracksLabel(playlist.TrackCount.Value) : null, playlist.ImageKey, LuxIcons.Playlist,
+        return new DetailHeader(playlist.Name, this._formats.TracksLabel(playlist), playlist.ImageKey, LuxIcons.Playlist,
             this._texts[MusicActions.TextKey(MusicAction.PlayNow)], () => this._commands.PlayAsync(playlist.Ref, ItemAction.PlayNow), actions);
     }
 

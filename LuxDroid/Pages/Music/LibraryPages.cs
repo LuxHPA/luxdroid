@@ -5,9 +5,8 @@ using Microsoft.Extensions.Localization;
 using LuxDroid.Localization;
 using LuxDroid.Server;
 using LuxHPA.Api;
-using LuxHPA.Api.Json;
+using LuxHPA.Api.Client;
 using LuxHPA.Api.Presentation;
-using System.Text.Json.Serialization.Metadata;
 using LuxDroid.Design;
 using LuxHPA.Design.Icons;
 
@@ -174,7 +173,7 @@ public sealed class LibraryPages
             this._texts[LibraryLayout.TextKey(section)],
             token => this._client.HomeShelfAsync(section, this._server.MusicServerPlayerId, this._navigator.Row, this._navigator.Row, token),
             () => TabsPage.Shown.OpenInLibraryAsync(() => section == LibrarySection.Playlists
-                ? this.OpenLibraryListAsync(section, "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)
+                ? this.OpenLibraryListAsync(section, LibraryKinds.Playlists, this._navigator.Row)
                 : this.OpenAlbumsAsync(section)));
     }
 
@@ -193,11 +192,11 @@ public sealed class LibraryPages
             LibrarySection.RecentlyPlayed => this.Root(section, () => this.OpenAlbumsAsync(section)),
             LibrarySection.Services => this.Root(section, this._catalogs.OpenServicesAsync),
             LibrarySection.Radio => this.Root(section, () => this._catalogs.OpenCatalogAsync(this._texts[LibraryLayout.TextKey(section)], MusicCatalogs.RADIO)),
-            LibrarySection.Artists => this.Root(section, () => this.OpenLibraryListAsync(section, "artists", ApiJsonContext.Tolerant.PageArtist, this._navigator.Row)),
-            LibrarySection.Albums => this.Root(section, () => this.OpenLibraryListAsync(section, "albums", ApiJsonContext.Tolerant.PageAlbum, this._navigator.Row)),
-            LibrarySection.Tracks => this.Root(section, () => this.OpenLibraryListAsync(section, "tracks", ApiJsonContext.Tolerant.PageTrack, track => this._navigator.Row(track))),
-            LibrarySection.Genres => this.Root(section, () => this.OpenLibraryListAsync(section, "genres", ApiJsonContext.Tolerant.PageGenre, this._navigator.Row)),
-            LibrarySection.Playlists => this.Root(section, () => this.OpenLibraryListAsync(section, "playlists", ApiJsonContext.Tolerant.PagePlaylist, this._navigator.Row)),
+            LibrarySection.Artists => this.Root(section, () => this.OpenLibraryListAsync(section, LibraryKinds.Artists, this._navigator.Row)),
+            LibrarySection.Albums => this.Root(section, () => this.OpenLibraryListAsync(section, LibraryKinds.Albums, this._navigator.Row)),
+            LibrarySection.Tracks => this.Root(section, () => this.OpenLibraryListAsync(section, LibraryKinds.Tracks, track => this._navigator.Row(track))),
+            LibrarySection.Genres => this.Root(section, () => this.OpenLibraryListAsync(section, LibraryKinds.Genres, this._navigator.Row)),
+            LibrarySection.Playlists => this.Root(section, () => this.OpenLibraryListAsync(section, LibraryKinds.Playlists, this._navigator.Row)),
             _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
         };
     }
@@ -250,11 +249,10 @@ public sealed class LibraryPages
     /// </summary>
     /// <param name="section">The list, with its name</param>
     /// <param name="kind">The list of the library</param>
-    /// <param name="type">The JSON of a page of the list</param>
     /// <param name="row">The row of an item</param>
     /// <typeparam name="T">The items of the list</typeparam>
     /// <returns>A task that completes once the page opened</returns>
-    private Task OpenLibraryListAsync<T>(LibrarySection section, string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row)
+    private Task OpenLibraryListAsync<T>(LibrarySection section, LibraryKind<T> kind, Func<T, MediaItem> row)
     {
         SortChoice? sort = null;
         ListPage? page = null;
@@ -269,17 +267,22 @@ public sealed class LibraryPages
 
             if (info is null)
                 return null;
-            offered = LibraryTools.Of(kind, info);
-            chosen = new SortChoice(this._preferences, kind, offered);
+            offered = LibraryTools.Of(kind.Name, info);
+            chosen = new SortChoice(this._preferences, kind.Name, offered);
             sort = chosen;
             // The button reads the page again once the playlist is created
-            if (kind == "playlists")
-                create = new IconButton(LuxIcons.Add, this._texts["player.newPlaylist"], () => _ = this._commands.CreatePlaylistAsync(() => page!.Reload()));
-            return new ListTools(chosen, offered.Indexed ? token => this._client.IndexAsync(kind, chosen.Current, token) : null, offered.Filtered, create);
+            if (kind.Name == LibraryKinds.Playlists.Name)
+                create = new IconButton(LuxIcons.Add, this._texts["player.newPlaylist"], () => _ = this._commands.CreatePlaylistAsync(_ =>
+                {
+                    page!.Reload();
+                    return Task.CompletedTask;
+                }));
+            return new ListTools(chosen, offered.Indexed ? token => this._client.IndexAsync(kind.Name, chosen.Current, token) : null, offered.Filtered, create);
         }
 
-        page = new ListPage(this._services, this._texts[LibraryLayout.TextKey(section)], this.Paged(kind, type, row, () => sort?.Current), tools: Tools,
-            albums: kind == "albums", master: kind is "artists" or "albums" or "genres" or "playlists");
+        page = new ListPage(this._services, this._texts[LibraryLayout.TextKey(section)], this.Paged(kind, row, () => sort?.Current), tools: Tools,
+            albums: section == LibrarySection.Albums,
+            master: section != LibrarySection.Tracks);
         return TabsPage.Shown.OpenAsync(page);
     }
 
@@ -287,16 +290,15 @@ public sealed class LibraryPages
     /// A list of the library a page at a time, filtered by the text searched where there is one
     /// </summary>
     /// <param name="kind">The list of the library</param>
-    /// <param name="type">The JSON of a page of the list</param>
     /// <param name="row">The row of an item</param>
     /// <param name="sort">Reads the order of the list</param>
     /// <typeparam name="T">The items of the list</typeparam>
     /// <returns>The loader of the list</returns>
-    private MediaLoader Paged<T>(string kind, JsonTypeInfo<Page<T>> type, Func<T, MediaItem> row, Func<LibrarySort?> sort)
+    private MediaLoader Paged<T>(LibraryKind<T> kind, Func<T, MediaItem> row, Func<LibrarySort?> sort)
     {
         return async (offset, count, text, token) =>
         {
-            Page<T> page = await this._client.LibraryAsync(kind, null, offset, count, type, token, sort(), text);
+            Page<T> page = await this._client.LibraryAsync(kind, offset, count, token, sort(), text);
             return new MediaPage(page.Items.Select(row).ToList(), page.Total);
         };
     }

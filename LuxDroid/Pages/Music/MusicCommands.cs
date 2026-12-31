@@ -137,13 +137,11 @@ public sealed class MusicCommands
     {
         return new RowAction(this._texts[MusicActions.TextKey(MusicAction.Rename)], async () =>
         {
-            string? name = await PromptDialog.AskAsync(
-                this._texts["player.renamePlaylistTitle"], this._texts["player.name"], this._texts["player.renamePlaylist"], this._texts["common.cancel"],
-                playlist.Name);
-            if (string.IsNullOrWhiteSpace(name))
+            string? name = await this.AskNameAsync(MusicPrompt.RenamePlaylist(this._texts), playlist.Name);
+            if (name is null)
                 return;
 
-            await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name.Trim()), () => TabsPage.Shown.ReloadFront());
+            await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Rename(name), () => TabsPage.Shown.ReloadFront());
         }, Icon: MusicIcons.Of(MusicAction.Rename));
     }
 
@@ -158,14 +156,8 @@ public sealed class MusicCommands
     {
         return new RowAction(this._texts[MusicActions.TextKey(MusicAction.Delete)], async () =>
         {
-            bool confirmed = await ConfirmDialog.AskAsync(
-                this._texts["player.deletePlaylistTitle", playlist.Name],
-                this._texts["player.deletePlaylistText", musicServerName],
-                this._texts["player.deletePlaylist"], this._texts["common.cancel"], destructive: true);
-            if (!confirmed)
-                return;
-
-            await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Delete(), deleted);
+            if (await this.ConfirmAsync(MusicPrompt.DeletePlaylist(playlist, musicServerName, this._texts)))
+                await this.EditPlaylistAsync(playlist.Ref, new PlaylistEdit.Delete(), deleted);
         }, Icon: MusicIcons.Of(MusicAction.Delete), Danger: true);
     }
 
@@ -189,23 +181,41 @@ public sealed class MusicCommands
     /// <summary>
     /// Asks for the name of a new empty playlist and creates it, then does <paramref name="created"/>
     /// </summary>
-    /// <param name="created">Runs once the music server created the playlist</param>
+    /// <param name="created">Goes on with the playlist the music server created; its failure is shown as one of the
+    /// creation</param>
     /// <returns>A task that completes once the music server answered, or the name was not given</returns>
-    public async Task CreatePlaylistAsync(Action created)
+    public async Task CreatePlaylistAsync(Func<Playlist, Task> created)
     {
-        string? name = await PromptDialog.AskAsync(
-            this._texts["player.newPlaylist"], this._texts["player.name"], this._texts["player.createPlaylist"], this._texts["common.cancel"]);
+        string? name = await this.AskNameAsync(MusicPrompt.CreatePlaylist(this._texts));
 
-        if (string.IsNullOrWhiteSpace(name))
+        if (name is null)
             return;
 
-        this._logger.LogDebug("command new playlist {Name}", name.Trim());
-        await this.RunAsync("player.playlistFailed", async () =>
-        {
-            await this._client.CreatePlaylistAsync(name.Trim(), CancellationToken.None);
-            created();
-        });
+        this._logger.LogDebug("command new playlist {Name}", name);
+        await this.RunAsync(
+            "player.playlistFailed", async () => await created(await this._client.CreatePlaylistAsync(name, CancellationToken.None)));
     }
+
+    /// <summary>
+    /// Asks for the name of a playlist
+    /// </summary>
+    /// <param name="prompt">What the dialog says</param>
+    /// <param name="name">The name to start from</param>
+    /// <returns>The name; null when none was given</returns>
+    public async Task<string?> AskNameAsync(MusicPrompt prompt, string? name = null)
+    {
+        string? given = await PromptDialog.AskAsync(prompt.Title, this._texts["player.name"], prompt.Confirm, this._texts["common.cancel"], name);
+
+        return string.IsNullOrWhiteSpace(given) ? null : given.Trim();
+    }
+
+    /// <summary>
+    /// Asks whether to go on with what cannot be undone
+    /// </summary>
+    /// <param name="prompt">What the dialog says</param>
+    /// <returns>True when the user confirmed</returns>
+    public Task<bool> ConfirmAsync(MusicPrompt prompt) =>
+        ConfirmDialog.AskAsync(prompt.Title, prompt.Text!, prompt.Confirm, this._texts["common.cancel"], destructive: true);
 
     /// <summary>
     /// Info of an album of the library, which opens its sheet of information once the music server tells it

@@ -12,7 +12,6 @@ using LuxHPA.Player.App;
 using LuxHPA.Protocol;
 using LuxHPA.Api;
 using LuxHPA.Api.Presentation;
-using LuxHPA.Api.Json;
 using LuxHPA.Api.Live;
 using PlayerState = LuxDroid.Playback.PlayerState;
 using LuxDroid.Design;
@@ -269,10 +268,9 @@ public sealed class PhoneStatus
                     return this._texts[rejected.Update == ProtocolUpdate.Server ? "server.updateServer" : "server.updateApp", ProtocolVersion.Current,
                         rejected.ServerProtocolVersion];
                 case PhoneProblem.NoControl:
-                    return this._texts["server.noControl"];
                 case PhoneProblem.ControlRejected:
                 case PhoneProblem.ControlUnreachable:
-                    return this._texts["control.state." + SnakeCaseEnumConverter<ControlState>.Name(this._server.Control!.Control)];
+                    return this._texts.Cause(this._server.Control!.Control);
                 case PhoneProblem.NoSource:
                     return this._texts["status.noSource"];
                 case PhoneProblem.WaitingForLocalNetwork:

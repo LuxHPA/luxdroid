@@ -99,6 +99,11 @@ public sealed class PhoneServer
     private readonly FollowedPlayer _followed;
 
     /// <summary>
+    /// The control of the music server, used on the main thread
+    /// </summary>
+    private readonly FollowedControl _control;
+
+    /// <summary>
     /// The LuxDSP player of the phone
     /// </summary>
     private readonly LuxDroidPlayer _player;
@@ -153,11 +158,6 @@ public sealed class PhoneServer
     /// Counts the readings of the state: a reading overtaken by another one, or by a hub that dropped, ends
     /// </summary>
     private int _readings;
-
-    /// <summary>
-    /// Counts the readings of the control of the music server: a reading overtaken by another one ends
-    /// </summary>
-    private int _infoReadings;
 
     /// <summary>
     /// The LuxDSP player <see cref="MusicServerPlayerId"/> was looked for last
@@ -250,6 +250,8 @@ public sealed class PhoneServer
         this._takeHub = new Java.Lang.Runnable(this.TakeHub);
         this._followed = new FollowedPlayer(hub, MainThread.BeginInvokeOnMainThread, SystemClock.ElapsedRealtime, logger);
         this._followed.Answered += this.Raise;
+        this._control = new FollowedControl(client, MainThread.BeginInvokeOnMainThread, logger);
+        this._control.Changed += this.Raise;
         this._followed.TrackFailed += title =>
         {
             if (this._visibility.Visible)
@@ -586,9 +588,8 @@ public sealed class PhoneServer
         this._run.Cancel();
         this._run = new CancellationTokenSource();
         this._readings++;
-        this._infoReadings++;
         this.Control = null;
-        this.Info = null;
+        this._control.Clear();
         this._followed.Clear();
         this.Link = this._settings.Source.Chosen ? ServerLink.Connecting : ServerLink.NoSource;
         this.Raise();
@@ -696,44 +697,24 @@ public sealed class PhoneServer
 
         this._followed.ReadAgain(reopened: this.Link != ServerLink.Live);
         this._seenControl = 0;
-        this.ReadUntilAnswered("state of LuxDSP", () => reading == Volatile.Read(ref this._readings), async () =>
-        {
-            LiveSnapshot snapshot = await this._hub.SnapshotAsync(token);
-            PlayerListLive players = await this._hub.PlayersAsync(token);
-            return () =>
-            {
-                this.Link = ServerLink.Live;
-                this._refusals = 0;
-                this.TakeControl(snapshot.Snapshot, snapshot.Revision);
-                this.TakePlayers(players);
-            };
-        });
-    }
-
-    /// <summary>
-    /// Reads a part of the state off the main thread, again after each failure with the delays of the hub, and takes it
-    /// on the main thread while <paramref name="wanted"/>
-    /// </summary>
-    /// <param name="what">What is read, for the log</param>
-    /// <param name="wanted">Whether the reading was not overtaken</param>
-    /// <param name="read">Reads the part and returns what takes it</param>
-    private void ReadUntilAnswered(string what, Func<bool> wanted, Func<Task<Action>> read)
-    {
-        CancellationToken token = this._run.Token;
-
         _ = Task.Run(() => RepeatedReading.RunAsync(
             async () =>
             {
-                Action take = await read();
+                LiveSnapshot snapshot = await this._hub.SnapshotAsync(token);
+                PlayerListLive players = await this._hub.PlayersAsync(token);
                 MainThread.BeginInvokeOnMainThread(() =>
                 {
-                    if (!wanted())
+                    if (reading != this._readings)
                         return;
-                    take();
+                    this.Link = ServerLink.Live;
+                    this._refusals = 0;
+                    this.TakeControl(snapshot.Snapshot, snapshot.Revision);
+                    this.TakePlayers(players);
                     this.Raise();
                 });
             },
-            wanted, LiveRetry.Delay, error => this._logger.LogWarning(error, "{What} not read", what), token), token);
+            () => reading == Volatile.Read(ref this._readings),
+            error => this._logger.LogWarning(error, "state of LuxDSP not read"), token), token);
     }
 
     /// <summary>
@@ -748,34 +729,9 @@ public sealed class PhoneServer
         if (revision <= this._seenControl)
             return false;
         this._seenControl = revision;
-        ControlSnapshot? before = this.Control;
         this.Control = snapshot;
-        if (snapshot.Control != before?.Control || snapshot.Settings.Revision != before.Settings.Revision
-            || (snapshot.Control == ControlState.Connected && this.Info is null))
-            this.ReadInfo();
+        this._control.Take(snapshot.Control, snapshot.Settings.Revision, this._run.Token);
         return true;
-    }
-
-    /// <summary>
-    /// Reads the control of the music server, again after a failure
-    /// </summary>
-    private void ReadInfo()
-    {
-        int reading = ++this._infoReadings;
-        CancellationToken token = this._run.Token;
-
-        if (this.Control?.Control != ControlState.Connected)
-        {
-            this.Info = null;
-            return;
-        }
-        Func<bool> wanted = () => reading == Volatile.Read(ref this._infoReadings);
-
-        this.ReadUntilAnswered("control of the music server", wanted, async () =>
-        {
-            ControlInfo info = await this._client.InfoAsync(token);
-            return () => this.Info = info;
-        });
     }
 
     /// <summary>
@@ -892,7 +848,7 @@ public sealed class PhoneServer
     /// <summary>
     /// The control of the music server and what it offers, while one is connected
     /// </summary>
-    public ControlInfo? Info { get; private set; }
+    public ControlInfo? Info => this._control.Info;
 
     /// <summary>
     /// The player of the music server that is <see cref="Target"/>, while the music server lists it

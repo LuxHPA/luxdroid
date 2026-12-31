@@ -9,7 +9,6 @@ using LuxDroid.Pages.Music;
 using LuxDroid.Server;
 using LuxHPA.Api;
 using LuxHPA.Api.Client;
-using LuxHPA.Api.Json;
 using LuxHPA.Api.Presentation;
 using System.Collections.ObjectModel;
 using LuxHPA.Design.Tokens;
@@ -221,16 +220,15 @@ public sealed class QueueSheet : Grid
     /// <returns>A task that completes once the music server answered</returns>
     private async Task SaveAsync()
     {
-        string? name = await PromptDialog.AskAsync(
-            this._texts["player.saveQueueTitle"], this._texts["player.name"], this._texts["common.save"], this._texts["common.cancel"]);
+        string? name = await this._commands.AskNameAsync(MusicPrompt.SaveQueue(this._texts));
 
-        if (string.IsNullOrWhiteSpace(name))
+        if (name is null)
             return;
 
         await this._commands.RunAsync("player.commandFailed", async () =>
         {
-            await this._server.SendAsync(new PlayerCommand.SaveQueue(name.Trim()));
-            Snackbar.Show(this._texts["player.queueSaved", name.Trim()]);
+            await this._server.SendAsync(new PlayerCommand.SaveQueue(name));
+            Snackbar.Show(this._texts["player.queueSaved", name]);
         });
     }
 
@@ -240,10 +238,7 @@ public sealed class QueueSheet : Grid
     /// <returns>A task that completes once the music server answered</returns>
     private async Task ClearAsync()
     {
-        if (this._server.Current is PlayerSnapshot current && await ConfirmDialog.AskAsync(
-                this._texts["player.clearQueueTitle"],
-                current.Queue.ClearText(current.Player.Name, this._texts),
-                this._texts["player.clear"], this._texts["common.cancel"], destructive: true))
+        if (this._server.Current is PlayerSnapshot current && await this._commands.ConfirmAsync(MusicPrompt.ClearQueue(current, this._texts)))
             await this._commands.RunAsync("player.commandFailed", () => this._server.SendAsync(new PlayerCommand.ClearQueue()));
     }
 
@@ -356,8 +351,7 @@ public sealed class QueueSheet : Grid
             await foreach (QueueItem entry in PagedList.ReadAsync(
                 async (from, size) =>
                 {
-                    QueuePage page = await this._client.QueueAsync(
-                        playerId, from, size, ApiJsonContext.Tolerant.QueuePage, token);
+                    QueuePage page = await this._client.QueueAsync(playerId, from, size, token);
                     return new Page<QueueItem>(page.Offset, page.Count, page.Items);
                 }, PAGE_SIZE, offset, count))
                 read.Add(entry);
