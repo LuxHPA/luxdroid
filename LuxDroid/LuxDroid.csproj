@@ -71,8 +71,9 @@
   </ItemGroup>
 
   <!-- Builds the output library for arm64-v8a from API 26, optimized in every configuration: the audio
-       threads of a debug build need the time of a release one. Cargo decides what is up to date. -->
-  <Target Name="BuildLuxOutputAndroid" BeforeTargets="BeforeBuild">
+       threads of a debug build need the time of a release one. Cargo decides what is up to date.
+       The references come first, as they name a repository that is not cloned next to this one. -->
+  <Target Name="BuildLuxOutputAndroid" BeforeTargets="BeforeBuild" DependsOnTargets="ResolveProjectReferences">
     <PropertyGroup>
       <!-- LuxRustToolchainDirectory, when set, names the bin directory of the Rust toolchain that has the
            aarch64-linux-android target, ahead of any other Rust on the PATH. -->
