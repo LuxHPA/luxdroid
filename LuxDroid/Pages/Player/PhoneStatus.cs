@@ -284,6 +284,8 @@ public sealed class PhoneStatus
                     return this._texts["server.phoneMissing", this._server.Info!.MusicServerName];
                 case PhoneProblem.TargetMissing:
                     return this._texts["server.targetMissing", this._settings.Remote.PlayerName!, this._server.Info!.MusicServerName];
+                case PhoneProblem.Connecting when this._server.Control?.Control == ControlState.Connecting:
+                    return this._texts.Cause(ControlState.Connecting);
                 default:
                     return this._texts["server.connecting"];
             }
@@ -326,6 +328,8 @@ public sealed class PhoneStatus
                 return PhoneProblem.Connecting;
             if (!remote && control.RejectedPlayers.Exists(player => player.Id == this._player.PlayerId))
                 return PhoneProblem.Rejected;
+            if (control.Control == ControlState.Connecting)
+                return PhoneProblem.Connecting;
             if (control.Control == ControlState.None)
                 return PhoneProblem.NoControl;
             if (control.Control == ControlState.CredentialsRejected)
